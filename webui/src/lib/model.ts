@@ -126,7 +126,7 @@ export interface ModelMetaParts {
   base: string
   /** Full base model name (original casing) for tooltips. */
   baseFull: string
-  /** Display version after stripping leading base-name tokens (empty if fully redundant). */
+  /** Display version: compacted for Wan Video only; original version name otherwise. */
   version: string
   /** Original full version string for tooltip. */
   versionFull: string
@@ -250,31 +250,6 @@ function cleanWanVersionLabel(baseFull: string, version: string, hasHigh: boolea
   return out
 }
 
-/**
- * Strip leading whole tokens of `version` that repeat leading tokens of `base` (never cuts mid-word).
- * Examples:
- *   ('MOSS IMAGE', 'MOSS-Base-Distill-4step') -> 'Base-Distill-4step'
- *   ('Flux.1 D', 'Flux.1 D v5.0') -> 'v5.0'
- *   ('Illustrious', 'Illustrious') -> ''
- *   ('Pony', 'PonyDiffusionXL') -> unchanged (no whole-token boundary match)
- */
-export function stripRedundantVersionPrefix(base: string, version: string): string {
-  const bTokens = (base.toLowerCase().match(/[a-z0-9]+/g) || [])
-  const matches = [...version.matchAll(/[a-z0-9]+/gi)]
-  if (!bTokens.length || !matches.length) return version.trim()
-
-  let common = 0
-  while (common < bTokens.length && common < matches.length && matches[common]![0].toLowerCase() === bTokens[common]) {
-    common++
-  }
-  if (common === 0) return version.trim()
-  if (common >= matches.length) return '' // version is just base tokens repeated
-
-  const lastToken = matches[common - 1]!
-  const endOffset = (lastToken.index || 0) + lastToken[0].length
-  return version.slice(endOffset).replace(/^[\s\-_.:]+/, '').trim()
-}
-
 /** Drop trailing `[Base]` tag in version when it duplicates the Base track label (`v1.0 [Illustrious]`). */
 export function stripRedundantBaseBracketSuffix(base: string, version: string): string {
   const match = /\s*\[([^\]]+)\]\s*$/.exec(version || '')
@@ -294,18 +269,15 @@ export function getModelMetaParts(model: LoraModel, settings?: AppSettings): Mod
   const base = wanLabel ?? baseFull
   const versionFull = settings?.show_version_on_card !== false ? (getVersionName(model) || '').trim() : ''
   let version = ''
-  if (versionFull) {
-    if (wanLabel) {
-      const autoTags = Array.isArray(model.auto_tags) ? model.auto_tags.map((tag) => String(tag).toUpperCase()) : []
-      const strippedPrefix = stripWanVersionPrefix(baseFull, versionFull)
-      const withoutBracket = strippedPrefix ? stripRedundantBaseBracketSuffix(baseFull, strippedPrefix) : ''
-      version = withoutBracket
-        ? cleanWanVersionLabel(baseFull, withoutBracket, autoTags.includes('HIGH'), autoTags.includes('LOW'))
-        : ''
-    } else {
-      const strippedPrefix = stripRedundantVersionPrefix(base, versionFull)
-      version = strippedPrefix ? stripRedundantBaseBracketSuffix(base, strippedPrefix) : ''
-    }
+  if (versionFull && wanLabel) {
+    const autoTags = Array.isArray(model.auto_tags) ? model.auto_tags.map((tag) => String(tag).toUpperCase()) : []
+    const strippedPrefix = stripWanVersionPrefix(baseFull, versionFull)
+    const withoutBracket = strippedPrefix ? stripRedundantBaseBracketSuffix(baseFull, strippedPrefix) : ''
+    version = withoutBracket
+      ? cleanWanVersionLabel(baseFull, withoutBracket, autoTags.includes('HIGH'), autoTags.includes('LOW'))
+      : ''
+  } else {
+    version = versionFull
   }
   const rawSize = formatFileSize(model.file_size)
   const size = rawSize && rawSize !== '—' ? rawSize : ''

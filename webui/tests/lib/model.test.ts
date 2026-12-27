@@ -6,7 +6,6 @@ import {
   getModelMeta,
   getModelMetaParts,
   getWanVideoBaseLabel,
-  stripRedundantVersionPrefix,
   stripRedundantBaseBracketSuffix,
   getSubtypeBadge,
   hasCivitaiData,
@@ -143,20 +142,28 @@ describe('LoRA syntax', () => {
   })
 })
 
-describe('stripRedundantVersionPrefix & getModelMetaParts', () => {
-  it('strips repeated base leading tokens cleanly without cutting mid-word', () => {
-    expect(stripRedundantVersionPrefix('MOSS IMAGE', 'MOSS-Base-Distill-4step')).toBe('Base-Distill-4step')
-    expect(stripRedundantVersionPrefix('Flux.1 D', 'Flux.1 D v5.0')).toBe('v5.0')
-    expect(stripRedundantVersionPrefix('Illustrious', 'Illustrious')).toBe('')
-    expect(stripRedundantVersionPrefix('Pony', 'PonyDiffusionXL')).toBe('PonyDiffusionXL')
-    expect(stripRedundantVersionPrefix('SDXL 1.0', 'V2')).toBe('V2')
-  })
-
+describe('getModelMetaParts', () => {
   it('strips trailing [Base] bracket tag only when it duplicates the Base label', () => {
     expect(stripRedundantBaseBracketSuffix('ILLUSTRIOUS', 'v1.0 [Illustrious]')).toBe('v1.0')
     expect(stripRedundantBaseBracketSuffix('FLUX.1 D', 'v2.1 [Flux.1 D]')).toBe('v2.1')
     expect(stripRedundantBaseBracketSuffix('ILLUSTRIOUS', 'v1.0 [Pruned]')).toBe('v1.0 [Pruned]')
-    expect(getModelMetaParts(makeModel({ base_model: 'Illustrious', civitai: { name: 'v1.0 [Illustrious]' } }), {}).version).toBe('v1.0')
+  })
+
+  it('keeps non-Wan version names unshortened on card meta', () => {
+    const cases: Array<[string, string]> = [
+      ['Flux.1 D', 'Flux.1 D v5.0'],
+      ['Flux.1 D', 'Flux.1 D v2.1 [Flux.1 D]'],
+      ['Illustrious', 'Illustrious v1.0 [Illustrious]'],
+      ['MOSS IMAGE', 'MOSS-Base-Distill-4step'],
+      ['Pony', 'PonyDiffusionXL'],
+      ['SDXL 1.0', 'V2'],
+    ]
+    for (const [base_model, name] of cases) {
+      const parts = getModelMetaParts(makeModel({ base_model, civitai: { name } }), {})
+      expect(parts.version).toBe(name)
+      expect(parts.versionFull).toBe(name)
+      expect(parts.base).toBe(base_model)
+    }
   })
 
   it('getModelMetaParts always exposes size and keeps full original version in tooltip fields', () => {
@@ -165,7 +172,7 @@ describe('stripRedundantVersionPrefix & getModelMetaParts', () => {
 
     const parts = getModelMetaParts(makeModel({ base_model: 'MOSS IMAGE', file_size: 218 * 1048576, civitai: { name: 'MOSS-Base-Distill-4step-long-name' } }), {})
     expect(parts.base).toBe('MOSS IMAGE')
-    expect(parts.version).toBe('Base-Distill-4step-long-name')
+    expect(parts.version).toBe('MOSS-Base-Distill-4step-long-name')
     expect(parts.versionFull).toBe('MOSS-Base-Distill-4step-long-name')
     expect(parts.size).toBe('218 MB')
     expect(parts.fullText).toContain('MOSS-Base-Distill-4step-long-name')
@@ -198,7 +205,7 @@ describe('Wan Video compact base and version labels', () => {
     const nonWan = getModelMetaParts(makeModel({ base_model: 'Flux.1 D', civitai: { name: 'Flux.1 D v5.0' } }), {})
     expect(nonWan.base).toBe('Flux.1 D')
     expect(nonWan.baseFull).toBe('Flux.1 D')
-    expect(nonWan.version).toBe('v5.0')
+    expect(nonWan.version).toBe('Flux.1 D v5.0')
   })
 
   it('strips repeated Wan header tokens including compact Wan2.2 and version-first forms', () => {

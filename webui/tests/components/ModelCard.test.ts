@@ -96,6 +96,19 @@ describe('ModelCard — overlay title and fixed meta', () => {
     )
   })
 
+  it('renders non-Wan version names without prefix or bracket shortening', () => {
+    const { wrapper } = mountCard({
+      base_model: 'Flux.1 D',
+      civitai: { name: 'Flux.1 D v5.0' },
+    })
+    expect(wrapper.get('[data-testid="card-meta-base"]').text()).toBe('Flux.1 D')
+    expect(wrapper.get('[data-testid="card-meta-version"]').text()).toBe('Flux.1 D v5.0')
+    expect(wrapper.get('[data-testid="card-meta-version"]').attributes('title')).toBe('Flux.1 D v5.0')
+    expect(wrapper.get('[data-testid="card-meta"]').attributes('title')).toBe(
+      'Flux.1 D · Flux.1 D v5.0 · 156 MB',
+    )
+  })
+
   it('places HIGH/LOW chips in the right tail slot outside the version dot separator', () => {
     const withVer = mountCard({ base_model: 'Wan Video 2.2 I2V-A14B', auto_tags: ['HIGH'], civitai: { name: 'v1.0' } }).wrapper
     const order = Array.from(withVer.get('[data-testid="card-meta"]').element.querySelectorAll('[data-testid]'))
