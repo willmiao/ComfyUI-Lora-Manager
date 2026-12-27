@@ -3813,7 +3813,7 @@ onBeforeUnmount(() => {
                 <div class="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5">
                   <button
                     type="button"
-                    class="inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 lm-t-xs font-semibold text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
+                    class="lm-t-label inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 font-semibold text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
                     :title="
                       stageFit === 'contain'
                         ? t('webui.detail.fillFrame', {})
@@ -3863,14 +3863,14 @@ onBeforeUnmount(() => {
                   data-testid="detail-nsfw-overlay"
                 >
                   <span
-                    class="inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-sans text-xs font-medium leading-none text-[var(--lm-on-art)] backdrop-blur-md"
+                    class="lm-t-label inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-sans font-medium leading-none text-[var(--lm-on-art)] backdrop-blur-md"
                   >
                     <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
                     <span class="truncate">{{ stageNsfwLabel }}</span>
                   </span>
                   <button
                     type="button"
-                    class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 lm-t-xs font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+                    class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
                     :aria-label="t('modelCard.actions.show', {})"
                     data-testid="detail-nsfw-show"
                     @click="revealStage"
@@ -4022,7 +4022,7 @@ onBeforeUnmount(() => {
                 data-testid="detail-showcase-caption"
               >
                 <span
-                  class="truncate lm-t-xs text-subtle"
+                  class="lm-t-label truncate text-subtle"
                   data-testid="detail-examples-count"
                 >{{ examplesCountLabel }}</span>
               </div>
@@ -4039,11 +4039,11 @@ onBeforeUnmount(() => {
               >
                 <div v-if="activeExample" class="flex flex-wrap items-center justify-between gap-2">
                   <div v-if="activeExample" class="flex min-w-0 items-center gap-2">
-                    <span class="lm-t-xs font-semibold text-accent">
+                    <span class="lm-t-label font-semibold text-accent">
                       {{ t('webui.detail.exampleLabel', {}) }} {{ exampleOrdinal(activeExample) }}
                     </span>
                     <span
-                      class="inline-flex h-5 items-center rounded-md px-1.5 lm-t-xs font-medium"
+                      class="lm-t-micro inline-flex h-5 items-center rounded-md px-1.5 font-medium"
                       :class="
                         activeExample.source === 'custom'
                           ? 'bg-accent-soft text-accent'
@@ -4055,7 +4055,7 @@ onBeforeUnmount(() => {
                   <div v-if="activeExample" class="flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
-                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-8"
+                      class="lm-t-label inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-8"
                       :class="activeExampleIsPreviewSource ? 'border-line-strong bg-surface-2 text-subtle disabled:cursor-default disabled:opacity-100' : ''"
                       :disabled="previewBusy || !targetFilePath || activeExampleIsPreviewSource"
                       data-testid="detail-set-preview"
@@ -4113,10 +4113,10 @@ onBeforeUnmount(() => {
                     data-testid="detail-example-param"
                     :data-param="param.key"
                   >
-                    <span class="shrink-0 lm-t-xs text-subtle">{{ param.label }}:</span>
+                    <span class="lm-t-label shrink-0 text-subtle">{{ param.label }}:</span>
                     {{ ' ' }}
                     <span
-                      class="shrink-0 font-mono lm-t-xs font-medium text-ink"
+                      class="lm-t-label shrink-0 font-mono font-medium text-ink"
                     >{{ param.value }}</span>
                   </div>
                   </div>
@@ -4136,7 +4136,7 @@ onBeforeUnmount(() => {
 
                 <div v-if="contextMeta?.prompt" class="mt-1.5" data-testid="detail-example-prompt">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-sans text-xs font-semibold tracking-[0.04em] text-muted">
+                    <span class="lm-t-label font-sans font-semibold tracking-[0.04em] text-muted">
                       {{ t('webui.detail.promptLabel', {}) }}
                     </span>
                     <div class="flex items-center gap-0.5">
@@ -4164,13 +4164,13 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                   <p
-                    class="clamp-2 mt-0.5 text-[12.5px] leading-[1.5] text-ink-soft"
+                    class="lm-t-base clamp-2 mt-0.5 leading-[1.5] text-ink-soft"
                     :title="contextMeta.prompt"
                   >{{ contextMeta.prompt }}</p>
                 </div>
                 <div v-if="contextMeta?.negativePrompt" class="mt-1" data-testid="detail-example-negative">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-sans text-xs font-semibold tracking-[0.04em] text-muted">
+                    <span class="lm-t-label font-sans font-semibold tracking-[0.04em] text-muted">
                       {{ t('webui.detail.negativePrompt', {}) }}
                     </span>
                     <div class="flex items-center gap-0.5">
@@ -4198,13 +4198,13 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                   <p
-                    class="clamp-2 mt-0.5 text-[12.5px] leading-[1.45] text-ink-soft"
+                    class="lm-t-base clamp-2 mt-0.5 leading-[1.45] text-ink-soft"
                     :title="contextMeta.negativePrompt"
                   >{{ contextMeta.negativePrompt }}</p>
                 </div>
                 <p
                   v-if="!contextMeta"
-                  class="mt-2 lm-t-xs text-subtle"
+                  class="lm-t-label mt-2 text-subtle"
                   :data-testid="activeExample ? 'detail-example-no-meta' : 'detail-preview-no-meta'"
                 >{{
                   activeExample
@@ -4224,11 +4224,11 @@ onBeforeUnmount(() => {
                     @click="activeExample && openExampleActions(activeExample, $event, 'rating', 'left')"
                   >
                     <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
-                    <span class="font-sans text-xs font-medium text-subtle">
+                    <span class="lm-t-label font-sans font-medium text-subtle">
                       {{ t('webui.detail.contentRating', {}) }}
                     </span>
                     {{ ' ' }}
-                    <span class="font-mono text-[11.5px] font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
+                    <span class="lm-t-label font-mono font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
                     <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
                   </button>
                   <button
@@ -4242,8 +4242,8 @@ onBeforeUnmount(() => {
                     @click="openPreviewRatingMenu"
                   >
                     <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
-                    <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}) }}</span>
-                    <span class="font-mono text-[11.5px] font-semibold text-ink">{{ contextRatingLabel }}</span>
+                    <span class="lm-t-label font-sans font-medium text-subtle">{{ t('webui.detail.contentRating', {}) }}</span>
+                    <span class="lm-t-label font-mono font-semibold text-ink">{{ contextRatingLabel }}</span>
                     <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
                   </button>
                   <a
@@ -4251,7 +4251,7 @@ onBeforeUnmount(() => {
                     :href="contextLink.href"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-8"
+                    class="lm-t-label inline-flex h-10 items-center gap-1.5 rounded-lg px-2 font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-8"
                     data-testid="detail-example-source"
                   >
                     {{ contextLink.label }}
@@ -4265,7 +4265,7 @@ onBeforeUnmount(() => {
               <div class="mt-4 flex shrink-0 items-center justify-between gap-3 pt-2 lg:mt-auto">
                 <button
                   type="button"
-                  class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-3 text-xs font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-8"
+                  class="lm-t-label inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-3 font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-8"
                   data-testid="detail-gallery-open"
                   @click="openExamples"
                 >

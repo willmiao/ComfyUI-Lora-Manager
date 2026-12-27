@@ -1333,7 +1333,7 @@ const rowTextBtnClass =
                 <button
                   v-if="!isVideo && hasPreviewImage"
                   type="button"
-                  class="inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 lm-t-xs font-semibold text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
+                  class="lm-t-label inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 font-semibold text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
                   :title="stageFitTitle"
                   :aria-label="stageFitTitle"
                   data-testid="recipe-stage-fit"
@@ -1375,14 +1375,14 @@ const rowTextBtnClass =
                 data-testid="recipe-nsfw-overlay"
               >
                 <span
-                  class="inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-sans text-xs font-medium leading-none text-[var(--lm-on-art)] backdrop-blur-md"
+                  class="lm-t-label inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-sans font-medium leading-none text-[var(--lm-on-art)] backdrop-blur-md"
                 >
                   <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
                   <span class="truncate">{{ stageNsfwLabel }}</span>
                 </span>
                 <button
                   type="button"
-                  class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 lm-t-xs font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+                  class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
                   :aria-label="t('modelCard.actions.show', {})"
                   data-testid="recipe-nsfw-show"
                   @click="blurRevealed = true"
@@ -1396,12 +1396,12 @@ const rowTextBtnClass =
             <!-- Left context slot -->
             <div class="mt-3 shrink-0 border-t border-line pt-2.5" data-testid="recipe-detail-context">
               <div v-if="recipe.has_workflow" class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span class="font-sans text-xs font-semibold tracking-[0.04em] text-muted">
+                <span class="lm-t-label font-sans font-semibold tracking-[0.04em] text-muted">
                   {{ t('webui.recipes.embeddedWorkflowLabel', {}) }}
                 </span>
                 <button
                   type="button"
-                  class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-xs font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                  class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
                   :disabled="actions.standalone.value"
                   :title="actions.standalone.value ? t('webui.recipes.standaloneDisabledTip', {}) : t('webui.recipes.loadToComfyUI', {})"
                   data-testid="recipe-load-workflow"
@@ -1424,8 +1424,8 @@ const rowTextBtnClass =
                       data-testid="recipe-rating-select"
                     >
                       <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
-                      <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}) }}</span>
-                      <span class="font-mono text-[11.5px] font-semibold text-ink">{{ ratingShortLabel }}</span>
+                      <span class="lm-t-label font-sans font-medium text-subtle">{{ t('webui.detail.contentRating', {}) }}</span>
+                      <span class="lm-t-label font-mono font-semibold text-ink">{{ ratingShortLabel }}</span>
                       <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
@@ -1453,7 +1453,7 @@ const rowTextBtnClass =
                   :href="recipe.source_path"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex h-10 max-w-[60%] items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-8"
+                  class="lm-t-label inline-flex h-10 max-w-[60%] items-center gap-1.5 rounded-lg px-2 font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-8"
                   :title="recipe.source_path"
                   data-testid="recipe-source-link"
                   @click="openSource"

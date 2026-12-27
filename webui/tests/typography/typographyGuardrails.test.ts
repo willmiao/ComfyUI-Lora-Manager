@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest'
 const SRC_DIR = resolve(process.cwd(), 'src')
 const ARBITRARY_FONT_SIZE = /(?<![\w-])text-\[(\d+(?:\.\d+)?)px\]/g
 
-// Baseline measured 2026-12-27 across webui/src/**/*.{vue,ts}: 406 occurrences in 34 files
-// (down from 482 after normalizing the detail and recipe detail typography to semantic tokens).
+// Baseline measured 2026-12-27 across webui/src/**/*.{vue,ts}: 401 occurrences in 32 files
+// (down from 406 after normalizing the detail showcase metadata and parameters).
 // This is a ratchet: migrate to semantic type tokens/lm-t-* classes and lower the budget;
 // never raise it for new code.
-const BUDGET = 406
+const BUDGET = 401
 
 function walkSourceFiles(dir: string): string[] {
   const out: string[] = []
