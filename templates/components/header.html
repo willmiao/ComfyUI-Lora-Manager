@@ -28,15 +28,13 @@
     <!-- Left section: Logo + page name + Navigation -->
     <div class="header-left">
       <div class="header-branding">
-        <a href="{{ rel_prefix }}loras" class="logo-link">
-          <img src="{{ rel_prefix }}loras_static/images/favicon-32x32.png" alt="LoRA Manager" class="app-logo">
-          <span class="app-title">{{ t('header.appTitle') }}</span>
-        </a>
         <div class="brand-menu-root" id="brandMenuRoot">
           <button type="button" class="brand-menu-trigger" id="brandMenuTrigger"
             aria-haspopup="menu" aria-expanded="false" aria-controls="brandMenuPanel"
-            aria-label="{{ t('common.actions.menu') }}" title="{{ t('common.actions.menu') }}">
-            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            aria-label="{{ t('header.appTitle') }}" title="{{ t('common.actions.menu') }}">
+            <img src="{{ rel_prefix }}loras_static/images/favicon-32x32.png" alt="" class="app-logo">
+            <span class="app-title">{{ t('header.appTitle') }}</span>
+            <i class="fas fa-chevron-down brand-menu-caret" aria-hidden="true"></i>
           </button>
           <div class="brand-menu-panel" id="brandMenuPanel" role="menu"
             aria-label="{{ t('common.actions.menu') }}" hidden>

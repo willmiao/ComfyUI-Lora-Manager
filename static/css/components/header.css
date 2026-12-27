@@ -45,23 +45,17 @@
   flex-shrink: 0;
 }
 
-.logo-link {
-  display: flex;
-  align-items: center;
-  text-decoration: none;
-  color: var(--text-color);
-  gap: 8px;
-}
-
 .app-logo {
   width: 24px;
   height: 24px;
+  flex: none;
 }
 
 .app-title {
   font-size: 1rem;
   font-weight: 600;
   margin: 0;
+  white-space: nowrap;
 }
 
 /* Current page name, shown next to the logo on phone widths where the tab bar
@@ -968,28 +962,28 @@
   position: relative;
 }
 
-/* Brand split-button caret menu (interface switch + Settings) */
+/* Brand dropdown menu (interface switch + Settings): whole logo + name + caret opens it */
 .brand-menu-root {
   position: relative;
   display: flex;
   align-items: center;
-  margin-left: 6px;
   flex-shrink: 0;
 }
 
 .brand-menu-trigger {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 28px;
-  padding: 0;
+  gap: 8px;
+  height: 36px;
+  padding: 4px 8px;
+  margin-left: -8px;
   border: none;
-  border-radius: var(--border-radius-xs, 4px);
+  border-radius: var(--border-radius-sm, 6px);
   background: transparent;
-  color: var(--text-muted);
-  font-size: 11px;
+  color: var(--text-color);
+  font-family: inherit;
   cursor: pointer;
+  user-select: none;
   transition: background-color var(--transition-base), color var(--transition-base);
 }
 
@@ -997,22 +991,28 @@
 .brand-menu-root.open .brand-menu-trigger,
 .brand-menu-trigger:focus-visible {
   background: var(--lora-surface-hover, oklch(95% 0.02 256));
-  color: var(--lora-accent);
   outline: none;
 }
 
-.brand-menu-trigger i {
-  transition: transform var(--transition-base);
+.brand-menu-caret {
+  font-size: 10px;
+  color: var(--text-muted);
+  transition: transform var(--transition-base), color var(--transition-base);
 }
 
-.brand-menu-root.open .brand-menu-trigger i {
+.brand-menu-trigger:hover .brand-menu-caret {
+  color: var(--lora-accent);
+}
+
+.brand-menu-root.open .brand-menu-caret {
   transform: rotate(180deg);
+  color: var(--lora-accent);
 }
 
 .brand-menu-panel {
   position: absolute;
   top: calc(100% + 8px);
-  left: -6px;
+  left: 0;
   min-width: 198px;
   padding: 6px;
   background: var(--card-bg);

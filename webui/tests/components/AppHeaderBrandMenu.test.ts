@@ -38,7 +38,7 @@ async function mountHeader(mode: 'next' | 'legacy' = 'legacy') {
     attachTo: document.body,
     global: { plugins: [pinia, router] },
   })
-  return { wrapper: wrapper!, ui }
+  return { wrapper: wrapper!, ui, router }
 }
 
 function q<T extends HTMLElement = HTMLElement>(testid: string): T {
@@ -68,6 +68,25 @@ afterEach(() => {
 })
 
 describe('AppHeader brand menu (quiet Beta switcher)', () => {
+  it('opens menu from the brand name as one non-link trigger without navigating away', async () => {
+    const { wrapper: w, router } = await mountHeader('next')
+    const beforePath = router.currentRoute.value.fullPath
+
+    const trigger = q('brand-menu-trigger')
+    expect(trigger.tagName).toBe('BUTTON')
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+    expect(trigger.getAttribute('aria-label')).toBe('LoRA Manager')
+    expect(document.querySelector('a.brand-link')).toBeNull()
+
+    trigger.querySelector<HTMLElement>('.brand-name')!.click()
+    await settle(30)
+
+    expect(q('brand-menu-trigger').getAttribute('data-state')).toBe('open')
+    expect(q('brand-menu-trigger').getAttribute('aria-expanded')).toBe('true')
+    expect(q('brand-menu-panel')).toBeTruthy()
+    expect(router.currentRoute.value.fullPath).toBe(beforePath)
+  })
+
   it('renders New UI slide switch off on legacy with Beta badge and switches on select', async () => {
     const { ui } = await mountHeader('legacy')
     expect(q('brand-menu-trigger').getAttribute('aria-haspopup')).toBe('menu')

@@ -9,13 +9,18 @@ vi.mock('../../../static/js/state/index.js', () => ({
 function mountFixture(mode = 'legacy') {
     state.global.settings = { webui_ui_mode: mode };
     document.body.innerHTML = `
-        <div class="brand-menu-root" id="brandMenuRoot" data-loras-href="../loras">
-          <button type="button" id="brandMenuTrigger" aria-haspopup="menu" aria-expanded="false" aria-controls="brandMenuPanel">v</button>
+        <div class="brand-menu-root" id="brandMenuRoot">
+          <button type="button" id="brandMenuTrigger" aria-haspopup="menu" aria-expanded="false" aria-controls="brandMenuPanel" aria-label="LoRA Manager">
+            <img alt="" class="app-logo">
+            <span class="app-title">LoRA Manager</span>
+            <i class="fas fa-chevron-down brand-menu-caret" aria-hidden="true"></i>
+          </button>
           <div class="brand-menu-panel" id="brandMenuPanel" role="menu" hidden>
             <button type="button" role="menuitemcheckbox" id="brandMenuUiSwitch" aria-checked="false">New UI</button>
             <button type="button" role="menuitem" id="brandMenuSettings">Settings</button>
           </div>
         </div>
+        <span class="page-title">Checkpoints</span>
         <button type="button" id="outsideBtn">Outside</button>
     `;
     const deps = {
@@ -61,6 +66,18 @@ describe('BrandMenu (Classic quiet opt-in switcher)', () => {
 
         ctx.trigger.click();
         document.getElementById('outsideBtn').click();
+        expect(ctx.panel.hidden).toBe(true);
+    });
+
+    it('opens menu from the brand name inside the trigger without navigating, and leaves page title outside', () => {
+        const ctx = mountFixture('legacy');
+        ctx.trigger.querySelector('.app-title').click();
+        expect(ctx.panel.hidden).toBe(false);
+        expect(ctx.trigger.getAttribute('aria-expanded')).toBe('true');
+        expect(ctx.navigate).not.toHaveBeenCalled();
+
+        // Clicking the adjacent current-page label is outside the brand menu root and dismisses it.
+        document.querySelector('.page-title').click();
         expect(ctx.panel.hidden).toBe(true);
     });
 
