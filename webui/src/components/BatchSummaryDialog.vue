@@ -52,11 +52,11 @@ function onKeydown(event: KeyboardEvent): void {
   }
   if (event.key !== 'Tab') return
   const buttons = Array.from(
-    dialogRef.value?.querySelectorAll<HTMLButtonElement>('button:not([disabled]), [href]') ?? [],
-  ).filter((el): el is HTMLButtonElement => el instanceof HTMLButtonElement && !el.disabled)
+    dialogRef.value?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]') ?? [],
+  ).filter((el) => !el.closest('[inert]'))
   if (!buttons.length) return
   event.preventDefault()
-  const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement)
+  const currentIndex = buttons.indexOf(document.activeElement as HTMLElement)
   const nextIndex =
     currentIndex < 0
       ? event.shiftKey

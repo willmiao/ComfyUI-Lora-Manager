@@ -3860,6 +3860,7 @@
                 "sendToWorkflow": "[TODO: Translate] Send to workflow",
                 "sendImage": "[TODO: Translate] Send image to workflow",
                 "viewAllLoras": "[TODO: Translate] View all LoRAs",
+                "viewDetails": "[TODO: Translate] View recipe details",
                 "contentRating": "[TODO: Translate] Set content rating",
                 "move": "[TODO: Translate] Move to folder",
                 "delete": "[TODO: Translate] Delete recipe"
@@ -4195,6 +4196,7 @@
             "groupToggleFailed": "[TODO: Translate] Could not update grouping setting",
             "moveSubmitMany": "[TODO: Translate] Move {count} items",
             "moveTitleMany": "[TODO: Translate] Move {count} LoRAs to folder",
+            "moveTitleManyItems": "[TODO: Translate] Move {count} {type} to folder",
             "noCivitaiModelId": "[TODO: Translate] This model has no CivitAI model ID.",
             "typeChip": "[TODO: Translate] Type",
             "autoOrganize": {

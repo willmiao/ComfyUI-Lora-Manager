@@ -374,6 +374,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       'enrich-hf-llm',
       'open-example-images',
       'download-examples',
+      ...(libraryKind === 'workflows' ? ['exclude', 'restore'] : []),
     ])
     const filtered = items.filter((item) => !hidden.has(item.id))
     const insertAt = Math.max(0, filtered.findIndex((item) => item.group === 1 || item.group >= 2))
@@ -439,6 +440,18 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     const firstAfterGroup0 = filtered.findIndex((item) => item.group > 0)
     const spliceIndex = firstAfterGroup0 === -1 ? filtered.length : firstAfterGroup0
     filtered.splice(spliceIndex, 0, ...groupOne)
+    if (libraryKind === 'workflows') {
+      const moveItem = filtered.find((item) => item.id === 'move-model')
+      if (moveItem) {
+        moveItem.labelKey = 'workflows.contextMenu.moveWorkflow'
+        moveItem.fallback = 'Move Workflow to Folder'
+      }
+      const deleteItem = filtered.find((item) => item.id === 'delete')
+      if (deleteItem) {
+        deleteItem.labelKey = 'workflows.contextMenu.deleteWorkflow'
+        deleteItem.fallback = 'Delete Workflow'
+      }
+    }
     return filtered
   }
 

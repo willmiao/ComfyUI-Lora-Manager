@@ -13,7 +13,7 @@ export function validateFolderLeafName(name: string): string {
   return ''
 }
 
-export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean; busyKey?: string }): ContextMenuActionItem[] {
+export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean; busyKey?: string; supportsFilenameTemplate?: boolean }): ContextMenuActionItem[] {
   const make = (id: string, label: string, group: number, icon: Component, danger = false, disabled = false): ContextMenuActionItem => ({
     id,
     group,
@@ -33,7 +33,9 @@ export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean
   items.push(make('folder-scan', t('sidebar.scanFolder', {}, 'Scan this folder'), 0, FolderSearch, false, scanBusy))
   if (isSub) {
     items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'), 0, RefreshCw, false, updatesBusy))
-    items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}, 'Apply filename template to this folder'), 0, FileText))
+    if (opts.supportsFilenameTemplate !== false) {
+      items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}, 'Apply filename template to this folder'), 0, FileText))
+    }
   }
   items.push(make('folder-new-sub', t('sidebar.newSubfolder', {}, 'New subfolder'), 1, FolderPlus))
   if (isSub) {

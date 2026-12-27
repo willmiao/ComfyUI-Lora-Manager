@@ -31,6 +31,12 @@ export interface ModelLibraryProfile {
   copyKind: CardCopyKind
   /** Wildcards show an activation bolt toggle instead of Send/Copy on cards. */
   wildcardActivation: boolean
+  /** Filename templates exist for lora/checkpoint/embedding only (matches classic FILENAME_TEMPLATE_SETTING_KEYS). */
+  supportsFilenameTemplate: boolean
+  /** Example-image library exists for model libraries (loras/checkpoints/embeddings/other), not workflows/wildcards/recipes. */
+  supportsExamples: boolean
+  /** Exclude/unexclude workflow has a visible way back (workflows/recipes have none). */
+  supportsExclude: boolean
   /** Opt-in setting key gating this library (`enable_other_models`, etc.). */
   enableSettingKey?: string
   supportsUsageTips: boolean
@@ -60,6 +66,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     sendKind: 'lora',
     copyKind: 'lora',
     wildcardActivation: false,
+    supportsFilenameTemplate: true,
+    supportsExamples: true,
+    supportsExclude: true,
     supportsUsageTips: true,
     supportsTriggerWords: true,
     supportsSamplingPresets: false,
@@ -81,6 +90,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     sendKind: 'model-widget',
     copyKind: 'filename',
     wildcardActivation: false,
+    supportsFilenameTemplate: true,
+    supportsExamples: true,
+    supportsExclude: true,
     supportsUsageTips: false,
     supportsTriggerWords: false,
     supportsSamplingPresets: true,
@@ -103,6 +115,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     sendKind: 'prompt-append',
     copyKind: 'embedding',
     wildcardActivation: false,
+    supportsFilenameTemplate: true,
+    supportsExamples: true,
+    supportsExclude: true,
     supportsUsageTips: false,
     supportsTriggerWords: false,
     supportsSamplingPresets: false,
@@ -124,6 +139,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     sendKind: 'none',
     copyKind: 'filename',
     wildcardActivation: false,
+    supportsFilenameTemplate: false,
+    supportsExamples: true,
+    supportsExclude: true,
     enableSettingKey: 'enable_other_models',
     supportsUsageTips: false,
     supportsTriggerWords: false,
@@ -146,6 +164,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     sendKind: 'workflow-open',
     copyKind: 'workflow-json',
     wildcardActivation: false,
+    supportsFilenameTemplate: false,
+    supportsExamples: false,
+    supportsExclude: false,
     enableSettingKey: 'enable_workflows',
     supportsUsageTips: false,
     supportsTriggerWords: false,
@@ -168,6 +189,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     sendKind: 'lora',
     copyKind: 'lora',
     wildcardActivation: false,
+    supportsFilenameTemplate: false,
+    supportsExamples: false,
+    supportsExclude: false,
     supportsUsageTips: false,
     supportsTriggerWords: false,
     supportsSamplingPresets: false,
@@ -189,6 +213,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     sendKind: 'none',
     copyKind: 'none',
     wildcardActivation: true,
+    supportsFilenameTemplate: false,
+    supportsExamples: false,
+    supportsExclude: true,
     enableSettingKey: 'enable_wildcards',
     supportsUsageTips: false,
     supportsTriggerWords: false,
@@ -218,6 +245,9 @@ export function getModelLibraryProfile(apiPrefix: string | null | undefined): Mo
     sendKind: 'model-widget',
     copyKind: 'filename',
     wildcardActivation: false,
+    supportsFilenameTemplate: true,
+    supportsExamples: true,
+    supportsExclude: true,
     supportsUsageTips: false,
     supportsTriggerWords: false,
     supportsSamplingPresets: false,

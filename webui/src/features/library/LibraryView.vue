@@ -253,14 +253,23 @@ async function onRematchAllRecipes(): Promise<void> {
   rematchAllBusy.value = true
   try {
     await startRematchAllRecipes()
+    let finished = false
     for (let i = 0; i < 80; i++) {
       await new Promise((resolve) => setTimeout(resolve, 1500))
       const progress = await fetchRematchProgress()
-      const running = Boolean(progress && (progress.is_running ?? progress.running))
-      if (!running && i >= 1) break
+      // A missing progress response is not proof of completion; keep polling until confirmed stopped.
+      const running = progress ? Boolean(progress.is_running ?? progress.running) : true
+      if (!running && i >= 1) {
+        finished = true
+        break
+      }
     }
-    toast.success(t('webui.recipes.rematchDone', {}))
-    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    if (finished) {
+      toast.success(t('webui.recipes.rematchDone', {}))
+      await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    } else {
+      toast.info(t('globalContextMenu.rematchRecipes.loading', {}))
+    }
   } catch (error) {
     toast.error(t('webui.recipes.rematchFailed', {}))
   } finally {
@@ -314,7 +323,7 @@ async function onRecipeMenuSelect(id: string): Promise<void> {
     case 'send-image':
       void recipeActions.sendImage(recipe)
       break
-    case 'view-loras':
+    case 'view-recipe':
       openDetail(model)
       break
     case 'download-missing':
@@ -666,27 +675,46 @@ async function onEnableFeature(): Promise<void> {
   }
 }
 
-const globalMenuItems = computed<ContextMenuActionItem[]>(() => [
-  {
-    id: 'global-examples',
-    label: t('loras.contextMenu.downloadExamples', {}, 'Download Example Images'),
-    group: 0,
-    icon: Download,
-    children: [
-      { id: 'global-examples-missing', label: t('loras.contextMenu.downloadMissingExamples', {}, 'Download Missing'), group: 0, testid: 'global-menu-global-examples-missing' },
-      { id: 'global-examples-force', label: t('loras.contextMenu.reprocessExamples', {}, 'Re-process All'), group: 0, testid: 'global-menu-global-examples-force' },
-    ],
-  },
-  { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0, icon: Shield },
-  { id: 'global-apply-template', label: t('globalContextMenu.applyFilenameTemplate', {}, 'Apply filename template to all'), group: 0, icon: FileText },
-  { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata'), group: 0, icon: Shield },
-  { id: 'global-cleanup-folders', label: t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders'), group: 0, icon: FolderOpen },
-  { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 0, icon: Download },
-  { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 1, icon: FolderTree },
-  { id: 'global-excluded', label: t('webui.excluded.menuItem', {}, 'Excluded models'), group: 1, icon: EyeOff },
-  { id: 'global-duplicates', label: t('loras.controls.duplicates.title', {}, 'Find duplicates'), group: 1, icon: Files },
-  { id: 'global-group-by-model', label: t('globalContextMenu.groupByModel.label', {}, 'Group by model'), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
-])
+const globalMenuItems = computed<ContextMenuActionItem[]>(() => {
+  if (isRecipeLibrary.value) {
+    return [
+      {
+        id: 'global-rematch-recipes',
+        label: t('globalContextMenu.rematchRecipes.label', {}),
+        group: 0,
+        icon: Link2,
+        disabled: rematchAllBusy.value,
+      },
+    ]
+  }
+  const allItems: ContextMenuActionItem[] = [
+    {
+      id: 'global-examples',
+      label: t('loras.contextMenu.downloadExamples', {}, 'Download Example Images'),
+      group: 0,
+      icon: Download,
+      children: [
+        { id: 'global-examples-missing', label: t('loras.contextMenu.downloadMissingExamples', {}, 'Download Missing'), group: 0, testid: 'global-menu-global-examples-missing' },
+        { id: 'global-examples-force', label: t('loras.contextMenu.reprocessExamples', {}, 'Re-process All'), group: 0, testid: 'global-menu-global-examples-force' },
+      ],
+    },
+    { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0, icon: Shield },
+    { id: 'global-apply-template', label: t('globalContextMenu.applyFilenameTemplate', {}, 'Apply filename template to all'), group: 0, icon: FileText },
+    { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata'), group: 0, icon: Shield },
+    { id: 'global-cleanup-folders', label: t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders'), group: 0, icon: FolderOpen },
+    { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 0, icon: Download },
+    { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 1, icon: FolderTree },
+    { id: 'global-excluded', label: t('webui.excluded.menuItem', {}, 'Excluded models'), group: 1, icon: EyeOff },
+    { id: 'global-duplicates', label: t('loras.controls.duplicates.title', {}, 'Find duplicates'), group: 1, icon: Files },
+    { id: 'global-group-by-model', label: t('globalContextMenu.groupByModel.label', {}, 'Group by model'), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
+  ]
+  return allItems.filter((item) => {
+    if (item.id === 'global-apply-template' && !profile.supportsFilenameTemplate) return false
+    if ((item.id === 'global-examples' || item.id === 'global-cleanup-folders') && !profile.supportsExamples) return false
+    if (item.id === 'global-excluded' && !profile.supportsExclude) return false
+    return true
+  })
+})
 
 const fetchLicensesBusy = ref(false)
 async function onFetchMissingLicenses(): Promise<void> {
@@ -711,6 +739,7 @@ async function onFetchMissingLicenses(): Promise<void> {
 function onGlobalMenuSelect(id: string): void {
   closeGlobalMenu()
   switch (id) {
+    case 'global-rematch-recipes': void onRematchAllRecipes(); break
     case 'global-check-updates': void runCheckUpdatesAll(); break
     case 'global-group-by-model': void toggleGroupByModel(); break
     case 'global-excluded': enterExcludedView(); break
@@ -781,20 +810,23 @@ function onGridContextMenu(event: MouseEvent): void {
     closeCardMenu()
     closeBulkMenu()
     closeGlobalMenu()
+    recipeCardMenu.value = null
+    if (!filePath) {
+      if (target?.closest('button, a, [role="dialog"], [role="menu"]')) return
+      globalMenu.value = { x: event.clientX, y: event.clientY }
+      return
+    }
     if (selection.bulkMode) {
       // Classic parity: right-clicking a selected card in bulk mode opens the
       // bulk menu; right-clicking unselected cards suppresses native menu only.
-      if (filePath && selection.isSelected(filePath)) {
+      if (selection.isSelected(filePath)) {
         bulkMenu.value = { x: event.clientX, y: event.clientY }
       }
       return
     }
-    const recipeModel = filePath ? modelByPath.value.get(filePath) : undefined
+    const recipeModel = modelByPath.value.get(filePath)
     const recipe = recipeFromModel(recipeModel)
-    if (!recipe || !recipeModel) {
-      recipeCardMenu.value = null
-      return
-    }
+    if (!recipe || !recipeModel) return
     recipeCardMenu.value = { recipe, model: recipeModel, x: event.clientX, y: event.clientY }
     return
   }
@@ -1596,7 +1628,7 @@ watch(() => route.query.folder, (next, prev) => {
 onBeforeUnmount(() => { if (excludedSearchTimer) clearTimeout(excludedSearchTimer) })
 
 
-const duplicatesMode = computed(() => route.query.view === 'duplicates')
+const duplicatesMode = computed(() => !isRecipeLibrary.value && route.query.view === 'duplicates')
 
 function enterDuplicatesMode(): void {
   if (excludedMode.value) exitExcludedView()
@@ -2733,6 +2765,8 @@ const bulkMenuItems = computed<ContextMenuActionItem[]>(() => {
       favoriteBusy: bulkFavoriteBusy.value,
       sendKind: profile.sendKind,
       wildcardBulk: profile.wildcardActivation,
+      supportsExamples: profile.supportsExamples,
+      supportsFilenameTemplate: profile.supportsFilenameTemplate,
       recipeBulk: isRecipeLibrary.value,
     },
     (key, params, fallback) => t(key, (params || {}) as Record<string, string | number>, fallback),
@@ -3434,7 +3468,9 @@ async function onConfirmAction(): Promise<void> {
         failedCount > 0
           ? t('webui.bulk.deletedPartial', { deleted: totalDeleted, total: paths.length }, `Deleted ${totalDeleted} of ${paths.length} items`)
           : kind === 'bulk-delete'
-            ? t('webui.bulk.deletedToastCount', { count: totalDeleted })
+            ? isRecipeLibrary.value
+              ? totalDeleted === 1 ? t('webui.recipes.deletedOneToast', {}) : t('webui.recipes.deletedManyToast', { count: totalDeleted })
+              : t('webui.bulk.deletedToastCount', { count: totalDeleted })
             : t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`)
       const pushToast = failedCount > 0 ? toast.warning.bind(toast) : toast.info.bind(toast)
       pushToast(message, {
@@ -3459,7 +3495,11 @@ async function onConfirmAction(): Promise<void> {
     } else if (failedCount > 0) {
       toast.warning(t('webui.bulk.deletedPartial', { deleted: totalDeleted, total: paths.length }, `Deleted ${totalDeleted} of ${paths.length} items`))
     } else {
-      toast.success(t('webui.bulk.deletedToastCount', { count: totalDeleted }))
+      toast.success(
+        isRecipeLibrary.value
+          ? totalDeleted === 1 ? t('webui.recipes.deletedOneToast', {}) : t('webui.recipes.deletedManyToast', { count: totalDeleted })
+          : t('webui.bulk.deletedToastCount', { count: totalDeleted }),
+      )
     }
   } catch (error) {
     confirmState.error = (error as Error)?.message || t('webui.bulk.operationFailed', {})
@@ -4951,7 +4991,7 @@ function clearFilters(): void {
       :tree="moveTree"
       :default-root="defaultMoveRoot"
       :use-default-path-initial="moveUseDefaultInitial"
-      :item-label="profile.pluralNounFallback"
+      :item-label="t(profile.pluralNounKey, {})"
       :api-prefix="apiPrefix"
       @move="onMoveSubmit"
       @create-folder="onMoveCreateFolder"
@@ -4980,14 +5020,22 @@ function clearFilters(): void {
           ? confirmState.kind === 'bulk-delete'
             ? t('webui.recipes.deleteTitleMany', { count: confirmState.filePaths.length })
             : t('webui.recipes.deleteTitleOne', {})
-          : ''
+          : apiPrefix === 'workflows'
+            ? confirmState.kind === 'bulk-delete'
+              ? t('workflows.modals.bulkDelete.title', {})
+              : t('workflows.modals.delete.title', {})
+            : ''
       "
       :message-override="
         isRecipeLibrary
           ? confirmState.kind === 'bulk-delete'
             ? t('webui.recipes.deleteBodyMany', { count: confirmState.filePaths.length })
             : t('recipes.deleteModal.message', {})
-          : ''
+          : apiPrefix === 'workflows'
+            ? confirmState.kind === 'bulk-delete'
+              ? t('workflows.modals.bulkDelete.message', {})
+              : t('workflows.modals.delete.message', {})
+            : ''
       "
       :warning-override="isRecipeLibrary ? t('modals.deleteRecipe.recoverableWarning', {}) : ''"
       :accept-label-override="
@@ -4995,7 +5043,7 @@ function clearFilters(): void {
           ? confirmState.kind === 'bulk-delete'
             ? t('webui.recipes.bulkDeleteCta', { count: confirmState.filePaths.length })
             : t('common.actions.delete', {})
-          : ''
+          : apiPrefix === 'workflows' ? t('common.actions.delete', {}) : ''
       "
       @confirm="onConfirmAction"
       @cancel="confirmState.open = false"

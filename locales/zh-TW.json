@@ -3860,6 +3860,7 @@
                 "sendToWorkflow": "傳送到工作流",
                 "sendImage": "傳送圖片到工作流",
                 "viewAllLoras": "檢視全部 LoRA",
+                "viewDetails": "[TODO: Translate] View recipe details",
                 "contentRating": "設定內容分級",
                 "move": "移動到資料夾",
                 "delete": "刪除配方"
@@ -4195,6 +4196,7 @@
             "groupToggleFailed": "無法更新分組設定",
             "moveSubmitMany": "移動 {count} 個項目",
             "moveTitleMany": "移動 {count} 個 LoRA 到資料夾",
+            "moveTitleManyItems": "[TODO: Translate] Move {count} {type} to folder",
             "noCivitaiModelId": "此模型沒有 CivitAI 模型 ID。",
             "typeChip": "類型",
             "autoOrganize": {

@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { nextTick } from 'vue'
 import RecipeDetailSheet from '@/features/recipes/components/RecipeDetailSheet.vue'
+import { http } from '@/api/http'
 import type { RecipeDetail } from '@/features/recipes/recipeTypes'
 import { resetI18n } from '../components/fixtures'
 
@@ -260,7 +261,12 @@ describe('RecipeDetailSheet layout and behavior contracts', () => {
     wrapper.unmount()
   })
 
-  it('Base model inline edit uses shared combobox with dropdown options and saves base_model', async () => {
+  it('Base model inline edit uses recipe base-models endpoint via shared combobox and saves base_model', async () => {
+    const origGet = http.get.bind(http)
+    const getSpy = vi.spyOn(http, 'get').mockImplementation(((url: string, ...rest: unknown[]) =>
+      String(url).includes('/recipes/base-models')
+        ? Promise.resolve({ base_models: [{ name: 'Illustrious' }, { name: 'Pony' }] })
+        : (origGet as (...a: unknown[]) => Promise<unknown>)(url, ...rest)) as typeof http.get)
     const wrapper = await mountSheet()
     await flushAll()
 
@@ -284,7 +290,9 @@ describe('RecipeDetailSheet layout and behavior contracts', () => {
     await q('recipe-inline-save').click()
     await flushAll()
     expect(apiMocks.updateRecipe).toHaveBeenCalledWith('7c3b89ce-536c-43a6-b948-eedb59fc39f6', { base_model: 'Pony' })
-
+    expect(getSpy).toHaveBeenCalledWith('/api/lm/recipes/base-models', expect.anything())
+    expect(getSpy).not.toHaveBeenCalledWith('/api/lm/loras/base-models', expect.anything())
+    getSpy.mockRestore()
     wrapper.unmount()
   })
 })

@@ -1164,9 +1164,10 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
-            :title="t('webui.recipes.sendRecipe', {})"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            :title="sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : t('recipes.actions.sendRecipeModes', {})"
             :aria-label="t('webui.recipes.sendRecipe', {})"
+            :disabled="sendDisabled"
             data-testid="card-send"
             @click="onRecipeSendClick"
           >

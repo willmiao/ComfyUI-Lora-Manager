@@ -157,6 +157,10 @@ export function useRecipeActions() {
   }
 
   async function executeSyntaxSend(syntax: string, mode: 'append' | 'replace', event?: Event): Promise<void> {
+    if (standalone.value) {
+      toast.warning(t('webui.workflow.unavailableStandalone', {}))
+      return
+    }
     try {
       const prepared = await prepareRecipeSyntaxSend(syntax, mode, ui.settings)
       if (!prepared) {

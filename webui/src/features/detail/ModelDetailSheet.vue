@@ -609,7 +609,7 @@ const showModelDescription = computed(() => {
 
 const currentVersionId = computed(() => detail.value?.versionId ?? null)
 
-const deleteModelLabel = computed(() => t('modals.deleteModel.title', {}))
+const deleteModelLabel = computed(() => props.resourceKind === 'workflows' ? t('workflows.contextMenu.deleteWorkflow', {}) : t('modals.deleteModel.title', {}))
 const sendToWorkflowLabel = computed(() =>
   props.resourceKind === 'workflows'
     ? t('workflows.contextMenu.sendToComfy', {})
@@ -5862,6 +5862,8 @@ onBeforeUnmount(() => {
   <ModelConfirmDialog
     :open="modelDelete.open"
     kind="delete"
+    :title-override="resourceKind === 'workflows' ? t('workflows.modals.delete.title', {}) : ''"
+    :message-override="resourceKind === 'workflows' ? t('workflows.modals.delete.message', {}) : ''"
     :model-name="detail?.title || ''"
     :file-path="targetFilePath"
     :size-bytes="detail?.fileSize ?? null"

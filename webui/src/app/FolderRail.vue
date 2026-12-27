@@ -34,7 +34,7 @@ import { buildFolderTree, findFolder, folderAncestors, type ResolveFolderCandida
 import { createModelApi } from '@/api/modelApi'
 import { modelFolderTreeKey } from '@/api/queryKeys'
 import { pageStorageKeys } from '@/lib/storageKeys'
-import { rootLabelText } from '@/features/library/modelLibraryProfile'
+import { getModelLibraryProfile, rootLabelText } from '@/features/library/modelLibraryProfile'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import { useEverTrue } from '@/lib/useEverTrue'
 
@@ -285,13 +285,15 @@ function toggleExpanded(path: string): void {
 
 /* S6 folder context operations (canvas board 17): open, new subfolder, rename, scan, folder updates. */
 const folderMenu = ref<{ rel: string; x: number; y: number } | null>(null)
-const RECIPE_FOLDER_MENU_IDS = new Set(['folder-new-sub', 'folder-rename', 'folder-scan'])
+// Recipe folders support create/rename only; per-folder scan would silently run a full-library scan.
+const RECIPE_FOLDER_MENU_IDS = new Set(['folder-new-sub', 'folder-rename'])
 
 const folderMenuItems = computed<ContextMenuActionItem[]>(() => {
   const items = buildFolderMenuItems({
     folderRel: folderMenu.value?.rel || '',
     isRoot: !folderMenu.value?.rel,
     busyKey: folderActionBusyKey.value,
+    supportsFilenameTemplate: getModelLibraryProfile(apiPrefix).supportsFilenameTemplate,
   })
   if (apiPrefix === 'recipes') return items.filter((item) => RECIPE_FOLDER_MENU_IDS.has(item.id))
   return items

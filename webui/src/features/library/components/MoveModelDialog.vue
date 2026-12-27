@@ -34,7 +34,7 @@ const props = withDefaults(
   }>(),
   {
     apiPrefix: 'loras',
-    itemLabel: 'LoRAs',
+    itemLabel: '',
     count: 1,
     busy: false,
     roots: () => [],
@@ -86,7 +86,7 @@ const destPathSegments = computed(() => (targetPath.value || '—').split('/'))
 
 const titleText = computed(() =>
   props.count > 1
-    ? t('webui.library.moveTitleMany', { count: props.count }, `Move ${props.count} LoRAs to folder`)
+    ? t('webui.library.moveTitleManyItems', { count: props.count, type: props.itemLabel || t('header.navigation.loras', {}) })
     : t('loras.contextMenu.moveToFolder', {}, 'Move to folder'),
 )
 

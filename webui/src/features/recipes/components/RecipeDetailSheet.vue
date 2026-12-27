@@ -192,7 +192,7 @@ const blurActive = ref(false)
 const blurRevealed = ref(false)
 
 watch(
-  () => [recipe.value?.preview_nsfw_level, ui.settings.blur_mature_content, ui.settings.mature_blur_level],
+  () => [props.recipeId, recipe.value?.preview_nsfw_level, ui.settings.blur_mature_content, ui.settings.mature_blur_level],
   () => {
     blurActive.value = shouldBlurPreview(recipe.value?.preview_nsfw_level, ui.settings)
     blurRevealed.value = false
@@ -1702,6 +1702,7 @@ const rowTextBtnClass =
                   <div class="flex flex-wrap items-center gap-1.5">
                     <BaseModelCombobox
                       ref="baseComboRef"
+                      api-prefix="recipes"
                       v-model="baseDraft"
                       :inference-text="recipeBaseInferenceText"
                       input-testid="recipe-inline-editor-input"

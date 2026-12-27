@@ -29,6 +29,10 @@ export interface BulkMenuState {
   /** Send strategy kind (`lora` default keeps Append/Replace flyout). */
   sendKind?: 'lora' | 'model-widget' | 'prompt-append' | 'workflow-open' | 'none'
   wildcardBulk?: boolean
+  /** Hide example-image download actions on libraries without example libraries (workflows, wildcards). Default true. */
+  supportsExamples?: boolean
+  /** Hide apply filename template on libraries without a filename template type. Default true. */
+  supportsFilenameTemplate?: boolean
   /** Build the recipe-specific bulk menu (mirrors classic BulkContextMenu for recipes). */
   recipeBulk?: boolean
   count: number
@@ -190,24 +194,30 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
   )
 
   // 3. Download
-  items.push({
-    id: 'bulk-examples',
-    label: t('loras.contextMenu.downloadExamples', undefined, 'Download Example Images'),
-    group: 3,
-    icon: Images,
-    testid: 'bulk-menu-bulk-examples',
-    disabled,
-    children: [
-      item('bulk-examples-missing', 'loras.contextMenu.downloadMissingExamples', 'Download Missing', 0, Download),
-      item('bulk-examples-force', 'loras.contextMenu.reprocessExamples', 'Re-process All', 0, RefreshCw),
-    ],
-  })
+  if (state.supportsExamples !== false) {
+    items.push({
+      id: 'bulk-examples',
+      label: t('loras.contextMenu.downloadExamples', undefined, 'Download Example Images'),
+      group: 3,
+      icon: Images,
+      testid: 'bulk-menu-bulk-examples',
+      disabled,
+      children: [
+        item('bulk-examples-missing', 'loras.contextMenu.downloadMissingExamples', 'Download Missing', 0, Download),
+        item('bulk-examples-force', 'loras.contextMenu.reprocessExamples', 'Re-process All', 0, RefreshCw),
+      ],
+    })
+  }
 
   // 4. Organize
+  if (state.supportsFilenameTemplate !== false) {
+    items.push(
+      item('bulk-apply-template', 'webui.bulk.applyFilenameTemplateSelected', 'Apply filename template…', 4, FileText, {
+        hint: state.count > 0 ? String(state.count) : undefined,
+      }),
+    )
+  }
   items.push(
-    item('bulk-apply-template', 'webui.bulk.applyFilenameTemplateSelected', 'Apply filename template…', 4, FileText, {
-      hint: state.count > 0 ? String(state.count) : undefined,
-    }),
     item('bulk-auto-organize', 'webui.bulk.autoOrganize', 'Auto-organize…', 4, FolderTree),
     item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 4, Folder),
   )

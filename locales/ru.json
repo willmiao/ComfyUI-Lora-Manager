@@ -3860,6 +3860,7 @@
                 "sendToWorkflow": "Отправить в Workflow",
                 "sendImage": "Отправить изображение в Workflow",
                 "viewAllLoras": "Посмотреть все LoRAs",
+                "viewDetails": "[TODO: Translate] View recipe details",
                 "contentRating": "Установить рейтинг контента",
                 "move": "Переместить в папку",
                 "delete": "Удалить рецепт"
@@ -4195,6 +4196,7 @@
             "groupToggleFailed": "Не удалось обновить настройку группировки",
             "moveSubmitMany": "Переместить ({count})",
             "moveTitleMany": "Переместить {count} LoRAs в папку",
+            "moveTitleManyItems": "[TODO: Translate] Move {count} {type} to folder",
             "noCivitaiModelId": "У этой модели нет ID модели CivitAI.",
             "typeChip": "Тип",
             "autoOrganize": {

@@ -330,4 +330,28 @@ describe('LibraryView recipe bulk context menu parity', () => {
     await settle(10)
     expect(sel.count).toBe(0)
   })
+
+  it('opens recipe global menu on blank right-click and labels detail entry as View recipe details', async () => {
+    await mountRecipes()
+    const scrollArea = q('library-scroll-area')!
+    rightClick(scrollArea)
+    await settle(10)
+    expect(q('global-context-menu')).not.toBeNull()
+    expect(q('global-menu-global-rematch-recipes')).not.toBeNull()
+    expect(q('global-menu-global-examples')).toBeNull()
+    expect(q('global-menu-global-apply-template')).toBeNull()
+    q('global-menu-global-rematch-recipes')!.click()
+    await settle(10)
+    expect(recipeApiMocks.startRematchAllRecipes).toHaveBeenCalled()
+
+    // Non-bulk right-click on a card shows accurate label (opens detail, not "View all LoRAs").
+    rightClick(document.body.querySelector('[data-file-path="r1"]')!)
+    await settle(10)
+    const viewItem = q('recipe-menu-view-recipe')!
+    expect(viewItem).not.toBeNull()
+    expect(viewItem.textContent).toContain('View recipe details')
+    viewItem.click()
+    await settle(20)
+    expect(router.currentRoute.value.query.model).toBe('r1')
+  })
 })

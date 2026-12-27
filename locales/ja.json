@@ -3860,6 +3860,7 @@
                 "sendToWorkflow": "ワークフローに送信",
                 "sendImage": "画像をワークフローに送信",
                 "viewAllLoras": "すべてのLoRAを表示",
+                "viewDetails": "[TODO: Translate] View recipe details",
                 "contentRating": "コンテンツレーティングを設定",
                 "move": "フォルダに移動",
                 "delete": "レシピを削除"
@@ -4195,6 +4196,7 @@
             "groupToggleFailed": "グループ化設定を更新できませんでした",
             "moveSubmitMany": "{count} 件の項目を移動",
             "moveTitleMany": "{count} 個の LoRA をフォルダに移動",
+            "moveTitleManyItems": "[TODO: Translate] Move {count} {type} to folder",
             "noCivitaiModelId": "このモデルには CivitAI のモデル ID がありません。",
             "typeChip": "タイプ",
             "autoOrganize": {

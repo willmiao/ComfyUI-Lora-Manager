@@ -234,12 +234,27 @@ export function createRecipeModelApiOverrides(): Partial<ModelApi> {
     },
 
     moveModelsBulk: async (filePaths, targetPath) => {
-      const res = await http.post<{ success_count?: number; failure_count?: number }>('/api/lm/recipes/move-bulk', {
+      const res = await http.post<{
+        results?: Array<{ recipe_id?: string; success?: boolean; message?: string }>
+        success_count?: number
+        failure_count?: number
+      }>('/api/lm/recipes/move-bulk', {
         body: { recipe_ids: filePaths, target_path: targetPath },
       })
-      const ok = Number(res?.success_count ?? 0)
-      const failed = Number(res?.failure_count ?? Math.max(0, filePaths.length - ok))
-      return { results: [], success_count: ok, failure_count: failed }
+      // Frontend model identity for recipes is recipe.id (LoraModel.file_path).
+      // Map per-item results onto that key so partial-failure retry and drag-move selection bookkeeping work.
+      const results = (Array.isArray(res?.results) ? res.results : []).map((item, idx) => {
+        const key = String(item.recipe_id || filePaths[idx] || '')
+        return {
+          original_file_path: key,
+          new_file_path: key,
+          success: item.success === true,
+          message: typeof item.message === 'string' ? item.message : '',
+        }
+      })
+      const ok = typeof res?.success_count === 'number' ? res.success_count : results.filter((r) => r.success).length
+      const failed = typeof res?.failure_count === 'number' ? res.failure_count : results.length - ok
+      return { results, success_count: ok, failure_count: failed }
     },
 
     createFolder: async (absFolderPath) => {

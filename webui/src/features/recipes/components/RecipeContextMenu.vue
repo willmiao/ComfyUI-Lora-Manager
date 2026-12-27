@@ -44,11 +44,11 @@ const items = computed<ContextMenuActionItem[]>(() => {
   const isVideo = previewUrl.endsWith('.mp4') || previewUrl.endsWith('.webm')
 
   const ratingChildren: ContextMenuActionItem[] = [
-    { id: `rating:${NSFW_LEVELS.PG}`, label: t('webui.recipes.ratingGeneral', {}) },
-    { id: `rating:${NSFW_LEVELS.PG13}`, label: t('webui.recipes.ratingTeen', {}) },
-    { id: `rating:${NSFW_LEVELS.R}`, label: t('modelCard.nsfw.matureContent', {}) },
-    { id: `rating:${NSFW_LEVELS.X}`, label: t('modelCard.nsfw.xRated', {}) },
-    { id: `rating:${NSFW_LEVELS.XXX}`, label: t('modelCard.nsfw.xxxRated', {}) },
+    { id: `rating:${NSFW_LEVELS.PG}`, label: t('modals.contentRating.levels.pg', {}) },
+    { id: `rating:${NSFW_LEVELS.PG13}`, label: t('modals.contentRating.levels.pg13', {}) },
+    { id: `rating:${NSFW_LEVELS.R}`, label: t('modals.contentRating.levels.r', {}) },
+    { id: `rating:${NSFW_LEVELS.X}`, label: t('modals.contentRating.levels.x', {}) },
+    { id: `rating:${NSFW_LEVELS.XXX}`, label: t('modals.contentRating.levels.xxx', {}) },
   ]
 
   const menuItems: ContextMenuActionItem[] = [
@@ -86,7 +86,8 @@ const items = computed<ContextMenuActionItem[]>(() => {
       label: t('webui.recipes.menu.sendToWorkflow', {}),
       icon: Send,
       group: 2,
-      disabled: stats.nonExcluded === 0,
+      disabled: stats.nonExcluded === 0 || props.standalone,
+      ...(props.standalone ? { disabledReason: t('webui.workflow.unavailableStandalone', {}) } : {}),
       children: [
         { id: 'send-append', label: t('uiHelpers.nodeSelector.append', {}) },
         { id: 'send-replace', label: t('uiHelpers.nodeSelector.replace', {}) },
@@ -105,9 +106,9 @@ const items = computed<ContextMenuActionItem[]>(() => {
   }
 
   menuItems.push({
-    id: 'view-loras',
-    testid: 'recipe-menu-view-loras',
-    label: t('webui.recipes.menu.viewAllLoras', {}),
+    id: 'view-recipe',
+    testid: 'recipe-menu-view-recipe',
+    label: t('webui.recipes.menu.viewDetails', {}),
     icon: Eye,
     group: 3,
   })
