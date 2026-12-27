@@ -3,6 +3,7 @@ import logging
 from types import SimpleNamespace
 
 import pytest
+from aiohttp.test_utils import make_mocked_request
 
 from py.routes.handlers.model_handlers import ModelQueryHandler
 
@@ -450,3 +451,52 @@ async def test_get_model_roots_reports_details():
     assert payload["roots"] == ["/mnt/a", "/mnt/b"]
     assert [detail["label"] for detail in payload["root_details"]] == ["a", "b"]
     assert all(detail["models"] == 7 for detail in payload["root_details"])
+
+
+class DummyDuplicatesService:
+    """Service stub with one hash that has a copy in every given folder."""
+
+    model_type = "lora"
+
+    def __init__(self, folders):
+        self._models = [
+            {"file_path": f"/loras/{folder}/a.safetensors", "folder": folder}
+            for folder in folders
+        ]
+        self.scanner = SimpleNamespace(get_cached_data=self._get_cached_data)
+
+    async def _get_cached_data(self):
+        return SimpleNamespace(raw_data=self._models)
+
+    def find_duplicate_hashes(self):
+        return {"abc": [model["file_path"] for model in self._models]}
+
+    def get_path_by_hash(self, sha256):
+        return self._models[0]["file_path"]
+
+    async def format_response(self, model):
+        return model
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("folders", "expected"),
+    [
+        (["SDXL", "SDXL/style", "SDXL_old"], ["SDXL", "SDXL/style"]),
+        (["SDXL", "SDXL_old"], []),
+    ],
+)
+async def test_find_duplicate_models_keeps_to_the_selected_folder(folders, expected):
+    handler = ModelQueryHandler(
+        service=DummyDuplicatesService(folders), logger=logging.getLogger(__name__)
+    )
+
+    response = await handler.find_duplicate_models(
+        make_mocked_request("GET", "/api/lm/loras/find-duplicates?folder=SDXL")
+    )
+    assert response.text is not None
+    payload = json.loads(response.text)
+
+    assert payload["success"] is True
+    found = [m["folder"] for group in payload["duplicates"] for m in group["models"]]
+    assert found == expected
