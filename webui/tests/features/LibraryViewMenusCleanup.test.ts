@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 const recipeApiMocks = vi.hoisted(() => ({
   startRematchAllRecipes: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock('@/runtime/bridge', () => ({
 
 let wrapper: VueWrapper | null = null
 let queryClient: QueryClient | null = null
+let router: Router | null = null
 
 async function settle(ms = 20): Promise<void> {
   await flushPromises()
@@ -44,15 +46,15 @@ async function settle(ms = 20): Promise<void> {
   await flushPromises()
 }
 
-async function mountView(path: '/loras' | '/recipes', apiPrefix: string) {
+async function mountView(path: '/loras' | '/recipes', apiPrefix: string, initialUrl: string = path) {
   const pinia = createPinia()
   setActivePinia(pinia)
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createRouter({
+  router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path, component: LibraryView, meta: { apiPrefix, pageType: apiPrefix } }],
   })
-  await router.push(path)
+  await router.push(initialUrl)
   await router.isReady()
   wrapper = mount(LibraryView, {
     attachTo: document.body,
@@ -66,7 +68,7 @@ async function mountView(path: '/loras' | '/recipes', apiPrefix: string) {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', enCatalog as Record<string, unknown>)
   localStorage.clear()
   document.body.innerHTML = ''
   recipeApiMocks.startRematchAllRecipes.mockReset().mockResolvedValue(undefined)
@@ -79,6 +81,7 @@ afterEach(() => {
   wrapper = null
   queryClient?.clear()
   queryClient = null
+  router = null
   document.body.innerHTML = ''
 })
 
@@ -116,5 +119,27 @@ describe('LibraryView More actions menu cleanup', () => {
     await settle(10)
 
     expect(recipeApiMocks.startRematchAllRecipes).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows recipe LoRA availability and embedded workflow as active filter chips and clears them', async () => {
+    await mountView('/recipes', 'recipes', '/recipes?avail=missing&avail=deleted&wf=1')
+
+    const chips = Array.from(document.body.querySelectorAll<HTMLElement>('[data-testid="active-filter-chip"]'))
+    const labels = chips.map((chip) => (chip.textContent || '').trim())
+    expect(labels).toContain('LoRA availability: Missing')
+    expect(labels).toContain('LoRA availability: Deleted')
+    expect(labels).toContain('Embedded workflow')
+
+    const missingChip = chips.find((chip) => chip.dataset.chipKey === 'avail:missing')!
+    missingChip.querySelector<HTMLButtonElement>('button')!.click()
+    await settle(20)
+    expect(router!.currentRoute.value.query.avail).toBe('deleted')
+    expect(router!.currentRoute.value.query.wf).toBe('1')
+
+    document.body.querySelector<HTMLElement>('[data-testid="active-filter-clear-all"]')!.click()
+    await settle(20)
+    expect(router!.currentRoute.value.query.avail).toBeUndefined()
+    expect(router!.currentRoute.value.query.wf).toBeUndefined()
+    expect(document.body.querySelector('[data-testid="active-filter-chip"]')).toBeNull()
   })
 })

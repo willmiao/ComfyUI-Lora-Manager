@@ -154,7 +154,7 @@ import type { DetailResourceKind } from '@/features/detail/overviewCapabilities'
 import { i18nState, t } from '@/i18n'
 import { formatCompactCount, formatCount } from '@/lib/format'
 import { filterKey, useLibraryRouteState, type LibraryFilters } from './libraryQuery'
-import { activeFilterCount, EMPTY_WILDCARD_MARKER, filtersToClassicShape } from './filterState'
+import { activeFilterCount, EMPTY_WILDCARD_MARKER, filtersToClassicShape, LORA_AVAILABILITY_OPTIONS } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { useEverTrue } from '@/lib/useEverTrue'
 import { runtime } from '@/runtime/adapter'
@@ -1943,6 +1943,11 @@ function modelTypeChipLabel(type: string): string {
   return getSubtypeBadge(type).full
 }
 
+function loraAvailabilityChipLabel(status: string): string {
+  const option = LORA_AVAILABILITY_OPTIONS.find((item) => item.value === status)
+  return option ? t(option.labelKey, {}) : status
+}
+
 function licenseChipLabel(key: string): string {
   const map: Record<string, string> = {
     noCredit: t('header.filter.noCreditRequired', {}, 'No credit required'),
@@ -2052,6 +2057,23 @@ const filterChips = computed<FilterChipItem[]>(() => {
       label: `Auto − ${tag}`,
       clear: () => clearFacetChip({ autoTagExclude: filters.value.autoTagExclude.filter((t) => t !== tag) }),
       tone: 'exclude',
+    })
+  }
+  for (const status of filters.value.loraAvail || []) {
+    const label = loraAvailabilityChipLabel(status)
+    chips.push({
+      key: `avail:${status}`,
+      label: `${t('webui.recipes.availLabel', {})}: ${label}`,
+      clear: () => clearFacetChip({ loraAvail: (filters.value.loraAvail || []).filter((item) => item !== status) }),
+      tone: 'include',
+    })
+  }
+  if (filters.value.hasWorkflow) {
+    chips.push({
+      key: 'workflow',
+      label: t('webui.recipes.embeddedWorkflowLabel', {}),
+      clear: () => clearFacetChip({ hasWorkflow: false }),
+      tone: 'include',
     })
   }
   for (const [key, state] of Object.entries(filters.value.license || {})) {

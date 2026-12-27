@@ -15,6 +15,7 @@ import {
   ADVANCED_LICENSE_KEYS,
   AUTO_TAG_OPTIONS,
   EMPTY_WILDCARD_MARKER,
+  LORA_AVAILABILITY_OPTIONS,
   NO_TAGS_FILTER_KEY,
   activeFilterCount,
   buildFilterPresetsSetting,
@@ -369,12 +370,6 @@ function clearAllFilters(): void {
     { push: true },
   )
 }
-
-const LORA_AVAIL_OPTIONS = [
-  { value: 'ready', labelKey: 'webui.recipes.availReady' },
-  { value: 'missing', labelKey: 'webui.recipes.missingChip' },
-  { value: 'deleted', labelKey: 'recipes.resources.deleted' },
-] as const
 
 function toggleLoraAvail(value: string): void {
   const cur = filters.value.loraAvail || []
@@ -1099,7 +1094,7 @@ onBeforeUnmount(() => {
         </h3>
         <div class="flex min-w-0 flex-wrap gap-1.5">
           <button
-            v-for="opt in LORA_AVAIL_OPTIONS"
+            v-for="opt in LORA_AVAILABILITY_OPTIONS"
             :key="opt.value"
             type="button"
             :data-testid="`filter-lora-avail-${opt.value}`"

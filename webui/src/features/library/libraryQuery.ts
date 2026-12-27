@@ -251,6 +251,7 @@ export function useLibraryRouteState(pageType = 'loras') {
         search: '', favoritesOnly: false, updatesOnly: false, folder: '', sort: DEFAULT_SORT,
         baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
         autoTagInclude: [], autoTagExclude: [], license: {}, vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
+        loraAvail: [], hasWorkflow: false,
       },
       { push: true },
     )

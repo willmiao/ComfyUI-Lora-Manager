@@ -17,6 +17,11 @@ export const EMPTY_WILDCARD_MARKER = '__EMPTY_WILDCARD_RESULT__'
 export const NO_TAGS_FILTER_KEY = '__no_tags__'
 export const AUTO_TAG_OPTIONS = ['I2V', 'T2V', 'TI2V', 'Lightning', 'Turbo'] as const
 export const ADVANCED_LICENSE_KEYS = ['sellModel', 'genServices', 'merges', 'mergeRelicense'] as const
+export const LORA_AVAILABILITY_OPTIONS = [
+  { value: 'ready', labelKey: 'webui.recipes.availReady' },
+  { value: 'missing', labelKey: 'webui.recipes.missingChip' },
+  { value: 'deleted', labelKey: 'recipes.resources.deleted' },
+] as const
 
 export function cycleTriState(current?: TriState): TriState | undefined {
   if (!current) return 'include'
