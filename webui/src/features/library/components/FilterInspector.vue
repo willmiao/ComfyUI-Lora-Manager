@@ -57,7 +57,7 @@ const ui = useUiStore()
 const toast = useToastStore()
 
 const CHIP_BASE = 'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2 lm-t-label font-medium transition-colors'
-const CHIP_COUNT_CLASS = 'flex-none font-mono text-[11px] text-subtle tabular-nums'
+const CHIP_COUNT_CLASS = 'flex-none font-mono lm-t-micro text-subtle tabular-nums'
 const chipCountLocale = () => (i18nState.locale && i18nState.locale !== 'en' ? i18nState.locale : 'en-US')
 const formatChipCount = (value: number): string => formatCompactCount(value, chipCountLocale())
 const chipCountTitle = (label: string, value: number): string => formatCountTitle(label, value, chipCountLocale())
@@ -768,7 +768,7 @@ onBeforeUnmount(() => {
               :class="activePreset === p.name ? 'text-ink-strong' : 'text-ink-soft hover:text-ink'"
               @click="applyPreset(p)"
             >
-              <span v-if="activePreset === p.name" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+              <span v-if="activePreset === p.name" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
               <span class="max-w-[96px] truncate" :title="p.name">{{ p.name }}</span>
             </button>
             <button
@@ -820,7 +820,7 @@ onBeforeUnmount(() => {
                   class="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-1 text-left lm-t-label font-medium text-ink-soft hover:text-ink"
                   @click="applyOverflowPreset(p)"
                 >
-                  <span v-if="activePreset === p.name" aria-hidden="true" class="text-[11px] leading-none text-accent">✓</span>
+                  <span v-if="activePreset === p.name" aria-hidden="true" class="lm-t-micro leading-none text-accent">✓</span>
                   <span class="truncate">{{ p.name }}</span>
                 </button>
                 <button
@@ -859,7 +859,7 @@ onBeforeUnmount(() => {
             <p
               v-if="presetNameError"
               data-testid="filter-preset-name-error"
-              class="min-w-0 flex-1 text-[11px]"
+              class="min-w-0 flex-1 lm-t-micro"
               :class="presetNameWarning ? 'text-amber' : 'text-danger'"
             >
               {{ presetNameError }}
@@ -921,7 +921,7 @@ onBeforeUnmount(() => {
             :class="isBaseSelected(item.name) ? triChipClass('include') : triChipClass('off')"
             @click="toggleBaseModel(item.name)"
           >
-            <span v-if="isBaseSelected(item.name)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+            <span v-if="isBaseSelected(item.name)" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
             {{ item.name === '__unknown__' ? t('common.status.unknown', {}) : item.name }}
             <span
               v-if="item.count !== undefined"
@@ -960,7 +960,7 @@ onBeforeUnmount(() => {
               data-testid="filter-tag-logic-any"
               :aria-pressed="filters.tagLogic === 'any'"
               :title="t('header.filter.tagLogicAny', {})"
-              class="h-[21px] rounded-[4px] px-2 text-[11px] transition-colors"
+              class="h-[21px] rounded-[4px] px-2 lm-t-micro transition-colors"
               :class="filters.tagLogic === 'any' ? 'bg-surface-3 font-semibold text-ink' : 'text-muted hover:text-ink'"
               @click="applyManual({ tagLogic: 'any' })"
             >
@@ -971,7 +971,7 @@ onBeforeUnmount(() => {
               data-testid="filter-tag-logic-all"
               :aria-pressed="filters.tagLogic === 'all'"
               :title="t('header.filter.tagLogicAll', {})"
-              class="h-[21px] rounded-[4px] px-2 text-[11px] transition-colors"
+              class="h-[21px] rounded-[4px] px-2 lm-t-micro transition-colors"
               :class="filters.tagLogic === 'all' ? 'bg-surface-3 font-semibold text-ink' : 'text-muted hover:text-ink'"
               @click="applyManual({ tagLogic: 'all' })"
             >
@@ -1005,7 +1005,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(stateOfTag(tag))"
             @click="toggleTag(tag)"
           >
-            <span v-if="triMarker(stateOfTag(tag))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(stateOfTag(tag)) }}</span>
+            <span v-if="triMarker(stateOfTag(tag))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(stateOfTag(tag)) }}</span>
             {{ tag }}
             <span
               v-if="tagCountMap.get(tag) !== undefined"
@@ -1024,7 +1024,7 @@ onBeforeUnmount(() => {
             :class="[triChipClass(stateOfTag(NO_TAGS_FILTER_KEY)), 'border-dashed']"
             @click="toggleTag(NO_TAGS_FILTER_KEY)"
           >
-            <span v-if="triMarker(stateOfTag(NO_TAGS_FILTER_KEY))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(stateOfTag(NO_TAGS_FILTER_KEY)) }}</span>
+            <span v-if="triMarker(stateOfTag(NO_TAGS_FILTER_KEY))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(stateOfTag(NO_TAGS_FILTER_KEY)) }}</span>
             {{ t('header.filter.noTags', {}) }}
           </button>
         </div>
@@ -1056,7 +1056,7 @@ onBeforeUnmount(() => {
               :class="filters.modelTypes.includes(item.type) ? triChipClass('include') : triChipClass('off')"
               @click="toggleModelType(item.type)"
             >
-              <span v-if="filters.modelTypes.includes(item.type)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+              <span v-if="filters.modelTypes.includes(item.type)" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
               {{ modelTypeLabel(item.type) }}
               <span
                 v-if="item.count !== undefined"
@@ -1084,7 +1084,7 @@ onBeforeUnmount(() => {
               :class="triChipClass(autoState(opt))"
               @click="toggleAutoTag(opt)"
             >
-              <span v-if="triMarker(autoState(opt))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(autoState(opt)) }}</span>
+              <span v-if="triMarker(autoState(opt))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(autoState(opt)) }}</span>
               {{ opt }}
             </button>
           </div>
@@ -1107,7 +1107,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(filters.loraAvail?.includes(opt.value) ? 'include' : 'off')"
             @click="toggleLoraAvail(opt.value)"
           >
-            <span v-if="filters.loraAvail?.includes(opt.value)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+            <span v-if="filters.loraAvail?.includes(opt.value)" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
             {{ t(opt.labelKey, {}) }}
           </button>
         </div>
@@ -1119,7 +1119,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(filters.hasWorkflow ? 'include' : 'off')"
             @click="applyManual({ hasWorkflow: !filters.hasWorkflow })"
           >
-            <span v-if="filters.hasWorkflow" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+            <span v-if="filters.hasWorkflow" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
             {{ t('webui.recipes.embeddedWorkflowLabel', {}) }}
           </button>
         </div>
@@ -1142,7 +1142,7 @@ onBeforeUnmount(() => {
             <span
               v-if="advancedActiveCount > 0"
               data-testid="filter-license-more-count"
-              class="rounded bg-accent-soft px-1 font-mono text-[11px] text-accent"
+              class="rounded bg-accent-soft px-1 font-mono lm-t-micro text-accent"
             >{{ advancedActiveCount }}</span>
             <ChevronUp v-if="moreLicensesOpen" :size="13" aria-hidden="true" />
             <ChevronDown v-else :size="13" aria-hidden="true" />
@@ -1162,7 +1162,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(licenseState(item.key))"
             @click="toggleLicense(item.key)"
           >
-            <span v-if="triMarker(licenseState(item.key))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(licenseState(item.key)) }}</span>
+            <span v-if="triMarker(licenseState(item.key))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(licenseState(item.key)) }}</span>
             {{ t(item.labelKey, {}, item.fallback) }}
           </button>
           <template v-if="moreLicensesOpen">
@@ -1179,7 +1179,7 @@ onBeforeUnmount(() => {
               :class="triChipClass(licenseState(key))"
               @click="toggleLicense(key)"
             >
-              <span v-if="triMarker(licenseState(key))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(licenseState(key)) }}</span>
+              <span v-if="triMarker(licenseState(key))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(licenseState(key)) }}</span>
               {{ t(ADVANCED_LICENSE_LABELS[key].labelKey, {}, ADVANCED_LICENSE_LABELS[key].fallback) }}
             </button>
           </template>

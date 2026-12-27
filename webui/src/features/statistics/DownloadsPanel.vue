@@ -276,12 +276,12 @@ function showingRangeForAttention(shown: number, total: number): string {
         <div v-if="data && data.daily.length" class="flex flex-1 flex-col justify-center pt-1">
           <DownloadBarChart :points="data.daily" :mode="chartMode" />
         </div>
-        <p v-else class="py-16 text-center lm-t-xs text-muted">{{ analyticsQuery.isPending.value ? '…' : t('webui.stats.noDownloadRecords', {}) }}</p>
+        <p v-else class="py-16 text-center lm-t-label text-muted">{{ analyticsQuery.isPending.value ? '…' : t('webui.stats.noDownloadRecords', {}) }}</p>
       </SectionCard>
 
       <SectionCard :title="t('webui.stats.afterDownloadTitle', {})" :info="t('webui.stats.afterDownloadInfo', {})" class="xl:col-span-4" data-testid="after-download-card">
         <template #actions>
-          <span class="lm-t-meta text-muted">{{ t('webui.stats.matchedNote', { total: data?.summary.matched ?? 0 }) }}</span>
+          <span class="lm-t-label text-muted">{{ t('webui.stats.matchedNote', { total: data?.summary.matched ?? 0 }) }}</span>
         </template>
         <div v-if="afterDownload && afterDownload.total > 0" class="flex flex-1 flex-col">
           <div class="flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
@@ -292,7 +292,7 @@ function showingRangeForAttention(shown: number, total: number): string {
             />
           </div>
           <div class="mt-3 flex flex-1 flex-col justify-center">
-            <div v-for="(seg, i) in afterSegments" :key="seg.key" class="flex items-center justify-between py-2.5 lm-t-sm" :class="i > 0 ? 'border-t border-line' : ''">
+            <div v-for="(seg, i) in afterSegments" :key="seg.key" class="flex items-center justify-between py-2.5 lm-t-base" :class="i > 0 ? 'border-t border-line' : ''">
               <span class="flex items-center gap-2 text-ink-soft">
                 <span class="size-2 rounded-[2px]" :style="{ background: seg.color, ...(seg.key === 'unmatched' ? { opacity: '0.4' } : {}) }" aria-hidden="true" />
                 {{ seg.label }}
@@ -306,7 +306,7 @@ function showingRangeForAttention(shown: number, total: number): string {
             </button>
           </div>
         </div>
-        <p v-else class="m-0 my-auto py-12 text-center lm-t-xs text-muted">{{ analyticsQuery.isPending.value ? '…' : t('webui.stats.noDownloadRecords', {}) }}</p>
+        <p v-else class="m-0 my-auto py-12 text-center lm-t-label text-muted">{{ analyticsQuery.isPending.value ? '…' : t('webui.stats.noDownloadRecords', {}) }}</p>
       </SectionCard>
     </div>
 
@@ -318,7 +318,7 @@ function showingRangeForAttention(shown: number, total: number): string {
       data-testid="task-recovery-card"
     >
       <template #actions>
-        <span v-if="scope !== 'all'" class="hidden md:inline lm-t-meta text-muted">{{ t('webui.stats.queueLogScopeShort', {}) }}</span>
+        <span v-if="scope !== 'all'" class="hidden md:inline lm-t-label text-muted">{{ t('webui.stats.queueLogScopeShort', {}) }}</span>
         <SegmentedControl
           :model-value="taskFilter"
           :options="taskFilterOptions"
@@ -345,7 +345,7 @@ function showingRangeForAttention(shown: number, total: number): string {
                   <ModelThumb kind="lora" />
                   <div class="min-w-0 flex-1">
                     <p class="m-0 truncate font-semibold text-ink" :title="item.name">{{ item.name }}</p>
-                    <p v-if="item.version_name" class="m-0 truncate lm-t-meta text-muted">{{ item.version_name }}</p>
+                    <p v-if="item.version_name" class="m-0 truncate lm-t-label text-muted">{{ item.version_name }}</p>
                   </div>
                 </div>
               </td>
@@ -385,7 +385,7 @@ function showingRangeForAttention(shown: number, total: number): string {
       </div>
 
       <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2.5">
-        <span class="lm-t-meta text-muted tabular-nums">{{ showingRangeForAttention(filteredAttention.length, taskFilter === 'all' ? taskLog.attention_total : taskFilter === 'failed' ? taskLog.failed : taskLog.canceled) }}</span>
+        <span class="lm-t-label text-muted tabular-nums">{{ showingRangeForAttention(filteredAttention.length, taskFilter === 'all' ? taskLog.attention_total : taskFilter === 'failed' ? taskLog.failed : taskLog.canceled) }}</span>
         <button type="button" :class="ST_BTN_PRIMARY" data-testid="retry-attention-cta" :disabled="retrying || batchSummaryState.running" @click="runRetry">
           {{ retrying || batchSummaryState.running ? t('webui.stats.retryingBusy', {}) : retryLabel }}
         </button>
@@ -416,10 +416,10 @@ function showingRangeForAttention(shown: number, total: number): string {
           </thead>
           <tbody>
             <tr v-if="analyticsQuery.isPending.value">
-              <td colspan="6" class="py-12 text-center lm-t-xs text-muted">…</td>
+              <td colspan="6" class="py-12 text-center lm-t-label text-muted">…</td>
             </tr>
             <tr v-else-if="!tableItems.length">
-              <td colspan="6" class="py-12 text-center lm-t-xs text-muted">{{ t('webui.stats.noDownloadRecords', {}) }}</td>
+              <td colspan="6" class="py-12 text-center lm-t-label text-muted">{{ t('webui.stats.noDownloadRecords', {}) }}</td>
             </tr>
             <tr v-for="m in tableItems" v-else :key="m.key" class="transition-colors hover:bg-hover/40">
               <td :class="ST_TD">
@@ -434,7 +434,7 @@ function showingRangeForAttention(shown: number, total: number): string {
                       @click="openModelInLibrary(router, route, m.file_path)"
                     >{{ m.name }}</button>
                     <p v-else class="m-0 truncate font-semibold text-ink" :title="m.name">{{ m.name }}</p>
-                    <p class="m-0 truncate lm-t-meta text-muted">{{ m.version_name || m.file_name }}</p>
+                    <p class="m-0 truncate lm-t-label text-muted">{{ m.version_name || m.file_name }}</p>
                   </div>
                 </div>
               </td>
@@ -449,7 +449,7 @@ function showingRangeForAttention(shown: number, total: number): string {
       </div>
 
       <div class="mt-auto flex items-center justify-between py-2">
-        <span class="lm-t-meta text-muted tabular-nums">{{ showingRange }}</span>
+        <span class="lm-t-label text-muted tabular-nums">{{ showingRange }}</span>
         <div v-if="tableTotal > PAGE_SIZE" class="flex items-center gap-1.5">
           <button type="button" :class="ST_ICON_BTN" :disabled="!canPrev" :aria-label="t('webui.stats.prevPage', {})" @click="tableOffset = Math.max(0, tableOffset - PAGE_SIZE)"><ChevronLeft :size="14" /></button>
           <button type="button" :class="ST_ICON_BTN" :disabled="!canNext" :aria-label="t('webui.stats.nextPage', {})" @click="tableOffset += PAGE_SIZE"><ChevronRight :size="14" /></button>

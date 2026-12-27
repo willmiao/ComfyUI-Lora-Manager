@@ -88,7 +88,7 @@ function onMove(event: MouseEvent): void {
 
 <template>
   <div ref="wrapEl" class="relative w-full select-none" @mouseleave="hoverIndex = null">
-    <div v-if="mode === 'type'" class="mb-1.5 flex flex-wrap items-center justify-end gap-3 lm-t-meta text-muted">
+    <div v-if="mode === 'type'" class="mb-1.5 flex flex-wrap items-center justify-end gap-3 lm-t-label text-muted">
       <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-[2px] bg-accent" aria-hidden="true" />{{ t('webui.stats.lorasLabel', {}) }}</span>
       <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-[2px]" style="background: var(--lm-ink); opacity: 0.35;" aria-hidden="true" />{{ t('webui.stats.checkpointsLabel', {}) }}</span>
       <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-[2px] bg-amber" aria-hidden="true" />{{ t('webui.stats.embeddingsLabel', {}) }}</span>
@@ -154,12 +154,12 @@ function onMove(event: MouseEvent): void {
       class="pointer-events-none absolute z-20 rounded-lg border border-line-strong bg-surface px-3 py-2 shadow-[var(--lm-menu-shadow)]"
       :style="{ left: `${tooltipLeft}%`, top: '28px', transform: 'translateX(-50%)' }"
     >
-      <p class="m-0 lm-t-xs font-semibold text-ink">{{ formatAxisDate(active.point.date) }}</p>
-      <p class="mt-1 mb-0 lm-t-xs text-ink-soft">
+      <p class="m-0 lm-t-label font-semibold text-ink">{{ formatAxisDate(active.point.date) }}</p>
+      <p class="mt-1 mb-0 lm-t-label text-ink-soft">
         <span class="font-mono font-semibold tabular-nums">{{ active.point.total }}</span>
         {{ active.point.total === 1 ? t('webui.stats.fileOne', {}) : t('webui.stats.fileMany', {}) }}
       </p>
-      <p class="mt-0.5 mb-0 lm-t-meta text-muted tabular-nums">
+      <p class="mt-0.5 mb-0 lm-t-label text-muted tabular-nums">
         {{ t('webui.stats.loraShort', {}) }} {{ active.point.lora }} · {{ t('webui.stats.checkpointShort', {}) }} {{ active.point.checkpoint }} · {{ t('webui.stats.embeddingShort', {}) }} {{ active.point.embedding }}
       </p>
     </div>

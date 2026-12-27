@@ -976,7 +976,7 @@ onBeforeUnmount(() => {
         </span>
         <button
           type="button"
-          class="lm-card-nsfw-show inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 lm-t-xs font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+          class="lm-card-nsfw-show lm-t-label inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
           :aria-label="showLabel"
           data-testid="card-nsfw-show"
           @click="revealNsfw"
@@ -1417,12 +1417,12 @@ onBeforeUnmount(() => {
 }
 
 .lm-hl-badge {
-  font-size: 11px;
+  font-size: var(--lm-fs-micro);
   line-height: 1;
 }
 @media (min-width: 1600px) {
   .lm-hl-badge {
-    font-size: 11px;
+    font-size: var(--lm-fs-micro);
   }
 }
 .lm-hl-high {

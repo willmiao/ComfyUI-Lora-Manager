@@ -29,7 +29,7 @@ function choose(value: string): void {
       type="button"
       :data-value="opt.value"
       :aria-pressed="opt.value === modelValue"
-      class="flex h-[25px] items-center whitespace-nowrap rounded-[6px] px-2.5 lm-t-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      class="flex h-[25px] items-center whitespace-nowrap rounded-[6px] px-2.5 lm-t-label font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       :class="opt.value === modelValue ? 'bg-surface font-semibold text-ink shadow-sm' : 'text-muted hover:text-ink'"
       @click="choose(opt.value)"
     >

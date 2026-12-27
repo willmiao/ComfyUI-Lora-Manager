@@ -103,7 +103,7 @@ function onKeydown(event: KeyboardEvent): void {
     @keydown="onKeydown"
     @mouseleave="hoverIndex = null"
   >
-    <div class="mb-1.5 flex items-center justify-end gap-4 lm-t-meta text-muted">
+    <div class="mb-1.5 flex items-center justify-end gap-4 lm-t-label text-muted">
       <span class="inline-flex items-center gap-1.5">
         <span class="h-0.5 w-4 rounded-full bg-accent" aria-hidden="true" />{{ t('webui.stats.thisPeriod', {}) }}
       </span>
@@ -168,13 +168,13 @@ function onKeydown(event: KeyboardEvent): void {
       class="pointer-events-none absolute top-7 z-20 min-w-[168px] rounded-lg border border-line-strong bg-surface px-3 py-2 shadow-[var(--lm-menu-shadow)]"
       :style="{ left: `${tooltipLeftPercent}%`, transform: 'translateX(-50%)' }"
     >
-      <p class="m-0 lm-t-xs font-semibold text-ink">{{ formatAxisDate(activePoint.point.date) }}</p>
-      <p class="mt-1 mb-0 flex items-center gap-1.5 lm-t-xs text-ink-soft">
+      <p class="m-0 lm-t-label font-semibold text-ink">{{ formatAxisDate(activePoint.point.date) }}</p>
+      <p class="mt-1 mb-0 flex items-center gap-1.5 lm-t-label text-ink-soft">
         <span class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
         <span class="font-mono font-semibold tabular-nums">{{ activePoint.point.current }}</span>
         <span>{{ t('webui.stats.runsThisPeriod', {}) }}</span>
       </p>
-      <p class="mt-0.5 mb-0 lm-t-meta text-muted">
+      <p class="mt-0.5 mb-0 lm-t-label text-muted">
         {{ t('webui.stats.previousRuns', {}) }}: <span class="font-mono tabular-nums">{{ activePoint.point.previous }}</span>
       </p>
     </div>

@@ -183,8 +183,8 @@ const miniBars = computed(() => {
 <template>
   <div data-testid="stats-overview-panel" class="flex flex-col gap-3.5">
     <div v-if="dashboardQuery.isError.value" class="rounded-xl border border-line bg-surface px-4 py-8 text-center">
-      <p class="m-0 lm-t-sm font-semibold text-ink">{{ t('webui.stats.loadFailedTitle', {}) }}</p>
-      <button type="button" class="mt-3 h-8 rounded-lg border border-line bg-surface px-3 lm-t-xs text-ink hover:bg-hover" @click="dashboardQuery.refetch()">{{ t('webui.stats.retry', {}) }}</button>
+      <p class="m-0 lm-t-base font-semibold text-ink">{{ t('webui.stats.loadFailedTitle', {}) }}</p>
+      <button type="button" class="mt-3 h-8 rounded-lg border border-line bg-surface px-3 lm-t-label text-ink hover:bg-hover" @click="dashboardQuery.refetch()">{{ t('webui.stats.retry', {}) }}</button>
     </div>
 
     <template v-else>
@@ -196,8 +196,8 @@ const miniBars = computed(() => {
           <span class="flex size-7 flex-none items-center justify-center rounded-lg bg-amber/10 text-amber">
             <component :is="row.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
           </span>
-          <p class="m-0 min-w-0 flex-1 leading-snug lm-t-sm text-ink-soft" :title="row.text">{{ row.text }}</p>
-          <button type="button" class="inline-flex flex-none items-center gap-1 lm-t-xs font-medium text-accent hover:underline" :data-testid="`insight-action-${row.go}`" @click="emit('openStorage', row.go)">
+          <p class="m-0 min-w-0 flex-1 leading-snug lm-t-base text-ink-soft" :title="row.text">{{ row.text }}</p>
+          <button type="button" class="inline-flex flex-none items-center gap-1 lm-t-label font-medium text-accent hover:underline" :data-testid="`insight-action-${row.go}`" @click="emit('openStorage', row.go)">
             {{ row.action }}<ArrowRight :size="13" aria-hidden="true" />
           </button>
           <button type="button" class="flex size-6 flex-none items-center justify-center rounded text-muted hover:bg-hover hover:text-ink" :aria-label="t('webui.stats.dismiss', {})" @click="dismiss(row.key)">
@@ -218,8 +218,8 @@ const miniBars = computed(() => {
           </template>
           <div v-if="summary" class="mb-1.5 flex flex-wrap items-baseline gap-2.5">
             <span class="lm-t-stat font-semibold text-ink tabular-nums">{{ formatInt(summary.period_runs) }}</span>
-            <span class="lm-t-xs text-muted">{{ t('webui.stats.runsUnit', {}) }}</span>
-            <span v-if="periodDelta !== null" class="lm-t-xs font-medium tabular-nums" :class="periodDelta >= 0 ? 'text-success' : 'text-muted'">
+            <span class="lm-t-label text-muted">{{ t('webui.stats.runsUnit', {}) }}</span>
+            <span v-if="periodDelta !== null" class="lm-t-label font-medium tabular-nums" :class="periodDelta >= 0 ? 'text-success' : 'text-muted'">
               {{ periodDelta >= 0 ? `+${periodDelta}%` : `${periodDelta}%` }} {{ t('webui.stats.vsPrevious', { days }) }}
             </span>
           </div>
@@ -228,12 +228,12 @@ const miniBars = computed(() => {
 
         <SectionCard :title="t('webui.stats.libraryMix', {})" class="xl:col-span-4" data-testid="library-mix-card">
           <template #actions>
-            <span class="lm-t-meta text-muted">{{ t('webui.stats.countVsDisk', {}) }}</span>
+            <span class="lm-t-label text-muted">{{ t('webui.stats.countVsDisk', {}) }}</span>
           </template>
           <div v-if="mix" class="flex flex-1 flex-col gap-5">
             <div class="flex flex-col gap-3.5">
               <div>
-                <div class="mb-1.5 flex items-center justify-between lm-t-meta text-muted">
+                <div class="mb-1.5 flex items-center justify-between lm-t-label text-muted">
                   <span>{{ t('webui.stats.byCount', {}) }}</span>
                   <span class="font-mono tabular-nums">{{ formatInt(summary!.total_models) }}</span>
                 </div>
@@ -242,7 +242,7 @@ const miniBars = computed(() => {
                 </div>
               </div>
               <div>
-                <div class="mb-1.5 flex items-center justify-between lm-t-meta text-muted">
+                <div class="mb-1.5 flex items-center justify-between lm-t-label text-muted">
                   <span>{{ t('webui.stats.bySize', {}) }}</span>
                   <span class="lm-num-unit font-mono tabular-nums">{{ formatFileSize(summary!.total_size) }}</span>
                 </div>
@@ -253,18 +253,18 @@ const miniBars = computed(() => {
             </div>
 
             <div class="mt-1">
-              <div v-for="(r, i) in mix.rows" :key="`row-${r.key}`" class="flex items-center justify-between py-2 lm-t-sm" :class="i > 0 ? 'border-t border-line' : ''">
+              <div v-for="(r, i) in mix.rows" :key="`row-${r.key}`" class="flex items-center justify-between py-2 lm-t-base" :class="i > 0 ? 'border-t border-line' : ''">
                 <span class="flex items-center gap-2 text-ink-soft">
                   <span class="size-2 rounded-[2px]" :style="{ background: r.color, opacity: r.opacity ?? 1 }" aria-hidden="true" />{{ r.label }}
                 </span>
-                <span class="flex items-center gap-4 font-mono lm-t-xs tabular-nums">
+                <span class="flex items-center gap-4 font-mono lm-t-label tabular-nums">
                   <span class="w-12 text-right text-muted">{{ formatInt(r.count) }}</span>
                   <span class="lm-num-unit w-20 text-right font-medium text-ink">{{ formatFileSize(r.size) }}</span>
                 </span>
               </div>
             </div>
 
-            <p v-if="mixTakeaway" class="m-0 mt-auto border-t border-line pt-3 lm-t-xs leading-relaxed text-muted">{{ mixTakeaway }}</p>
+            <p v-if="mixTakeaway" class="m-0 mt-auto border-t border-line pt-3 lm-t-label leading-relaxed text-muted">{{ mixTakeaway }}</p>
           </div>
         </SectionCard>
       </div>
@@ -272,37 +272,37 @@ const miniBars = computed(() => {
       <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
         <SectionCard :title="t('webui.stats.baseModelCompare', {})" class="xl:col-span-8" data-testid="base-model-card">
           <template #actions>
-            <div class="flex items-center gap-3 lm-t-meta text-muted">
+            <div class="flex items-center gap-3 lm-t-label text-muted">
               <span class="inline-flex items-center gap-1.5"><span class="h-1 w-4 rounded-full bg-accent" />{{ t('webui.stats.runsCol', {}) }}</span>
               <span class="inline-flex items-center gap-1.5"><span class="h-1 w-4 rounded-full" style="background: var(--lm-ink); opacity: .32;" />{{ t('webui.stats.modelsLabel', {}) }}</span>
             </div>
           </template>
           <div v-if="baseRows.length" class="flex flex-1 flex-col justify-between gap-2.5 pt-1">
             <div v-for="row in baseRows" :key="row.label" class="flex items-center gap-4">
-              <span class="w-32 flex-none truncate lm-t-xs font-medium text-ink" :title="row.label">{{ row.label }}</span>
+              <span class="w-32 flex-none truncate lm-t-label font-medium text-ink" :title="row.label">{{ row.label }}</span>
               <div class="flex min-w-0 flex-1 flex-col gap-1">
                 <div class="h-2 rounded-sm bg-accent" :style="{ width: `${row.runW}%` }" />
                 <div class="h-2 rounded-sm" :style="{ width: `${row.modelW}%`, background: 'var(--lm-ink)', opacity: '0.28' }" />
               </div>
-              <span class="lm-num-unit w-24 flex-none text-right font-mono lm-t-meta tabular-nums text-muted">{{ row.runPct }}% / {{ row.modelPct }}%</span>
+              <span class="lm-num-unit w-24 flex-none text-right font-mono lm-t-label tabular-nums text-muted">{{ row.runPct }}% / {{ row.modelPct }}%</span>
             </div>
           </div>
-          <p v-else class="m-0 py-6 text-center lm-t-xs text-muted">{{ t('webui.stats.noData', {}) }}</p>
+          <p v-else class="m-0 py-6 text-center lm-t-label text-muted">{{ t('webui.stats.noData', {}) }}</p>
         </SectionCard>
 
         <SectionCard :title="t('webui.stats.downloadsTitle', {})" class="xl:col-span-4" data-testid="overview-downloads-card">
           <template #actions>
-            <button type="button" class="lm-t-xs font-medium text-accent hover:underline" data-testid="open-downloads-link" @click="emit('openDownloads')">{{ t('webui.stats.open', {}) }} →</button>
+            <button type="button" class="lm-t-label font-medium text-accent hover:underline" data-testid="open-downloads-link" @click="emit('openDownloads')">{{ t('webui.stats.open', {}) }} →</button>
           </template>
           <div v-if="dl" class="flex flex-1 flex-col">
             <div class="flex items-baseline gap-2.5">
               <span class="lm-t-stat font-semibold text-ink tabular-nums">{{ formatInt(dl.summary.files) }}</span>
-              <span class="lm-t-xs text-muted">{{ t('webui.stats.lastNDays', { days: 30 }) }}</span>
+              <span class="lm-t-label text-muted">{{ t('webui.stats.lastNDays', { days: 30 }) }}</span>
             </div>
             <div class="mt-3 flex h-16 items-end gap-[3px]" aria-hidden="true">
               <div v-for="b in miniBars" :key="b.date" class="min-w-[2px] flex-1 rounded-t-[2px]" :class="b.total > 0 ? 'bg-accent' : 'bg-line'" :style="{ height: `${b.total > 0 ? b.h : 4}%` }" :title="`${b.date}: ${b.total}`" />
             </div>
-            <div v-if="dl.task_log.failed > 0" class="mt-auto flex items-center justify-between border-t border-line pt-3 lm-t-xs">
+            <div v-if="dl.task_log.failed > 0" class="mt-auto flex items-center justify-between border-t border-line pt-3 lm-t-label">
               <span class="flex items-center gap-2 text-amber">
                 <span class="size-2 rounded-full bg-amber" aria-hidden="true" />{{ t('webui.stats.failedTasksLabel', {}) }}
               </span>

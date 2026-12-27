@@ -123,7 +123,7 @@ async function refreshAll(): Promise<void> {
         <select
           id="stats-scope-select"
           :value="scope"
-          class="h-8 rounded-lg border border-line bg-surface px-2.5 lm-t-xs text-ink focus:border-accent-border focus:outline-none"
+          class="h-8 rounded-lg border border-line bg-surface px-2.5 lm-t-label text-ink focus:border-accent-border focus:outline-none"
           data-testid="stats-scope-select"
           @change="setScope(($event.target as HTMLSelectElement).value as ModelScope)"
         >
@@ -154,7 +154,7 @@ async function refreshAll(): Promise<void> {
         type="button"
         role="tab"
         :aria-selected="tab === item.key"
-        class="relative flex h-11 flex-none items-center border-0 bg-transparent px-0 lm-t-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        class="relative flex h-11 flex-none items-center border-0 bg-transparent px-0 lm-t-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         :class="tab === item.key ? 'font-semibold text-ink' : 'font-medium text-muted hover:text-ink'"
         :data-testid="`stats-tab-${item.key}`"
         @click="selectTab(item.key)"

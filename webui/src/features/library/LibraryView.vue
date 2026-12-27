@@ -3929,7 +3929,7 @@ function clearFilters(): void {
             </button>
 
             <template v-if="excludedMode">
-              <h1 class="m-0 text-[15.5px] font-semibold leading-none text-ink-strong">{{ t('webui.excluded.bannerTitle', {}) }}</h1>
+              <h1 class="m-0 lm-t-stat font-semibold leading-none text-ink-strong">{{ t('webui.excluded.bannerTitle', {}) }}</h1>
               <span
                 class="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-xs font-semibold text-accent"
                 data-testid="excluded-count-badge"
@@ -3943,7 +3943,7 @@ function clearFilters(): void {
                 <button
                   type="button"
                   class="flex-none rounded px-1 py-0.5 transition-colors hover:bg-hover"
-                  :class="filters.folder === '' ? 'text-[15.5px] font-semibold text-ink-strong' : 'text-sm font-medium text-muted hover:text-ink'"
+                  :class="filters.folder === '' ? 'lm-t-stat font-semibold text-ink-strong' : 'text-sm font-medium text-muted hover:text-ink'"
                   @click="selectFolder('')"
                 >
                   {{ rootLabel }}
@@ -3983,7 +3983,7 @@ function clearFilters(): void {
                   <button
                     type="button"
                     class="min-w-0 truncate rounded px-1 py-0.5 transition-colors hover:bg-hover"
-                    :class="crumb.path === filters.folder ? 'text-[15.5px] font-semibold text-ink-strong' : 'text-sm font-medium text-muted hover:text-ink'"
+                    :class="crumb.path === filters.folder ? 'lm-t-stat font-semibold text-ink-strong' : 'text-sm font-medium text-muted hover:text-ink'"
                     :title="crumb.path"
                     @click="selectFolder(crumb.path)"
                   >

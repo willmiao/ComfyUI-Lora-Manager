@@ -126,14 +126,14 @@ function clearFilter(): void {
               type="text"
               :placeholder="t('webui.stats.filterModelsPlaceholder', {})"
               :aria-label="t('webui.stats.filterModelsPlaceholder', {})"
-              class="min-w-0 flex-1 border-0 bg-transparent p-0 lm-t-xs text-ink outline-none placeholder:text-subtle"
+              class="min-w-0 flex-1 border-0 bg-transparent p-0 lm-t-label text-ink outline-none placeholder:text-subtle"
             />
           </label>
         </template>
 
         <div v-if="tableQuery.isError.value" class="flex flex-col items-center px-4 py-14 text-center">
-          <p class="m-0 lm-t-sm font-semibold text-ink">{{ t('webui.stats.loadFailedTitle', {}) }}</p>
-          <button type="button" class="mt-3 h-8 rounded-lg border border-line bg-surface px-3 lm-t-xs text-ink hover:bg-hover" @click="tableQuery.refetch()">{{ t('webui.stats.retry', {}) }}</button>
+          <p class="m-0 lm-t-base font-semibold text-ink">{{ t('webui.stats.loadFailedTitle', {}) }}</p>
+          <button type="button" class="mt-3 h-8 rounded-lg border border-line bg-surface px-3 lm-t-label text-ink hover:bg-hover" @click="tableQuery.refetch()">{{ t('webui.stats.retry', {}) }}</button>
         </div>
 
         <template v-else>
@@ -150,11 +150,11 @@ function clearFilter(): void {
             </thead>
             <tbody>
               <tr v-if="tableQuery.isPending.value">
-                <td colspan="5" class="py-12 text-center lm-t-xs text-muted">…</td>
+                <td colspan="5" class="py-12 text-center lm-t-label text-muted">…</td>
               </tr>
               <tr v-else-if="!items.length">
                 <td colspan="5" class="py-14 text-center">
-                  <p class="m-0 lm-t-sm font-semibold text-ink">{{ t('webui.stats.noFilterResults', {}) }}</p>
+                  <p class="m-0 lm-t-base font-semibold text-ink">{{ t('webui.stats.noFilterResults', {}) }}</p>
                   <button v-if="q" type="button" :class="ST_LINK_BTN" class="mt-2.5" @click="clearFilter">{{ t('webui.stats.clearFilter', {}) }}</button>
                 </td>
               </tr>
@@ -164,7 +164,7 @@ function clearFilter(): void {
                     <ModelThumb :src="m.preview_url" :nsfw-level="m.preview_nsfw_level" :kind="m.model_type" />
                     <div class="min-w-0 flex-1">
                       <button type="button" :class="ST_NAME_BTN" :title="m.file_path" @click="openModelInLibrary(router, route, m.file_path)">{{ m.name }}</button>
-                      <p class="m-0 truncate lm-t-meta text-muted">{{ [m.version_name, formatFileSize(m.size)].filter(Boolean).join(' · ') }}</p>
+                      <p class="m-0 truncate lm-t-label text-muted">{{ [m.version_name, formatFileSize(m.size)].filter(Boolean).join(' · ') }}</p>
                     </div>
                   </div>
                 </td>
@@ -178,7 +178,7 @@ function clearFilter(): void {
           </div>
 
           <div class="mt-auto flex items-center justify-between py-2">
-            <span class="lm-t-meta text-muted tabular-nums">{{ rangeText }}</span>
+            <span class="lm-t-label text-muted tabular-nums">{{ rangeText }}</span>
             <div v-if="total > PAGE_SIZE" class="flex items-center gap-1.5">
               <button type="button" :class="ST_ICON_BTN" :disabled="!canPrev" :aria-label="t('webui.stats.prevPage', {})" @click="offset = Math.max(0, offset - PAGE_SIZE)"><ChevronLeft :size="14" /></button>
               <button type="button" :class="ST_ICON_BTN" :disabled="!canNext" :aria-label="t('webui.stats.nextPage', {})" @click="offset += PAGE_SIZE"><ChevronRight :size="14" /></button>
@@ -190,17 +190,17 @@ function clearFilter(): void {
       <div class="flex flex-col gap-3.5 xl:col-span-4">
         <SectionCard :title="t('webui.stats.byRunCountTitle', {})" data-testid="run-dist-card">
           <template #actions>
-            <span class="lm-t-meta text-muted">{{ t('webui.stats.allTimeLabel', {}) }}</span>
+            <span class="lm-t-label text-muted">{{ t('webui.stats.allTimeLabel', {}) }}</span>
           </template>
           <div v-if="runDist.rows.length" class="flex flex-1 flex-col gap-3 pt-1">
             <div v-for="r in runDist.rows" :key="r.bucket" class="flex items-center gap-3">
-              <span class="w-12 flex-none font-mono lm-t-xs text-muted">{{ r.bucket }}</span>
+              <span class="w-12 flex-none font-mono lm-t-label text-muted">{{ r.bucket }}</span>
               <div class="h-2 flex-1 overflow-hidden rounded-sm bg-surface-2">
                 <div class="h-full rounded-sm bg-accent" :style="{ width: `${r.pct}%` }" />
               </div>
-              <span class="w-11 flex-none text-right font-mono lm-t-xs tabular-nums text-ink">{{ formatInt(r.count) }}</span>
+              <span class="w-11 flex-none text-right font-mono lm-t-label tabular-nums text-ink">{{ formatInt(r.count) }}</span>
             </div>
-            <p v-if="runDist.total > 0" class="m-0 mt-auto border-t border-line pt-3 lm-t-xs text-muted">
+            <p v-if="runDist.total > 0" class="m-0 mt-auto border-t border-line pt-3 lm-t-label text-muted">
               {{ t('webui.stats.fewRunsNote', { count: formatInt(runDist.few) }) }}
             </p>
           </div>
@@ -223,7 +223,7 @@ function clearFilter(): void {
                   <td :class="ST_TD_RIGHT" class="px-0 font-mono text-muted">{{ formatInt(tag.models) }}</td>
                 </tr>
                 <tr v-if="!tags.length && !dashboardQuery.isPending.value">
-                  <td colspan="3" class="py-6 text-center lm-t-xs text-muted">{{ t('webui.stats.noData', {}) }}</td>
+                  <td colspan="3" class="py-6 text-center lm-t-label text-muted">{{ t('webui.stats.noData', {}) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -235,7 +235,7 @@ function clearFilter(): void {
     <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
       <SectionCard :title="t('webui.stats.quietTitle', {})" :info="t('webui.stats.quietInfo', {})" :pad="false" class="xl:col-span-7" data-testid="quiet-models-card">
         <template #actions>
-          <span class="lm-t-meta text-muted">{{ t('webui.stats.zeroRuns60d', {}) }}</span>
+          <span class="lm-t-label text-muted">{{ t('webui.stats.zeroRuns60d', {}) }}</span>
         </template>
         <div class="overflow-x-auto">
         <table :class="ST_TABLE" class="min-w-[500px]">
@@ -251,7 +251,7 @@ function clearFilter(): void {
             <tr v-for="m in quietRows" :key="m.file_path || m.sha256">
               <td :class="ST_TD">
                 <div class="truncate font-semibold text-ink">{{ m.name }}</div>
-                <div class="truncate lm-t-meta text-muted">{{ m.base_model }}</div>
+                <div class="truncate lm-t-label text-muted">{{ m.base_model }}</div>
               </td>
               <td :class="ST_TD_RIGHT" class="font-mono">{{ formatInt(m.runs) }}</td>
               <td :class="ST_TD_RIGHT" class="text-muted">{{ formatLastUsed(m.last_used, labels) }}</td>
@@ -261,7 +261,7 @@ function clearFilter(): void {
               </td>
             </tr>
             <tr v-if="!quietRows.length">
-              <td colspan="4" class="py-8 text-center lm-t-xs text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noQuietModels', {}) }}</td>
+              <td colspan="4" class="py-8 text-center lm-t-label text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noQuietModels', {}) }}</td>
             </tr>
           </tbody>
         </table>
@@ -282,13 +282,13 @@ function clearFilter(): void {
             <tr v-for="m in consistentRows" :key="m.file_path || m.sha256">
               <td :class="ST_TD">
                 <div class="truncate font-semibold text-ink">{{ m.name }}</div>
-                <div class="truncate lm-t-meta text-muted">{{ m.base_model }}</div>
+                <div class="truncate lm-t-label text-muted">{{ m.base_model }}</div>
               </td>
               <td :class="ST_TD_RIGHT" class="font-mono">{{ formatInt(m.active_days) }}</td>
               <td :class="ST_TD_RIGHT" class="font-mono text-muted">{{ formatInt(m.runs) }}</td>
             </tr>
             <tr v-if="!consistentRows.length">
-              <td colspan="3" class="py-8 text-center lm-t-xs text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</td>
+              <td colspan="3" class="py-8 text-center lm-t-label text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</td>
             </tr>
           </tbody>
         </table>

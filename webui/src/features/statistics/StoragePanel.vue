@@ -207,12 +207,12 @@ async function reviewInLibrary(): Promise<void> {
             </thead>
             <tbody>
               <tr v-if="tableQuery.isPending.value">
-                <td colspan="4" class="py-12 text-center lm-t-xs text-muted">…</td>
+                <td colspan="4" class="py-12 text-center lm-t-label text-muted">…</td>
               </tr>
               <tr v-else-if="!items.length">
                 <td colspan="4" class="py-12 text-center">
-                  <p class="m-0 lm-t-sm font-semibold text-ink">{{ t('webui.stats.noMatchingFiles', {}) }}</p>
-                  <button v-if="storageFilter !== 'never_used'" type="button" class="mt-2 lm-t-xs text-accent hover:underline" @click="emit('changeFilter', 'never_used')">{{ t('webui.stats.neverUsedFilter', {}) }}</button>
+                  <p class="m-0 lm-t-base font-semibold text-ink">{{ t('webui.stats.noMatchingFiles', {}) }}</p>
+                  <button v-if="storageFilter !== 'never_used'" type="button" class="mt-2 lm-t-label text-accent hover:underline" @click="emit('changeFilter', 'never_used')">{{ t('webui.stats.neverUsedFilter', {}) }}</button>
                 </td>
               </tr>
               <tr v-for="m in items" v-else :key="m.file_path || m.sha256" class="transition-colors hover:bg-hover/50">
@@ -221,7 +221,7 @@ async function reviewInLibrary(): Promise<void> {
                     <ModelThumb :src="m.preview_url" :nsfw-level="m.preview_nsfw_level" :kind="m.model_type" />
                     <div class="min-w-0 flex-1">
                       <button type="button" :class="ST_NAME_BTN" :title="m.file_path" @click="openModelInLibrary(router, route, m.file_path)">{{ m.name }}</button>
-                      <p class="m-0 truncate lm-t-meta text-muted">{{ [m.version_name, m.versions_count > 1 ? `${m.versions_count} ${t('webui.stats.versionsUnit', {})}` : ''].filter(Boolean).join(' · ') }}</p>
+                      <p class="m-0 truncate lm-t-label text-muted">{{ [m.version_name, m.versions_count > 1 ? `${m.versions_count} ${t('webui.stats.versionsUnit', {})}` : ''].filter(Boolean).join(' · ') }}</p>
                     </div>
                   </div>
                 </td>
@@ -234,7 +234,7 @@ async function reviewInLibrary(): Promise<void> {
         </div>
 
         <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2.5">
-          <div class="flex items-center gap-2 lm-t-meta text-muted tabular-nums">
+          <div class="flex items-center gap-2 lm-t-label text-muted tabular-nums">
               <span class="font-mono text-ink-soft">{{ formatInt(total) }}</span>
               <span>{{ total === 1 ? t('webui.stats.fileOne', {}) : t('webui.stats.fileMany', {}) }}</span>
             <span aria-hidden="true">·</span>
@@ -257,36 +257,36 @@ async function reviewInLibrary(): Promise<void> {
       <div class="flex flex-col gap-3.5 xl:col-span-4">
         <SectionCard :title="t('webui.stats.byRootTitle', {})" data-testid="by-root-card">
           <template #actions>
-            <span class="lm-t-meta text-muted">{{ rootRows.length }} {{ t('webui.stats.rootsUnit', {}) }}</span>
+            <span class="lm-t-label text-muted">{{ rootRows.length }} {{ t('webui.stats.rootsUnit', {}) }}</span>
           </template>
           <div v-if="rootRows.length" class="flex flex-1 flex-col gap-3.5">
             <div v-for="r in rootRows" :key="r.key">
               <div class="mb-1.5 flex items-baseline justify-between gap-2">
-                <span class="truncate font-mono lm-t-xs text-ink" :title="r.label">{{ r.label }}</span>
-                <span class="lm-num-unit flex-none font-mono lm-t-xs font-semibold text-ink tabular-nums">{{ formatFileSize(r.size) }}</span>
+                <span class="truncate font-mono lm-t-label text-ink" :title="r.label">{{ r.label }}</span>
+                <span class="lm-num-unit flex-none font-mono lm-t-label font-semibold text-ink tabular-nums">{{ formatFileSize(r.size) }}</span>
               </div>
               <div class="h-2 w-full overflow-hidden rounded-sm bg-surface-2">
                 <div class="h-full rounded-sm bg-accent" :style="{ width: `${r.width}%` }" />
               </div>
-              <div class="mt-1 flex items-center justify-between lm-t-meta text-muted tabular-nums">
+              <div class="mt-1 flex items-center justify-between lm-t-label text-muted tabular-nums">
                 <span>{{ formatInt(r.models) }} {{ t('webui.stats.modelsLower', {}) }}</span>
                 <span class="font-mono">{{ r.pct }}%</span>
               </div>
             </div>
           </div>
-          <p v-else class="m-0 py-4 text-center lm-t-xs text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</p>
+          <p v-else class="m-0 py-4 text-center lm-t-label text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</p>
         </SectionCard>
 
         <SectionCard :title="t('webui.stats.largestFoldersTitle', {})" :pad="false">
           <div class="pb-1">
-            <div v-for="f in folderRows" :key="f.folder" class="flex items-center justify-between gap-3 border-b border-line/60 py-2 last:border-b-0 lm-t-xs">
+            <div v-for="f in folderRows" :key="f.folder" class="flex items-center justify-between gap-3 border-b border-line/60 py-2 last:border-b-0 lm-t-label">
               <span class="flex min-w-0 items-center gap-2 text-ink-soft">
                 <Folder :size="13" class="flex-none text-muted" aria-hidden="true" />
                 <span class="truncate" :title="f.folder">{{ f.label }}</span>
               </span>
               <span class="lm-num-unit flex-none font-mono font-medium text-ink tabular-nums">{{ formatFileSize(f.size) }}</span>
             </div>
-            <p v-if="!folderRows.length" class="my-3 text-center lm-t-xs text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</p>
+            <p v-if="!folderRows.length" class="my-3 text-center lm-t-label text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</p>
           </div>
         </SectionCard>
       </div>
@@ -294,7 +294,7 @@ async function reviewInLibrary(): Promise<void> {
 
     <SectionCard :title="t('webui.stats.diskByBaseTitle', {})" data-testid="disk-by-base-card">
       <template #actions>
-        <span class="lm-t-meta text-muted">{{ t('webui.stats.diskShareLabel', {}) }}</span>
+        <span class="lm-t-label text-muted">{{ t('webui.stats.diskShareLabel', {}) }}</span>
       </template>
       <template v-if="baseDisk.length">
         <div class="flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
@@ -302,15 +302,15 @@ async function reviewInLibrary(): Promise<void> {
         </div>
         <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <div v-for="b in baseDisk" :key="`leg-${b.key}`" class="min-w-0">
-            <div class="flex items-center gap-1.5 lm-t-xs text-ink-soft">
+            <div class="flex items-center gap-1.5 lm-t-label text-ink-soft">
               <span class="size-2 flex-none rounded-[2px]" :style="b.style" aria-hidden="true" />
               <span class="truncate" :title="b.label">{{ b.label }}</span>
             </div>
-            <p class="lm-num-unit mt-0.5 mb-0 font-mono lm-t-meta text-muted tabular-nums">{{ b.size }} · {{ b.pctText }}</p>
+            <p class="lm-num-unit mt-0.5 mb-0 font-mono lm-t-label text-muted tabular-nums">{{ b.size }} · {{ b.pctText }}</p>
           </div>
         </div>
       </template>
-      <p v-else class="m-0 py-3 text-center lm-t-xs text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</p>
+      <p v-else class="m-0 py-3 text-center lm-t-label text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</p>
     </SectionCard>
   </div>
 </template>
