@@ -4,7 +4,7 @@
  * tracked production build output (static/webui/).
  *
  * Usage:
- *   node scripts/check_webui_build.mjs --staged        # fast git-index check for pre-commit
+ *   node scripts/check_webui_build.mjs --staged        # fast git-index check for staged inputs/artifacts
  *   node scripts/check_webui_build.mjs --verify        # clean build into temp dir + byte diff
  *   node scripts/check_webui_build.mjs --verify --root <dir>   # run against another checkout
  */

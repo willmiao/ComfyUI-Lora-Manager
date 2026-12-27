@@ -1,1 +1,3 @@
-.githooks/pre-commit text eol=lf
+.githooks/pre-push text eol=lf
+static/webui/** linguist-generated=true
+static/webui/assets/** -diff

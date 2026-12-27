@@ -1,0 +1,24 @@
+#!/bin/sh
+# Pre-push guard: HEAD must carry a static/webui bundle matching webui sources.
+# Commit webui source changes first, then run `npm run webui:build-commit`.
+
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+script="$repo_root/scripts/check_webui_build.mjs"
+
+# Guard against shared hook paths resolving into a worktree without this payload.
+if [ ! -f "$script" ]; then
+  exit 0
+fi
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: 'node' not found on PATH; cannot verify webui build artifacts." >&2
+  exit 1
+fi
+
+if [ -n "$(git -C "$repo_root" status --porcelain -- webui static/webui)" ]; then
+  echo "pre-push: uncommitted changes under webui/ or static/webui/." >&2
+  echo "Commit source changes, then run 'npm run webui:build-commit' before pushing." >&2
+  exit 1
+fi
+
+exec node "$script" --verify

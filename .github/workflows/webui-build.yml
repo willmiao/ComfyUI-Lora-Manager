@@ -11,6 +11,7 @@ on:
       - 'locales/**'
       - 'static/webui/**'
       - 'scripts/check_webui_build.mjs'
+      - 'scripts/webui_build_commit.mjs'
       - '.githooks/**'
       - '.github/workflows/webui-build.yml'
   pull_request:
@@ -19,6 +20,7 @@ on:
       - 'locales/**'
       - 'static/webui/**'
       - 'scripts/check_webui_build.mjs'
+      - 'scripts/webui_build_commit.mjs'
       - '.githooks/**'
       - '.github/workflows/webui-build.yml'
 
