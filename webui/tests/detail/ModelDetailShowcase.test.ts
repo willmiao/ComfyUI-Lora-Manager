@@ -421,6 +421,36 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     }
   })
 
+  it('expands and collapses long example prompts and negative prompts inline', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80)
+    await mountReady(buildMetadata({ images: [META_IMAGE], preview_url: null }), {
+      initialModel: makeListModel({ preview_url: null }),
+    })
+    await click(qa('detail-showcase-thumb')[1])
+
+    const prompt = q('detail-example-prompt-text')
+    const negative = q('detail-example-negative-text')
+    expect(prompt.classList.contains('clamp-2')).toBe(true)
+    expect(negative.classList.contains('clamp-2')).toBe(true)
+    expect(textOf(prompt)).toBe('A golden king on a ruined throne')
+    expect(textOf(negative)).toBe('blurry, low detail')
+
+    const promptToggle = q('detail-prompt-toggle')
+    const negativeToggle = q('detail-negative-prompt-toggle')
+    expect(promptToggle.getAttribute('aria-expanded')).toBe('false')
+    expect(negativeToggle.getAttribute('aria-expanded')).toBe('false')
+
+    await click(promptToggle)
+    expect(prompt.classList.contains('clamp-2')).toBe(false)
+    expect(q('detail-prompt-toggle').getAttribute('aria-expanded')).toBe('true')
+    expect(negative.classList.contains('clamp-2')).toBe(true)
+
+    await click(q('detail-negative-prompt-toggle'))
+    expect(negative.classList.contains('clamp-2')).toBe(false)
+    expect(q('detail-negative-prompt-toggle').getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('shows source generation metadata for Preview without the redundant View example button', async () => {
     await mountReady(
       buildMetadata({

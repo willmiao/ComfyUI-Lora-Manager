@@ -11,6 +11,7 @@ import { getCivitaiTarget, getDisplayName } from '@/lib/model'
 import { civitaiThumbnailUrl, isVideoPreviewUrl } from '@/lib/media'
 import { parseUsageTips } from '@/lib/syntax'
 import { buildCivitaiModelUrl, buildCivitaiUrl } from '@/lib/civitaiUrl'
+import { normalizeBaseModelValue } from '@/lib/baseModel'
 
 export type ExampleSource = 'civitai' | 'custom'
 
@@ -423,7 +424,9 @@ export function normalizeModelDetail(
   const fileName = String(detail.file_name || list.file_name || '')
   const modelName = String(detail.model_name || list.model_name || '')
   const folder = String(detail.folder ?? list.folder ?? '')
-  const baseModel = String(detail.base_model ?? list.base_model ?? civitai.baseModel ?? '')
+  const baseModel = normalizeBaseModelValue(
+    detail.base_model ?? list.base_model ?? civitai.baseModel ?? '',
+  )
   const rawSubtype = detail.sub_type || list.sub_type || detail.model_type || list.model_type || model.type
   const subtype = (normalizeModelTypeKey(rawSubtype) || 'lora') as LoraSubtype
 

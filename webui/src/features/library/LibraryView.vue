@@ -497,10 +497,38 @@ const detailGlobalIndex = computed(() => {
   const indexMap = isRecipeMasonry.value ? masonryData.globalIndexByPath.value : globalIndexByPath.value
   return indexMap.get(detailPath.value) ?? -1
 })
-const detailHasPrev = computed(() => detailGlobalIndex.value > 0)
-const detailHasNext = computed(
-  () => detailGlobalIndex.value >= 0 && (total.value <= 0 || detailGlobalIndex.value < total.value - 1),
+// Keep the last known index while the open detail item is still in the list.
+// An edit can make the item leave the active filter (for example changing a
+// recipe base model while filtering missing base models); the stale index then
+// acts as the insertion point for prev/next navigation instead of disabling it.
+const detailNavAnchor = ref<{ path: string; index: number } | null>(null)
+watch(
+  [detailPath, detailGlobalIndex],
+  ([path, index]) => {
+    if (!path) {
+      detailNavAnchor.value = null
+      return
+    }
+    if (index >= 0) detailNavAnchor.value = { path, index }
+  },
+  { immediate: true },
 )
+const detailMissingIndex = computed(() => {
+  if (detailGlobalIndex.value >= 0) return -1
+  const anchor = detailNavAnchor.value
+  if (!anchor || anchor.path !== detailPath.value) return -1
+  return anchor.index
+})
+const detailHasPrev = computed(
+  () => detailGlobalIndex.value > 0 || detailMissingIndex.value > 0,
+)
+const detailHasNext = computed(() => {
+  if (detailGlobalIndex.value >= 0) {
+    return total.value <= 0 || detailGlobalIndex.value < total.value - 1
+  }
+  const anchor = detailMissingIndex.value
+  return anchor >= 0 && (total.value <= 0 || anchor < total.value)
+})
 const detailFavorite = computed(() => {
   if (!detailPath.value) return false
   const override = favoriteOverrides[detailPath.value]
@@ -537,17 +565,28 @@ let detailNavToken = 0
 async function stepDetail(direction: 'prev' | 'next'): Promise<void> {
   const delta = direction === 'prev' ? -1 : 1
   const currentIdx = detailGlobalIndex.value
+  let targetIdx: number
   if (currentIdx < 0) {
-    const path = adjacentModelPath(
-      displayModels.value.map((model) => model.file_path),
-      detailPath.value,
-      direction,
-    )
-    if (path) pushDetail(path, 'replace')
-    return
+    const missingIdx = detailMissingIndex.value
+    if (missingIdx >= 0) {
+      // The open item dropped out of the filtered list. The retained index is
+      // the slot it used to occupy: prev is the item before it, next is the
+      // item that shifted into its slot.
+      targetIdx = direction === 'prev' ? missingIdx - 1 : missingIdx
+      if (targetIdx < 0 || (total.value > 0 && targetIdx >= total.value)) return
+    } else {
+      const path = adjacentModelPath(
+        displayModels.value.map((model) => model.file_path),
+        detailPath.value,
+        direction,
+      )
+      if (path) pushDetail(path, 'replace')
+      return
+    }
+  } else {
+    targetIdx = currentIdx + delta
+    if (targetIdx < 0 || (total.value > 0 && targetIdx >= total.value)) return
   }
-  const targetIdx = currentIdx + delta
-  if (targetIdx < 0 || (total.value > 0 && targetIdx >= total.value)) return
   const originPath = detailPath.value
   const token = ++detailNavToken
   try {
@@ -3805,8 +3844,11 @@ function exitBulk(): void {
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
   if (ui.settingsDialogOpen || detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || isBulkOverlayOpen()) return
-  // Filter Inspector handles its own Escape; block background R/D/B/Ctrl+A while it is open.
-  if (ui.filterPanelOpen) return
+  const key = event.key.toLowerCase()
+  const modifier = event.ctrlKey || event.metaKey
+  // Filter Inspector handles its own Escape; still allow Ctrl+A while the
+  // docked filter sidebar is open so bulk selection is not disabled by it.
+  if (ui.filterPanelOpen && !(modifier && key === 'a')) return
   if (excludedMode.value) {
     if (event.key === 'Escape') {
       if (isTypingTarget(event.target)) return
@@ -3830,9 +3872,6 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     return
   }
   if (event.repeat) return
-
-  const key = event.key.toLowerCase()
-  const modifier = event.ctrlKey || event.metaKey
 
   if (key === 'escape' && selection.bulkMode) {
     event.preventDefault()

@@ -436,6 +436,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     api.fetchLoraDetails.mockResolvedValue({
       success: true,
       metadata: makeDetailMetadata({
+        base_model: 'Unknown',
         civitai: null,
         tags: [],
         notes: '',
@@ -449,7 +450,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     })
     const { wrapper } = mountSheet({
       filePath: DETAIL_PATH,
-      initialModel: makeListModel({ civitai: null, tags: [], preview_url: null, update_available: false }),
+      initialModel: makeListModel({ base_model: 'Unknown', civitai: null, tags: [], preview_url: null, update_available: false }),
     })
     await settle()
 
@@ -463,7 +464,11 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qExists('detail-copy-all-trigger-words')).toBe(false)
     expect(qExists('detail-usage-add-param')).toBe(false)
     expect(qExists('detail-edit-tags')).toBe(false)
+    expect(textOf(q('detail-meta-base'))).toBe('Unknown')
+    expect(q('detail-base-chip').classList.contains('text-muted')).toBe(true)
+    expect(q('detail-base-chip').classList.contains('text-accent')).toBe(false)
     expect(textOf(q('detail-no-usage-tips'))).toBe('—')
+    expect(q('detail-no-usage-tips').tagName).toBe('SPAN')
     expect(q('detail-usage-tips-card').classList.contains('lm-ov-usage--empty')).toBe(true)
     expect(qExists('detail-usage-editor')).toBe(false)
     expect(qExists('detail-usage-tips-add')).toBe(true)

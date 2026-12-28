@@ -93,6 +93,7 @@ let pinia: Pinia
 let queryClient: QueryClient
 let router: Router
 let favoriteItemsDefault = false
+let hiddenRecipeId: string | null = null
 
 function makeItem(index: number, patch: Partial<LoraModel> = {}): LoraModel {
   return {
@@ -168,6 +169,7 @@ beforeEach(() => {
   localStorage.clear()
   document.body.innerHTML = ''
   favoriteItemsDefault = false
+  hiddenRecipeId = null
   for (const fn of Object.values(api)) fn.mockReset()
   for (const fn of Object.values(httpMocks)) fn.mockReset()
 
@@ -188,8 +190,13 @@ beforeEach(() => {
       const page = Number(opts?.query?.get('page') || 1)
       const start = (page - 1) * PAGE_SIZE
       const items = []
-      for (let i = 0; i < PAGE_SIZE && start + i < TOTAL; i++) {
-        const idx = start + i
+      let idx = start
+      for (let i = 0; i < PAGE_SIZE && idx < TOTAL; i++) {
+        if (`r-${idx}` === hiddenRecipeId) {
+          i--
+          idx++
+          continue
+        }
         items.push({
           id: `r-${idx}`,
           title: `Recipe ${idx}`,
@@ -199,6 +206,7 @@ beforeEach(() => {
           width: 800,
           height: 600 + ((idx * 71) % 900),
         })
+        idx++
       }
       return { items, total: TOTAL, page, page_size: PAGE_SIZE, total_pages: Math.ceil(TOTAL / PAGE_SIZE) }
     }
@@ -318,6 +326,28 @@ describe('LibraryView windowed performance regressions', () => {
     expect(recipePages()).toContain(2)
   })
 
+  it('recipe detail keeps prev/next navigation when an edit drops the recipe from the filtered list', async () => {
+    await mountLibrary('/recipes')
+    await router.replace({ path: '/recipes', query: { model: 'r-5' } })
+    await settle(40)
+    expect(document.querySelector('[data-testid="recipe-detail-path"]')?.textContent).toBe('r-5')
+
+    hiddenRecipeId = 'r-5'
+    await queryClient.invalidateQueries({ queryKey: ['recipes'] })
+    await settle(80)
+
+    // The recipe is no longer in the list but the detail stays open.
+    expect(document.querySelector('[data-testid="recipe-detail-path"]')?.textContent).toBe('r-5')
+    const prevBtn = document.querySelector<HTMLButtonElement>('[data-testid="recipe-detail-prev"]')!
+    const nextBtn = document.querySelector<HTMLButtonElement>('[data-testid="recipe-detail-next"]')!
+    expect(prevBtn.disabled).toBe(false)
+    expect(nextBtn.disabled).toBe(false)
+
+    nextBtn.click()
+    await settle(40)
+    expect(document.querySelector('[data-testid="recipe-detail-path"]')?.textContent).toBe('r-6')
+  })
+
   it('scrolling selected cards out of window does not mark them outside filter; exact favorites filter does', async () => {
     await mountLibrary('/loras')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }))
@@ -341,6 +371,19 @@ describe('LibraryView windowed performance regressions', () => {
     const badge = document.querySelector('[data-testid="bulk-outside-filter-count"]')
     expect(badge).not.toBeNull()
     expect(badge?.textContent).toContain('1')
+  })
+
+  it('Ctrl+A still selects loaded recipes while the filter inspector is open', async () => {
+    await mountLibrary('/recipes')
+    const ui = useUiStore()
+    ui.filterPanelOpen = true
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }))
+    await settle(20)
+
+    const selection = useSelectionStore()
+    expect(selection.bulkMode).toBe(true)
+    expect(selection.count).toBeGreaterThan(0)
   })
 
   it('list invalidations on favorite toggle do not refetch updates-count badge query', async () => {

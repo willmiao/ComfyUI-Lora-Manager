@@ -303,6 +303,53 @@ describe('RecipeDetailSheet layout and behavior contracts', () => {
     wrapper.unmount()
   })
 
+  it('shows Unknown for a missing base model and keeps the pencil as the edit trigger', async () => {
+    const wrapper = await mountSheet({ base_model: 'Unknown' })
+    await flushAll()
+
+    const unknown = q('recipe-base-unknown')
+    expect(textOf(unknown)).toBe('Unknown')
+    expect(unknown.tagName).toBe('SPAN')
+    expect(unknown.classList.contains('text-muted')).toBe(true)
+    expect(unknown.classList.contains('text-accent')).toBe(false)
+    await q('recipe-edit-base-btn').click()
+    await flushAll()
+    expect(document.querySelector('[data-testid="recipe-inline-base"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="recipe-inline-editor-input"]')).not.toBeNull()
+    wrapper.unmount()
+
+    document.body.innerHTML = ''
+    const populated = await mountSheet()
+    await flushAll()
+    expect(q('recipe-base-chip').tagName).toBe('SPAN')
+    expect(q('recipe-base-chip').classList.contains('text-accent')).toBe(true)
+    expect(q('recipe-base-chip').classList.contains('bg-accent-soft')).toBe(false)
+    await q('recipe-edit-base-btn').click()
+    await flushAll()
+    expect(document.querySelector('[data-testid="recipe-inline-base"]')).not.toBeNull()
+    populated.unmount()
+  })
+
+  it('renders empty prompt and negative prompts as non-interactive em dashes', async () => {
+    const base = makeRecipe()
+    const emptyGenParams = { ...base.gen_params, prompt: '', negative_prompt: '' }
+
+    const wrapper = await mountSheet({ gen_params: emptyGenParams })
+    await flushAll()
+    const promptDash = q('recipe-prompt-text')
+    const negativeDash = q('recipe-negative-text')
+    expect(textOf(promptDash)).toBe('—')
+    expect(textOf(negativeDash)).toBe('—')
+    expect(promptDash.tagName).toBe('P')
+    expect(negativeDash.tagName).toBe('P')
+    expect(promptDash.classList.contains('cursor-pointer')).toBe(false)
+    expect(negativeDash.classList.contains('cursor-pointer')).toBe(false)
+    await q('recipe-edit-negative-btn').click()
+    await flushAll()
+    expect(q('recipe-inline-negative')).not.toBeNull()
+    wrapper.unmount()
+  })
+
   it('renders prev/next controls and emits navigation from buttons and arrow keys', async () => {
     const wrapper = await mountSheet({}, { hasPrev: true, hasNext: true })
     await flushAll()

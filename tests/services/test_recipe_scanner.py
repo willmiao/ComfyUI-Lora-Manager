@@ -2000,6 +2000,42 @@ async def test_update_lora_filename_by_hash_updates_affected_recipes(
 
 
 @pytest.mark.asyncio
+async def test_update_lora_display_name_by_hash_refreshes_recipe_names(
+    tmp_path: Path, recipe_scanner
+):
+    scanner, _ = recipe_scanner
+    recipes_dir = Path(config.loras_roots[0]) / "recipes"
+    recipes_dir.mkdir(parents=True, exist_ok=True)
+
+    recipe_id = "recipe-display-name"
+    recipe_path = recipes_dir / f"{recipe_id}.recipe.json"
+    recipe_data = {
+        "id": recipe_id,
+        "file_path": str(tmp_path / "img.png"),
+        "title": "Recipe",
+        "modified": 0.0,
+        "created_date": 0.0,
+        "loras": [
+            {"name": "Old Name", "modelName": "Old Name", "file_name": "old", "hash": "hash1"},
+            {"name": "Other", "file_name": "other", "hash": "hash2"},
+        ],
+    }
+    recipe_path.write_text(json.dumps(recipe_data))
+    await scanner.add_recipe(dict(recipe_data))
+
+    file_count, cache_count = await scanner.update_lora_display_name_by_hash(
+        "HASH1", "Corrected Name"
+    )
+
+    assert (file_count, cache_count) == (1, 1)
+    persisted = json.loads(recipe_path.read_text())
+    assert persisted["loras"][0]["name"] == "Corrected Name"
+    assert persisted["loras"][0]["modelName"] == "Corrected Name"
+    assert persisted["loras"][0]["file_name"] == "old"
+    assert persisted["loras"][1]["name"] == "Other"
+
+
+@pytest.mark.asyncio
 async def test_update_lora_filename_by_hash_bulk_mode_skips_scan_and_defers_resort(
     tmp_path: Path, recipe_scanner, monkeypatch: pytest.MonkeyPatch
 ):

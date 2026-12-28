@@ -1930,12 +1930,18 @@ const FIELD_RETURN_SELECTOR: Record<InlineField, string> = {
 const triggersExpanded = ref(false)
 const notesExpanded = ref(false)
 const aboutExpanded = ref(false)
+const promptExpanded = ref(false)
+const negativePromptExpanded = ref(false)
 const triggerListEl = ref<HTMLElement | null>(null)
 const triggerOverflow = ref(false)
 const notesBodyEl = ref<HTMLElement | null>(null)
 const notesOverflow = ref(false)
 const aboutBodyEl = ref<HTMLElement | null>(null)
 const aboutOverflow = ref(false)
+const promptBodyEl = ref<HTMLElement | null>(null)
+const promptOverflow = ref(false)
+const negativePromptBodyEl = ref<HTMLElement | null>(null)
+const negativePromptOverflow = ref(false)
 
 const copiedKey = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
@@ -2047,6 +2053,10 @@ function checkInlineOverflows(): void {
   notesOverflow.value = nb ? nb.scrollHeight > nb.clientHeight + 2 : false
   const ab = aboutBodyEl.value
   aboutOverflow.value = ab ? ab.scrollHeight > ab.clientHeight + 2 : false
+  const pb = promptBodyEl.value
+  promptOverflow.value = pb ? pb.scrollHeight > pb.clientHeight + 2 : false
+  const npb = negativePromptBodyEl.value
+  negativePromptOverflow.value = npb ? npb.scrollHeight > npb.clientHeight + 2 : false
 }
 
 function serializeInlineDraft(field: InlineField): string {
@@ -2482,10 +2492,14 @@ async function saveInlineEdit(): Promise<void> {
         throw new Error(String((res as { error?: string }).error || t('webui.metadata.saveFailed', {})))
       }
     }
-    await Promise.allSettled([
+    const refreshes = [
       queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix.value) }),
       queryClient.invalidateQueries({ queryKey: [apiPrefix.value] }),
-    ])
+    ]
+    if (field === 'model' || field === 'file') {
+      refreshes.push(queryClient.invalidateQueries({ queryKey: ['recipes'] }))
+    }
+    await Promise.allSettled(refreshes)
     const returnEl = inlineReturnFocus
     clearInlineEditorState()
     void nextTick(() => restoreInlineTriggerFocus(field, returnEl))
@@ -2575,11 +2589,28 @@ onMounted(() => {
 })
 
 watch(
-  [() => detail.value?.triggerWords, triggersExpanded, notesExpanded, aboutExpanded, activeInlineField],
+  [
+    () => detail.value?.triggerWords,
+    triggersExpanded,
+    notesExpanded,
+    aboutExpanded,
+    promptExpanded,
+    negativePromptExpanded,
+    activeInlineField,
+  ],
   () => {
     void nextTick(checkInlineOverflows)
   },
   { deep: true },
+)
+
+watch(
+  [activeShowcaseKey, () => contextMeta.value?.prompt, () => contextMeta.value?.negativePrompt],
+  () => {
+    promptExpanded.value = false
+    negativePromptExpanded.value = false
+    void nextTick(checkInlineOverflows)
+  },
 )
 
 /* Delete model with 20s Undo toast (reuses ModelConfirmDialog). */
@@ -4164,9 +4195,20 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                   <p
-                    class="lm-t-base clamp-2 mt-0.5 leading-[1.5] text-ink-soft"
+                    ref="promptBodyEl"
+                    class="lm-t-base mt-0.5 leading-[1.5] text-ink-soft"
+                    :class="{ 'clamp-2': !promptExpanded }"
                     :title="contextMeta.prompt"
+                    data-testid="detail-example-prompt-text"
                   >{{ contextMeta.prompt }}</p>
+                  <button
+                    v-if="promptOverflow || promptExpanded"
+                    type="button"
+                    class="lm-text-link-btn"
+                    :aria-expanded="promptExpanded ? 'true' : 'false'"
+                    data-testid="detail-prompt-toggle"
+                    @click="promptExpanded = !promptExpanded"
+                  >{{ promptExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
                 </div>
                 <div v-if="contextMeta?.negativePrompt" class="mt-1" data-testid="detail-example-negative">
                   <div class="flex items-center justify-between gap-2">
@@ -4198,9 +4240,20 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                   <p
-                    class="lm-t-base clamp-2 mt-0.5 leading-[1.45] text-ink-soft"
+                    ref="negativePromptBodyEl"
+                    class="lm-t-base mt-0.5 leading-[1.45] text-ink-soft"
+                    :class="{ 'clamp-2': !negativePromptExpanded }"
                     :title="contextMeta.negativePrompt"
+                    data-testid="detail-example-negative-text"
                   >{{ contextMeta.negativePrompt }}</p>
+                  <button
+                    v-if="negativePromptOverflow || negativePromptExpanded"
+                    type="button"
+                    class="lm-text-link-btn"
+                    :aria-expanded="negativePromptExpanded ? 'true' : 'false'"
+                    data-testid="detail-negative-prompt-toggle"
+                    @click="negativePromptExpanded = !negativePromptExpanded"
+                  >{{ negativePromptExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
                 </div>
                 <p
                   v-if="!contextMeta"
@@ -4918,7 +4971,12 @@ onBeforeUnmount(() => {
                   <div v-if="activeInlineField !== 'base'" class="lm-context-row lm-context-row--three lm-lowfreq-row">
                     <span class="lm-context-label">{{ t('webui.detail.baseModelLabel', {}) }}</span>
                     <div class="min-w-0">
-                      <span class="block truncate text-xs font-semibold text-accent" :title="baseLabel" data-testid="detail-base-chip">
+                      <span
+                        class="lm-t-label inline-flex h-7 max-w-full items-center font-semibold"
+                        :class="detail.baseModel ? 'text-accent' : 'text-muted'"
+                        :title="baseLabel"
+                        data-testid="detail-base-chip"
+                      >
                         <span class="truncate" data-testid="detail-meta-base">{{ baseLabel }}</span>
                       </span>
                     </div>

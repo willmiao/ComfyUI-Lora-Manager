@@ -648,12 +648,20 @@ class ModelLifecycleService:
                     defer_maintenance = False
                 if recipe_scanner:
                     try:
+                        display_name = ""
+                        if isinstance(metadata, dict):
+                            raw_model_name = metadata.get("model_name")
+                            if isinstance(raw_model_name, str) and raw_model_name.strip():
+                                display_name = raw_model_name.strip()
+                        if not display_name:
+                            display_name = new_file_name
                         file_count, cache_count = (
                             await recipe_scanner.update_lora_filename_by_hash(
                                 hash_value,
                                 new_file_name,
                                 hash_index=hash_index,
                                 defer_maintenance=defer_maintenance,
+                                display_name=display_name,
                             )
                         )
                         if bulk_context is not None and (file_count or cache_count):
