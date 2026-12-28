@@ -96,6 +96,7 @@ const AI_PROVIDERS: { id: string; defaultBase: string }[] = [
   { id: 'deepseek', defaultBase: 'https://api.deepseek.com/v1' },
   { id: 'groq', defaultBase: 'https://api.groq.com/openai/v1' },
   { id: 'openrouter', defaultBase: 'https://openrouter.ai/api/v1' },
+  { id: 'trustedrouter', defaultBase: 'https://api.trustedrouter.com/v1' },
   { id: 'google', defaultBase: 'https://generativelanguage.googleapis.com/v1beta/openai' },
   { id: 'opencode-go', defaultBase: 'https://opencode.ai/zen/go/v1' },
   { id: 'custom', defaultBase: '' },

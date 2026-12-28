@@ -189,12 +189,61 @@ async def fetch_ollama_models(api_base: str) -> List[str]:
     ]
 
 
-async def get_provider_model_ids(provider_id: str) -> List[str]:
-    """Return the list of known model IDs for *provider_id* from the catalog.
+# Providers with a public model list that is more complete than their entry in
+# the model catalog.  Fetched only when the provider is selected.
+_LIVE_MODEL_LIST_URLS: Dict[str, str] = {
+    "trustedrouter": "https://api.trustedrouter.com/v1/models?output_modalities=text",
+}
 
-    The catalog is loaded on first call and cached thereafter.  If the
-    provider is not found an empty list is returned (never raises).
+# In-memory cache of live model lists, keyed by provider id.
+_live_models_cache: Dict[str, List[str]] = {}
+
+
+async def _fetch_live_model_ids(provider_id: str) -> List[str]:
+    """Fetch a provider's public model list; return ``[]`` on failure.
+
+    The list needs no authentication, so the user's API key is not sent.
     """
+    if provider_id in _live_models_cache:
+        return _live_models_cache[provider_id]
+
+    try:
+        async with aiohttp.ClientSession(timeout=_CATALOG_TIMEOUT) as session:
+            async with session.get(
+                _LIVE_MODEL_LIST_URLS[provider_id], headers=_NO_BROTLI_HEADERS
+            ) as resp:
+                if resp.status != 200:
+                    logger.warning(
+                        "Model list for %s returned HTTP %s", provider_id, resp.status
+                    )
+                    return []
+                data = await resp.json()
+    except (aiohttp.ClientError, asyncio.TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        logger.warning("Failed to fetch model list for %s: %s", provider_id, exc)
+        return []
+
+    raw = data.get("data") if isinstance(data, dict) else None
+    models = [
+        entry["id"] for entry in raw or []
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    ]
+    if models:
+        _live_models_cache[provider_id] = models
+    return models
+
+
+async def get_provider_model_ids(provider_id: str) -> List[str]:
+    """Return the list of known model IDs for *provider_id*.
+
+    Providers in :data:`_LIVE_MODEL_LIST_URLS` are asked directly, with the
+    catalog as fallback; all others come from the catalog.  The catalog is
+    loaded on first call and cached thereafter.  If the provider is not found
+    an empty list is returned (never raises).
+    """
+    if provider_id in _LIVE_MODEL_LIST_URLS:
+        models = await _fetch_live_model_ids(provider_id)
+        if models:
+            return models
     catalog = await _load_model_catalog()
     return catalog.get(provider_id, [])
 
@@ -244,6 +293,12 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         "name": "OpenRouter",
         "api_base": "https://openrouter.ai/api/v1",
         "requires_key": True,
+    },
+    "trustedrouter": {
+        "name": "TrustedRouter",
+        "api_base": "https://api.trustedrouter.com/v1",
+        "requires_key": True,
+        "headers": {"X-Title": "ComfyUI LoRA Manager"},
     },
     "google": {
         "name": "Gemini",
@@ -364,10 +419,13 @@ class LLMService:
             return api_base.rstrip("/")
         return _PROVIDER_DEFAULTS.get(provider, "").rstrip("/")
 
-    def _build_headers(self, api_key: str) -> Dict[str, str]:
+    def _build_headers(self, api_key: str, provider: str = "") -> Dict[str, str]:
         """Build HTTP headers for the LLM API request."""
 
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "Content-Type": "application/json",
+            **PROVIDER_PRESETS.get(provider, {}).get("headers", {}),
+        }
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
         return headers
@@ -503,7 +561,7 @@ class LLMService:
                 payload.get("think"),
             )
 
-        headers = self._build_headers(cfg["api_key"])
+        headers = self._build_headers(cfg["api_key"], cfg["provider"])
 
         attempt = 0
         max_attempts = 2 if retry_on_rate_limit else 1
