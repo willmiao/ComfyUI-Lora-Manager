@@ -491,7 +491,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               @select="ui.openDoctor()"
             >
               <Stethoscope :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-              <span>{{ t('webui.settings.doctorTitle', {}, 'Doctor') }}</span>
+              <span>{{ t('webui.settings.doctorTitle', {}) }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
