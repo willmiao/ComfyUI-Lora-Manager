@@ -107,6 +107,32 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(document.cookie).not.toContain(`${UI_MODE_COOKIE}=legacy`)
   })
 
+  it('opens Help directly from the brand menu without opening Settings', async () => {
+    const { ui } = await mountHeader()
+    await openMenu()
+    const item = q('brand-menu-help')
+    expect(item.textContent).toContain('Help')
+    item.click()
+    await settle(20)
+
+    expect(ui.helpDialogOpen).toBe(true)
+    expect(ui.settingsDialogOpen).toBe(false)
+    expect(ui.doctorDialogOpen).toBe(false)
+  })
+
+  it('opens Doctor directly from the brand menu without opening Settings', async () => {
+    const { ui } = await mountHeader()
+    await openMenu()
+    const item = q('brand-menu-doctor')
+    expect(item.textContent).toContain('Doctor')
+    item.click()
+    await settle(20)
+
+    expect(ui.doctorDialogOpen).toBe(true)
+    expect(ui.settingsDialogOpen).toBe(false)
+    expect(ui.helpDialogOpen).toBe(false)
+  })
+
   it('surfaces update status with a dot in the brand menu and opens the update dialog', async () => {
     const { appUpdate } = await mountHeader()
     appUpdate.results.release = {

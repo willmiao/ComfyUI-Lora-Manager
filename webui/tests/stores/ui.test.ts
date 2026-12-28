@@ -49,6 +49,17 @@ describe('UI store', () => {
     expect(ui.doctorDialogOpen).toBe(false)
   })
 
+  it('controls the root-level Help dialog independently from Settings', () => {
+    const ui = useUiStore()
+    expect(ui.helpDialogOpen).toBe(false)
+    expect(ui.settingsDialogOpen).toBe(false)
+    ui.openHelp()
+    expect(ui.helpDialogOpen).toBe(true)
+    expect(ui.settingsDialogOpen).toBe(false)
+    ui.closeHelp()
+    expect(ui.helpDialogOpen).toBe(false)
+  })
+
   it('normalizes display_density to a supported layout density', () => {
     const ui = useUiStore()
     expect(ui.density).toBe('default')

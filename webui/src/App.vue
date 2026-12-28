@@ -41,6 +41,7 @@ const FilenameTemplateDialog = defineAsyncComponent(
   () => import('@/features/library/components/FilenameTemplateDialog.vue'),
 )
 const AppSettingsDialog = defineAsyncComponent(() => import('@/components/AppSettingsDialog.vue'))
+const HelpDialog = defineAsyncComponent(() => import('@/components/settings/HelpDialog.vue'))
 const DoctorPanelDialog = defineAsyncComponent(() => import('@/components/settings/DoctorPanelDialog.vue'))
 const AppUpdateDialog = defineAsyncComponent(() => import('@/components/settings/AppUpdateDialog.vue'))
 const SupportDialog = defineAsyncComponent(() => import('@/components/support/SupportDialog.vue'))
@@ -75,6 +76,7 @@ import { runtime } from '@/runtime/adapter'
 const route = useRoute()
 const ui = useUiStore()
 const settingsDialogMounted = useEverTrue(computed(() => ui.settingsDialogOpen))
+const helpDialogMounted = useEverTrue(computed(() => ui.helpDialogOpen))
 const doctorDialogMounted = useEverTrue(computed(() => ui.doctorDialogOpen))
 const supportDialogMounted = useEverTrue(computed(() => ui.supportDialogOpen))
 const extensionDialogMounted = useEverTrue(computed(() => ui.extensionDialogOpen))
@@ -384,6 +386,7 @@ onBeforeUnmount(() => {
     <ToastHost />
     <TaskDock />
     <AppSettingsDialog v-if="settingsDialogMounted" :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
+    <HelpDialog v-if="helpDialogMounted" :open="ui.helpDialogOpen" @close="ui.closeHelp()" />
     <AppUpdateDialog v-if="appUpdateDialogMounted" :open="appUpdate.dialogOpen" @close="appUpdate.closeDialog()" />
     <DoctorPanelDialog
       v-if="doctorDialogMounted"

@@ -122,6 +122,10 @@ async function mountSettings(initial: Record<string, unknown> = {}) {
     setup() {
       return () => [
         h(AppSettingsDialog, { open: true }),
+        h(HelpDialog, {
+          open: ui.helpDialogOpen,
+          onClose: () => ui.closeHelp(),
+        }),
         h(AppUpdateDialog, {
           open: appUpdate.dialogOpen,
           onClose: () => appUpdate.closeDialog(),

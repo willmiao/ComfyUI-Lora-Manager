@@ -59,6 +59,7 @@ export const useUiStore = defineStore('ui', () => {
   const searchOptions = ref<SearchOptions>(readSearchOptions())
   const filterPanelOpen = ref(false)
   const settingsDialogOpen = ref(false)
+  const helpDialogOpen = ref(false)
   const doctorDialogOpen = ref(false)
   const supportDialogOpen = ref(false)
   const extensionDialogOpen = ref(false)
@@ -104,6 +105,14 @@ export const useUiStore = defineStore('ui', () => {
   function openSettings(section = 'general', fieldId = ''): void {
     settingsNavRequest.value = { seq: settingsNavRequest.value.seq + 1, section, fieldId }
     settingsDialogOpen.value = true
+  }
+
+  function openHelp(): void {
+    helpDialogOpen.value = true
+  }
+
+  function closeHelp(): void {
+    helpDialogOpen.value = false
   }
 
   function openDoctor(): void {
@@ -167,6 +176,9 @@ export const useUiStore = defineStore('ui', () => {
     searchOptions,
     filterPanelOpen,
     settingsDialogOpen,
+    helpDialogOpen,
+    openHelp,
+    closeHelp,
     doctorDialogOpen,
     openDoctor,
     closeDoctor,

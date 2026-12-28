@@ -12,6 +12,7 @@ import {
   Code,
   Heart,
   Layers,
+  LifeBuoy,
   Monitor,
   Moon,
   RefreshCw,
@@ -20,6 +21,7 @@ import {
   Shapes,
   Shuffle,
   SlidersHorizontal,
+  Stethoscope,
   Sun,
   Workflow,
   X,
@@ -473,6 +475,23 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                 <span class="sr-only">{{ t('webui.settings.updateAvailableLabel', {}) }}</span>
                 <span class="size-1.5 rounded-full bg-accent" aria-hidden="true" data-testid="brand-menu-check-updates-dot" />
               </span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator class="my-1 h-px bg-[var(--lm-menu-sep)]" />
+            <DropdownMenuItem
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-base text-ink outline-none data-[highlighted]:bg-hover"
+              data-testid="brand-menu-help"
+              @select="ui.openHelp()"
+            >
+              <LifeBuoy :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
+              <span>{{ t('common.actions.help', {}) }}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-base text-ink outline-none data-[highlighted]:bg-hover"
+              data-testid="brand-menu-doctor"
+              @select="ui.openDoctor()"
+            >
+              <Stethoscope :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
+              <span>{{ t('webui.settings.doctorTitle', {}, 'Doctor') }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>

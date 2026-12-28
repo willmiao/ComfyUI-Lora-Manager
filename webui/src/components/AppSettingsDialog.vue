@@ -42,7 +42,6 @@ import { runtime } from '@/runtime/adapter'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
 import { fetchMetadataArchiveStatus, fetchOtherRootsBySubtype, fetchPriorityTagSuggestions, fetchRootList, migrateSidecars, openSidecarLocation, removeMetadataArchive, startMetadataArchiveDownload, type OtherSubType, type RootKind, type SidecarMigrationPayload } from '@/api/settingsExtras'
-import HelpDialog from './settings/HelpDialog.vue'
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
 import { copyText } from '@/lib/clipboard'
 import { useUiStore } from '@/stores/ui'
@@ -776,7 +775,7 @@ function syncDraft(): void {
     filenameActiveType.value = 'lora'
     pathActiveType.value = 'lora'
   }
-  helpOpen.value = false
+  ui.closeHelp()
   ui.closeDoctor()
   appUpdate.closeDialog()
   rootsManagerOpen.value = false
@@ -919,12 +918,11 @@ const FOCUSABLE_SELECTOR = [
 
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return
-  // Root-level Doctor handles its own Escape/Tab keys and focus trap.
-  if (ui.doctorDialogOpen || ui.supportDialogOpen || ui.extensionDialogOpen || appUpdate.dialogOpen) return
-  if (helpOpen.value || rootsManagerOpen.value) {
+  // Root-level Help/Doctor handle their own Escape/Tab keys and focus trap.
+  if (ui.helpDialogOpen || ui.doctorDialogOpen || ui.supportDialogOpen || ui.extensionDialogOpen || appUpdate.dialogOpen) return
+  if (rootsManagerOpen.value) {
     if (event.key === 'Escape') {
-      if (helpOpen.value) helpOpen.value = false
-      else if (rootsManagerOpen.value) rootsManagerOpen.value = false
+      rootsManagerOpen.value = false
       event.preventDefault()
       event.stopPropagation()
     }
@@ -1514,7 +1512,6 @@ function moveRootRule(idx: number, dir: -1 | 1): void {
   rrDraft[t0] = arr
 }
 
-const helpOpen = ref(false)
 const rootsManagerOpen = ref(false)
 const sidecarFeedback = ref<{ text: string; ok: boolean } | null>(null)
 const sidecarMigrateOpen = ref(false)
@@ -3426,7 +3423,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="settings-about-tools">
-                  <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-help" @click="helpOpen = true">
+                  <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-help" @click="ui.openHelp()">
                     <span class="flex min-w-0 items-center gap-3">
                       <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><LifeBuoy :size="16" :stroke-width="1.8" /></span>
                       <span class="lm-t-base font-medium text-ink">{{ t('common.actions.help', {}) }}</span>
@@ -3630,7 +3627,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <HelpDialog :open="helpOpen" @close="helpOpen = false" />
     <ModelRootsDialog :open="rootsManagerOpen" :standalone="ui.standalone" @close="rootsManagerOpen = false" @saved="onRootsManagerSaved" />
 </Teleport>
 </template>
