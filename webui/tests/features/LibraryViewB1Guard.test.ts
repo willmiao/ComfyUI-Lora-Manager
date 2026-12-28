@@ -209,7 +209,7 @@ describe('Batch 1 LibraryView guards', () => {
     expect(dlg.props('filePaths')).toEqual([])
   })
 
-  it('blocks background R / B / Ctrl+A shortcuts while Filter Inspector is open', async () => {
+  it('blocks background R / B shortcuts while Filter Inspector is open but still allows Ctrl+A', async () => {
     await mountLibrary()
     const selection = useSelectionStore()
     const ui = useUiStore()
@@ -217,11 +217,15 @@ describe('Batch 1 LibraryView guards', () => {
     await settle(10)
     keydown('r')
     keydown('b')
-    keydown('a', { ctrlKey: true })
     await settle(15)
     expect(api.scanLoras).not.toHaveBeenCalled()
     expect(selection.bulkMode).toBe(false)
     expect(selection.count).toBe(0)
+
+    keydown('a', { ctrlKey: true })
+    await settle(15)
+    expect(selection.bulkMode).toBe(true)
+    expect(selection.count).toBeGreaterThan(0)
   })
 
   it('blocks background shortcuts and handles Escape in Duplicates mode', async () => {

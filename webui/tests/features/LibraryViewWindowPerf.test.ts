@@ -373,6 +373,19 @@ describe('LibraryView windowed performance regressions', () => {
     expect(badge?.textContent).toContain('1')
   })
 
+  it('Ctrl+A still selects loaded recipes while the filter inspector is open', async () => {
+    await mountLibrary('/recipes')
+    const ui = useUiStore()
+    ui.filterPanelOpen = true
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }))
+    await settle(20)
+
+    const selection = useSelectionStore()
+    expect(selection.bulkMode).toBe(true)
+    expect(selection.count).toBeGreaterThan(0)
+  })
+
   it('list invalidations on favorite toggle do not refetch updates-count badge query', async () => {
     favoriteItemsDefault = true
     await mountLibrary('/loras', '?fav=1')

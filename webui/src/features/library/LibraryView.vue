@@ -3844,8 +3844,11 @@ function exitBulk(): void {
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
   if (ui.settingsDialogOpen || detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || isBulkOverlayOpen()) return
-  // Filter Inspector handles its own Escape; block background R/D/B/Ctrl+A while it is open.
-  if (ui.filterPanelOpen) return
+  const key = event.key.toLowerCase()
+  const modifier = event.ctrlKey || event.metaKey
+  // Filter Inspector handles its own Escape; still allow Ctrl+A while the
+  // docked filter sidebar is open so bulk selection is not disabled by it.
+  if (ui.filterPanelOpen && !(modifier && key === 'a')) return
   if (excludedMode.value) {
     if (event.key === 'Escape') {
       if (isTypingTarget(event.target)) return
@@ -3869,9 +3872,6 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     return
   }
   if (event.repeat) return
-
-  const key = event.key.toLowerCase()
-  const modifier = event.ctrlKey || event.metaKey
 
   if (key === 'escape' && selection.bulkMode) {
     event.preventDefault()
