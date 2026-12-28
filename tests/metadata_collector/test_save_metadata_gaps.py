@@ -168,3 +168,70 @@ def test_size_uses_the_real_latent_ratio(latent_extra, inputs):
     metadata: dict = {}
     BaseSamplerExtractor.extract_latent_dimensions("1", {"latent_image": latent, **inputs}, metadata)
     assert (metadata[SIZE]["1"]["width"], metadata[SIZE]["1"]["height"]) == (1680, 2512)
+
+
+def test_clip_only_lora_loader_is_recorded(metadata_registry):
+    metadata = _record_loader(
+        metadata_registry,
+        "UC_LoraLoaderCLIPOnly",
+        {"clip": object(), "lora_name": "ink.safetensors", "strength_clip": 0.6},
+        return_types=("CLIP",),
+    )
+    assert metadata[LORAS]["lora"]["lora_list"] == [{"name": "ink", "strength": 0.6}]
+
+
+def test_lora_split_over_model_and_clip_loaders_is_listed_once(metadata_registry):
+    metadata_registry.start_collection("prompt-split")
+    metadata_registry.set_current_prompt(SimpleNamespace(original_prompt={}))
+    for node_id, name, strength, return_types in (
+        ("clip", "ink.safetensors", {"strength_clip": [0.4]}, ("CLIP",)),
+        ("model", "ink.safetensors", {"strength_model": [0.9]}, ("MODEL",)),
+        ("clip2", "film.safetensors", {"strength_clip": [0.5]}, ("CLIP",)),
+    ):
+        metadata_registry.record_node_execution(
+            node_id, "SomeLoader", {"lora_name": [name], **strength}, None, return_types=return_types
+        )
+
+    loras = metadata_registry.get_metadata("prompt-split")[LORAS]
+
+    assert [lora for info in loras.values() for lora in info["lora_list"]] == [
+        {"name": "ink", "strength": 0.9},
+        {"name": "film", "strength": 0.5},
+    ]
+
+
+def test_rgthree_lora_loader_stack_is_recorded(metadata_registry):
+    metadata = _record_loader(
+        metadata_registry,
+        "RgthreeLoraLoaderStack",
+        {
+            "lora_01": "styles/ink.safetensors", "strength_01": 0.7,
+            "lora_02": "None", "strength_02": 1.0,
+            "lora_03": "film.safetensors", "strength_03": 0,
+            "lora_04": "grain.safetensors", "strength_04": -0.5,
+        },
+        return_types=("MODEL", "CLIP"),
+    )
+    assert metadata[LORAS]["lora"]["lora_list"] == [
+        {"name": "ink", "strength": 0.7},
+        {"name": "grain", "strength": -0.5},
+    ]
+
+
+@pytest.mark.parametrize("class_type", ["applyLoraStack", "LoRAOptimizerSimple"])
+def test_applied_lora_stack_is_recorded(metadata_registry, class_type):
+    stack = [
+        ("styles/ink.safetensors", 0.7, 0.7),
+        ("None", 1.0, 1.0),
+        {"name": "film.safetensors", "strength": 0.5},
+    ]
+    metadata = _record_loader(metadata_registry, class_type, {"lora_stack": stack})
+    assert metadata[LORAS]["lora"]["lora_list"] == [
+        {"name": "ink", "strength": 0.7},
+        {"name": "film", "strength": 0.5},
+    ]
+
+
+def test_unconnected_lora_stack_is_ignored(metadata_registry):
+    metadata = _record_loader(metadata_registry, "applyLoraStack", {"lora_stack": None})
+    assert "lora" not in metadata[LORAS]

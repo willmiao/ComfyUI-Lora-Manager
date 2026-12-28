@@ -9,7 +9,7 @@ from .node_extractors import (
     NODE_EXTRACTORS,
     GenericNodeExtractor,
 )
-from .constants import METADATA_CATEGORIES, IMAGES, MODELS, OVERWRITE
+from .constants import METADATA_CATEGORIES, IMAGES, LORAS, MODELS, OVERWRITE
 
 
 logger = logging.getLogger(__name__)
@@ -154,7 +154,28 @@ class MetadataRegistry:
             # Fill in missing metadata from cache for nodes that weren't executed
             self._fill_missing_metadata(key, original_prompt)
 
+        self._drop_duplicate_clip_loras(metadata[LORAS])
+
         return self.prompt_metadata.get(key, {})
+
+    @staticmethod
+    def _drop_duplicate_clip_loras(loras):
+        """Drop CLIP-only loader entries whose LoRA a model loader also applies.
+
+        Splitting one LoRA over a model-only and a CLIP-only loader is still one
+        LoRA, and its model strength is the weight to report.
+        """
+        model_names = {
+            lora["name"]
+            for info in loras.values()
+            if not info.get("clip_only")
+            for lora in info["lora_list"]
+        }
+        for node_id, info in list(loras.items()):
+            if info.get("clip_only") and all(
+                lora["name"] in model_names for lora in info["lora_list"]
+            ):
+                del loras[node_id]
 
     def _fill_missing_metadata(self, prompt_id, original_prompt):
         """Fill missing metadata from cache for non-executed nodes"""

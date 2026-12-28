@@ -42,7 +42,9 @@ class GenericNodeExtractor(NodeMetadataExtractor):
       are checked for a model file name and stored as checkpoint metadata.
       The output type must be exactly ``MODEL`` so auxiliary model types
       (``UPSCALE_MODEL``, ``MODEL_PATCH``, ...) are not mistaken for the
-      diffusion model. A ``lora_name`` input is stored as LoRA metadata.
+      diffusion model.
+    * ``MODEL`` or ``CLIP`` output: a ``lora_name`` input is stored as LoRA
+      metadata.
     * ``CONDITIONING`` output: common text input fields are checked for
       prompt text, and conditioning inputs are tracked through transforms.
     """
@@ -88,17 +90,22 @@ class GenericNodeExtractor(NodeMetadataExtractor):
 
         output_types = GenericNodeExtractor._output_types(return_types)
 
-        # — MODEL loader detection (checkpoint / UNET / GGUF) —
-        if GenericNodeExtractor._MODEL_OUTPUT_TYPE in output_types:
-            # Single-LoRA loaders such as the core LoraLoaderModelOnly. Skip the
-            # "None" option and the off switch some packs offer.
+        # LoRA loader detection
+        # Single-LoRA loaders such as the core LoraLoaderModelOnly. Skip the
+        # "None" option and the off switch some packs offer.
+        has_model_output = GenericNodeExtractor._MODEL_OUTPUT_TYPE in output_types
+        if has_model_output or "CLIP" in output_types:
             lora_off = inputs.get("switch") == "Off" or inputs.get("enabled") is False
             lora_name = inputs.get("lora_name")
             if not lora_off and isinstance(lora_name, str) and lora_name.lower().endswith(
                 tuple(GenericNodeExtractor._MODEL_EXTENSIONS)
             ):
                 LoraLoaderExtractor.extract(node_id, inputs, outputs, metadata)
+                if not has_model_output:
+                    metadata[LORAS][node_id]["clip_only"] = True
 
+        # — MODEL loader detection (checkpoint / UNET / GGUF) —
+        if has_model_output:
             for field in GenericNodeExtractor._MODEL_NAME_FIELDS:
                 val = inputs.get(field)
                 if val and isinstance(val, str) and val.strip():
@@ -1027,7 +1034,7 @@ class LoraLoaderExtractor(NodeMetadataExtractor):
         # Extract base filename without extension from path
         lora_name = os.path.splitext(os.path.basename(lora_name))[0]
         strength_model = next(
-            (inputs[key] for key in ("strength_model", "lora_model_strength", "lora_strength", "strength") if key in inputs),
+            (inputs[key] for key in ("strength_model", "lora_model_strength", "lora_strength", "strength", "strength_clip") if key in inputs),
             1.0,
         )
         strength_model = round(float(strength_model), 2)
@@ -1122,6 +1129,53 @@ class RgthreePowerLoraLoaderExtractor(NodeMetadataExtractor):
                 "lora_list": active_loras,
                 "node_id": node_id
             }
+
+
+class RgthreeLoraLoaderStackExtractor(NodeMetadataExtractor):
+    """Extract LoRA metadata from rgthree Lora Loader Stack (lora_01..lora_04)."""
+
+    @staticmethod
+    def extract(node_id, inputs, outputs, metadata):
+        slots = ("01", "02", "03", "04")
+        _store_lora_stack(
+            metadata,
+            node_id,
+            [(inputs.get(f"lora_{slot}"), inputs.get(f"strength_{slot}", 1.0)) for slot in slots],
+        )
+
+
+class LoraStackApplyExtractor(NodeMetadataExtractor):
+    """Extract LoRA metadata from nodes that apply a LORA_STACK input."""
+
+    @staticmethod
+    def extract(node_id, inputs, outputs, metadata):
+        _store_lora_stack(metadata, node_id, inputs.get("lora_stack"))
+
+
+def _store_lora_stack(metadata, node_id, lora_stack):
+    """Store the active entries of a LoRA stack.
+
+    Entries are (path, model_strength, ...) sequences, or the
+    {"name", "strength"} dicts that ComfyUI-LoRA-Optimizer also accepts.
+    """
+    active_loras = []
+    for item in lora_stack or []:
+        if isinstance(item, dict):
+            name, strength = item.get("name"), item.get("strength", 1.0)
+        else:
+            name, strength = item[0], item[1]
+        if not name or name == "None" or not strength:
+            continue
+        active_loras.append({
+            "name": os.path.splitext(os.path.basename(name))[0],
+            "strength": round(float(strength), 2)
+        })
+
+    if active_loras:
+        metadata[LORAS][node_id] = {
+            "lora_list": active_loras,
+            "node_id": node_id
+        }
 
 
 class TensorRTLoaderExtractor(NodeMetadataExtractor):
@@ -1537,6 +1591,9 @@ NODE_EXTRACTORS = {
     "LoraLoaderLM": LoraLoaderManagerExtractor,
     "LoraTextLoaderLM": LoraTextLoaderManagerExtractor,
     "RgthreePowerLoraLoader": RgthreePowerLoraLoaderExtractor,
+    "RgthreeLoraLoaderStack": RgthreeLoraLoaderStackExtractor,
+    "applyLoraStack": LoraStackApplyExtractor,  # ComfyUI-Easy-Use easy loraStackApply
+    "LoRAOptimizerSimple": LoraStackApplyExtractor,  # ComfyUI-LoRA-Optimizer
     "TensorRTLoader": TensorRTLoaderExtractor,
     # Conditioning
     "CLIPTextEncode": CLIPTextEncodeExtractor,
