@@ -826,6 +826,16 @@ class MetadataProcessor:
         if params["clip_skip"] is None:
             params["clip_skip"] = "1"
 
+        params.update(
+            MetadataProcessor._extract_model_settings(metadata, id, primary_sampler_id)
+        )
+        denoise = params.get("denoise")
+        if denoise is None and primary_sampler:
+            denoise = primary_sampler.get("parameters", {}).get("denoise")
+        # 1 is a full generation, which has no denoising strength to report
+        if isinstance(denoise, (int, float)) and 0 < denoise < 1:
+            params["denoising_strength"] = denoise
+
         # ---- Apply manual metadata overwrites ----
         # Overwrite nodes whose METADATA output is wired into a Save Image node
         # are scoped to that connection and applied by the save node itself;
@@ -847,6 +857,53 @@ class MetadataProcessor:
             del params["model"]
 
         return params
+
+    @staticmethod
+    def _extract_model_settings(metadata, id, primary_sampler_id):
+        """Read the VAE, text encoder, weight dtype and shift from the prompt graph.
+
+        Returns only the settings the workflow contains.
+        """
+        prompt = metadata.get("current_prompt")
+        graph = getattr(prompt, "original_prompt", None) or {}
+
+        def upstream_inputs(node_id):
+            return [
+                (graph[i].get("class_type", ""), graph[i].get("inputs", {}))
+                for i in MetadataProcessor._get_upstream_node_ids(metadata, node_id)
+            ]
+
+        def loader_names(node_id, link, fields):
+            """Names on the nearest loader behind the nearest link input."""
+            for _, inputs in upstream_inputs(node_id):
+                if isinstance(inputs.get(link), list):
+                    for _, loader in upstream_inputs(str(inputs[link][0])):
+                        names = [loader[f] for f in fields if isinstance(loader.get(f), str)]
+                        if names:
+                            return names
+                    break
+            return []
+
+        settings = {}
+        vae = loader_names(id, "vae", ("vae_name",))
+        if vae:
+            settings["vae"] = vae[0]
+        encoders = loader_names(
+            primary_sampler_id,
+            "clip",
+            ("clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4"),
+        )
+        if encoders:
+            settings["text_encoder"] = " + ".join(
+                os.path.splitext(os.path.basename(name))[0] for name in encoders
+            )
+        for class_type, inputs in upstream_inputs(primary_sampler_id):
+            dtype, shift = inputs.get("weight_dtype"), inputs.get("shift")
+            if isinstance(dtype, str) and dtype != "default":
+                settings.setdefault("weight_dtype", dtype)
+            if class_type.startswith("ModelSampling") and isinstance(shift, (int, float)):
+                settings.setdefault("shift", shift)
+        return settings
 
     @staticmethod
     def apply_overwrite_params(params, overwrite_params):

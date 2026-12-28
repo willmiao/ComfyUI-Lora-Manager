@@ -1,3 +1,4 @@
+import functools
 import json
 import os
 import re
@@ -11,6 +12,7 @@ from ..metadata_collector.metadata_processor import MetadataProcessor
 from ..metadata_collector import get_metadata
 from ..utils.constants import CARD_PREVIEW_WIDTH
 from ..utils.exif_utils import ExifUtils
+from ..utils.file_utils import _calculate_sha256_sync
 from ..utils.utils import calculate_recipe_fingerprint, sanitize_folder_name
 from .utils import parse_lora_syntax
 from PIL import Image, PngImagePlugin
@@ -195,6 +197,12 @@ EMBEDDING_AIR_TYPE = "embedding"
 logger = logging.getLogger(__name__)
 
 
+@functools.lru_cache(maxsize=32)
+def _cached_sha256(path: str, _mtime_ns: int, _size: int) -> str:
+    """Hash a file once; mtime and size only invalidate the cache entry."""
+    return _calculate_sha256_sync(path)
+
+
 class SaveImageLM:
     NAME = "Save Image (LoraManager)"
     CATEGORY = "Lora Manager/utils"
@@ -331,6 +339,19 @@ class SaveImageLM:
                 return hash_value
 
         return None
+
+    @staticmethod
+    def _get_vae_hash(vae_name: str) -> str:
+        """Return the short hash of a VAE file, or "" for built-in or missing ones."""
+        try:
+            path = folder_paths.get_full_path("vae", vae_name)
+            if not path:
+                return ""
+            stat = os.stat(path)
+            return _cached_sha256(path, stat.st_mtime_ns, stat.st_size)[:10]
+        except OSError as e:
+            logger.warning("Could not hash the VAE: %s", e)
+            return ""
 
     def get_checkpoint_hash(self, checkpoint_path):
         """Get the checkpoint hash from cache"""
@@ -596,6 +617,21 @@ class SaveImageLM:
                 params.append(f"Clip skip: {abs(int(clip_skip))}")
             except (ValueError, TypeError):
                 pass
+        if metadata_dict.get("denoising_strength"):
+            params.append(f"Denoising strength: {metadata_dict['denoising_strength']}")
+        vae = metadata_dict.get("vae")
+        if vae:
+            vae_hash = self._get_vae_hash(vae)
+            if vae_hash:
+                params.append(f"VAE hash: {vae_hash}")
+            params.append(f"VAE: {os.path.basename(vae)}")
+        for label, key in (
+            ("Text encoder", "text_encoder"),
+            ("Weight dtype", "weight_dtype"),
+            ("Shift", "shift"),
+        ):
+            if metadata_dict.get(key):
+                params.append(f"{label}: {metadata_dict[key]}")
         # Tells Civitai which Tool generated the image. Emitted before
         # additional_data on purpose: duplicate detail keys are last-one-wins,
         # so a user-supplied `engine:` in additional_data still overrides this.
