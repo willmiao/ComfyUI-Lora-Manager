@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -192,5 +192,83 @@ describe('AppHeader Bell TaskCenter state and TaskDock mutual exclusion', () => 
     // header must outrank them while staying below portaled header menus (z-[70]).
     expect(header.classes()).toContain('z-[60]')
     expect(header.classes()).not.toContain('z-40')
+  })
+})
+
+describe('AppHeader measured nav label compaction', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function mountWithMeasuredWidths(headerWidth: number) {
+    const state = { headerWidth }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const header = this.closest('header.app-header') as HTMLElement | null
+      let width = 0
+      if (this.classList.contains('app-header')) {
+        width = state.headerWidth
+      } else if (header?.classList.contains('app-header--measure-comfortable')) {
+        width = this.classList.contains('header-left') ? 920 : this.classList.contains('header-right') ? 500 : 0
+      } else if (header?.classList.contains('app-header--measure-dense')) {
+        width = this.classList.contains('header-left') ? 888 : this.classList.contains('header-right') ? 436 : 0
+      }
+      return { left: 0, top: 0, right: width, bottom: 36, width, height: 36, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+      return window.setTimeout(() => cb(0), 0)
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
+      window.clearTimeout(id)
+    })
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    const w = await mountHeader()
+    await w.vm.$nextTick()
+    return { w, state }
+  }
+
+  it('steps through comfortable, dense and icon-only modes with hysteresis slack', async () => {
+    const { w, state } = await mountWithMeasuredWidths(1400)
+    const header = w.find('header.app-header')
+    // Comfortable needs 1420, dense needs 1324: 1400 fits dense only.
+    expect(header.attributes('data-nav-mode')).toBe('dense')
+
+    state.headerWidth = 1300
+    window.dispatchEvent(new Event('resize'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await w.vm.$nextTick()
+    expect(header.attributes('data-nav-mode')).toBe('compact')
+
+    state.headerWidth = 1400
+    window.dispatchEvent(new Event('resize'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await w.vm.$nextTick()
+    expect(header.attributes('data-nav-mode')).toBe('dense')
+
+    // Comfort needs 1420; 1425 is inside the 8px hysteresis margin, 1428 clears it.
+    state.headerWidth = 1425
+    window.dispatchEvent(new Event('resize'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await w.vm.$nextTick()
+    expect(header.attributes('data-nav-mode')).toBe('dense')
+
+    state.headerWidth = 1428
+    window.dispatchEvent(new Event('resize'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await w.vm.$nextTick()
+    expect(header.attributes('data-nav-mode')).toBe('comfortable')
+  })
+
+  it('keeps labels expanded whenever measured content fits', async () => {
+    const { w } = await mountWithMeasuredWidths(1500)
+    expect(w.find('header.app-header').classes()).not.toContain('app-header--nav-compact')
   })
 })
