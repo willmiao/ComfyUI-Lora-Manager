@@ -487,7 +487,11 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             "
           >
             <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
-            <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
+            <span class="nav-label inline-grid">
+              <span class="col-start-1 row-start-1">{{ t(item.labelKey, {}, item.fallback) }}</span>
+              <!-- Reserve the semibold width so activating an item never shifts its neighbors. -->
+              <span aria-hidden="true" class="invisible col-start-1 row-start-1 font-semibold">{{ t(item.labelKey, {}, item.fallback) }}</span>
+            </span>
           </RouterLink>
         </template>
       </nav>
