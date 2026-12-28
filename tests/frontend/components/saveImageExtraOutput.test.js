@@ -91,6 +91,48 @@ describe("SaveImageExtraOutput filename_prefix serialization", () => {
 });
 
 
+describe("SaveImageExtraOutput format options after loading a workflow", () => {
+  const WIDGETS = [
+    "filename_prefix", "file_format", "lossless_webp", "quality", "webp_method",
+    "jpeg_subsampling", "embed_workflow", "save_with_metadata",
+    "add_loras_to_prompt", "add_counter_to_filename", "save_as_recipe",
+  ];
+  let extension;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    await import(TARGET_MODULE);
+    const { app } = await import(APP_MODULE);
+    extension = app.registerExtension.mock.calls.at(-1)[0];
+  });
+
+  async function load(format) {
+    const nodeType = { prototype: {} };
+    await extension.beforeRegisterNodeDef(nodeType, { name: "Save Image (LoraManager)" });
+    const values = ["p", format, true, 100, 4, 2, true, true, false, true, false];
+    const node = {
+      widgets: WIDGETS.map((name, i) => ({ name, value: values[i] })),
+    };
+    nodeType.prototype.onConfigure.call(node, {});
+    return Object.fromEntries(node.widgets.map((w) => [w.name, w]));
+  }
+
+  it("shows webp_method after loading a webp workflow", async () => {
+    const widgets = await load("webp");
+    expect(widgets.webp_method.hidden).toBe(false);
+    expect(widgets.webp_method.disabled).toBe(false);
+    expect(widgets.jpeg_subsampling.hidden).toBe(true);
+    expect(widgets.jpeg_subsampling.disabled).toBe(true);
+  });
+
+  it("shows jpeg_subsampling after loading a jpeg workflow", async () => {
+    const widgets = await load("jpeg");
+    expect(widgets.webp_method.hidden).toBe(true);
+    expect(widgets.jpeg_subsampling.hidden).toBe(false);
+    expect(widgets.jpeg_subsampling.disabled).toBe(false);
+  });
+});
+
 describe("SaveImageExtraOutput widget values of earlier versions", () => {
   const WIDGETS = [
     "filename_prefix", "file_format", "lossless_webp", "quality", "webp_method",

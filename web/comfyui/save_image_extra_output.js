@@ -140,6 +140,21 @@ function restoreLegacyWidgetValues(node, info) {
   }
 }
 
+/** Show the settings that belong to the selected save format. */
+function updateFormatConditional(node) {
+  const fmt = getWidgetByName(node, "file_format")?.value;
+  const webpMethodWidget = getWidgetByName(node, "webp_method");
+  const jpegSubWidget = getWidgetByName(node, "jpeg_subsampling");
+  if (webpMethodWidget) {
+    webpMethodWidget.disabled = fmt !== "webp";
+    webpMethodWidget.hidden = fmt !== "webp";
+  }
+  if (jpegSubWidget) {
+    jpegSubWidget.disabled = fmt !== "jpeg";
+    jpegSubWidget.hidden = fmt !== "jpeg";
+  }
+}
+
 app.registerExtension({
   name: "LoraManager.SaveImageExtraOutput",
 
@@ -154,6 +169,8 @@ app.registerExtension({
 
     chainCallback(nodeType.prototype, "onConfigure", function (info) {
       restoreLegacyWidgetValues(this, info);
+      // Saved values restore the format after node creation; show its options.
+      updateFormatConditional(this);
     });
 
     chainCallback(nodeType.prototype, "onNodeCreated", function () {
@@ -173,30 +190,17 @@ app.registerExtension({
 
       // --- Conditional widget visibility for webp_method / jpeg_subsampling ---
       const formatWidget = getWidgetByName(this, "file_format");
-      const webpMethodWidget = getWidgetByName(this, "webp_method");
-      const jpegSubWidget = getWidgetByName(this, "jpeg_subsampling");
+      const node = this;
 
-      function updateFormatConditional() {
-        const fmt = formatWidget?.value;
-        if (webpMethodWidget) {
-          webpMethodWidget.disabled = fmt !== "webp";
-          webpMethodWidget.hidden = fmt !== "webp";
-        }
-        if (jpegSubWidget) {
-          jpegSubWidget.disabled = fmt !== "jpeg";
-          jpegSubWidget.hidden = fmt !== "jpeg";
-        }
-      }
-
-      // Set initial state
-      updateFormatConditional();
+      // Set initial state; loaded workflows refresh it again in onConfigure
+      updateFormatConditional(node);
 
       // Watch for format changes
       if (formatWidget) {
         const origCallback = formatWidget.callback;
         formatWidget.callback = function (value) {
           origCallback?.call(this, value);
-          updateFormatConditional();
+          updateFormatConditional(node);
         };
       }
     });
