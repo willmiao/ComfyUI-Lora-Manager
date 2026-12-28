@@ -1,4 +1,7 @@
 import type { ResolveFolderCandidate } from '@/api/lora'
+import { isAbsoluteFsPath } from '@/lib/path'
+
+export { isAbsoluteFsPath }
 
 /** Normalize a configured root path for candidate comparison. */
 export function normalizeRootPath(p: string): string {
@@ -21,6 +24,3 @@ export function preferredFolderCandidate(
   return nonSymlinks[0]
 }
 
-export function isAbsoluteFsPath(p: string): boolean {
-  return p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p)
-}

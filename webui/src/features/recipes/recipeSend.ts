@@ -6,7 +6,7 @@ import {
   resolveNodeReference,
   sendImageToWorkflow,
 } from '@/api/workflow'
-import type { LoraTargetNode, NodeReference } from '@/api/workflow'
+import type { ImageSourceInput, LoraTargetNode, NodeReference } from '@/api/workflow'
 import {
   executePreparedModelSend,
   filterEmbeddingPromptTargetNodes,
@@ -73,11 +73,14 @@ export async function fetchImageSendTargets(): Promise<LoraTargetNode[]> {
   return out
 }
 
-export async function sendRecipePreviewImage(imagePath: string, targets: LoraTargetNode[], keys?: string[]): Promise<boolean> {
+export async function sendRecipePreviewImage(
+  imageSource: string | ImageSourceInput,
+  targets: LoraTargetNode[],
+  keys?: string[],
+): Promise<boolean> {
   const chosen = keys ? targets.filter((item) => keys.includes(item.key)) : targets
   const refs: NodeReference[] = chosen.map((item) => item.ref).filter(Boolean)
   if (!refs.length) return false
-  const source = imagePath.startsWith('/') && !imagePath.startsWith('/api/') ? { path: imagePath } : { url: imagePath }
-  const res = await sendImageToWorkflow(source, refs)
+  const res = await sendImageToWorkflow(imageSource, refs)
   return !('partialFailure' in res && res.partialFailure)
 }

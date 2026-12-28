@@ -382,6 +382,33 @@ describe('LoRA workflow mutations', () => {
       sendImageToWorkflow('/tmp/img.png', nodeIds, mockClient({ post: postFail })),
     ).rejects.toThrow('No target')
   })
+
+  it('sendImageToWorkflow sends Windows absolute path strings as { path } and LM URLs as { url }', async () => {
+    const post = vi.fn().mockResolvedValue({ success: true })
+    const client = mockClient({ post })
+    const nodeIds = [{ node_id: 7, graph_id: 'g2' }]
+
+    await sendImageToWorkflow('C:/workspace/ComfyUI/models/recipes/a.webp', nodeIds, client)
+    expect(post).toHaveBeenLastCalledWith('/api/lm/send-image-to-workflow', {
+      body: { source: { path: 'C:/workspace/ComfyUI/models/recipes/a.webp' }, node_ids: nodeIds },
+    })
+
+    await sendImageToWorkflow('C:\\workspace\\ComfyUI\\models\\recipes\\a.webp', nodeIds, client)
+    expect(post).toHaveBeenLastCalledWith('/api/lm/send-image-to-workflow', {
+      body: { source: { path: 'C:\\workspace\\ComfyUI\\models\\recipes\\a.webp' }, node_ids: nodeIds },
+    })
+
+    await sendImageToWorkflow('\\\\nas\\share\\a.webp', nodeIds, client)
+    expect(post).toHaveBeenLastCalledWith('/api/lm/send-image-to-workflow', {
+      body: { source: { path: '\\\\nas\\share\\a.webp' }, node_ids: nodeIds },
+    })
+
+    const lmUrl = '/api/lm/previews?path=C%3A%2Fworkspace%2Fa.webp'
+    await sendImageToWorkflow(lmUrl, nodeIds, client)
+    expect(post).toHaveBeenLastCalledWith('/api/lm/send-image-to-workflow', {
+      body: { source: { url: lmUrl }, node_ids: nodeIds },
+    })
+  })
 })
 
 describe('stripLoraTags', () => {
