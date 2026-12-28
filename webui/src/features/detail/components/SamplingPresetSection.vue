@@ -60,8 +60,11 @@ function hasOverride(overrides: Record<string, unknown>, field: FieldKey): boole
 }
 
 function sameValue(field: FieldKey, left: unknown, right: unknown): boolean {
+  const leftEmpty = left === undefined || left === null || String(left).trim() === ''
+  const rightEmpty = right === undefined || right === null || String(right).trim() === ''
+  if (leftEmpty || rightEmpty) return leftEmpty && rightEmpty
   if (field === 'steps' || field === 'cfg') {
-    return Number(left) === Number(right) && left !== '' && right !== '' && left !== undefined && right !== undefined
+    return Number(left) === Number(right)
   }
   return String(left ?? '') === String(right ?? '')
 }
