@@ -104,42 +104,80 @@ const releaseNoteGroups = computed<ReleaseNoteGroup[]>(() => {
     const arr = Array.isArray(list) ? list : list ? [list] : []
     return arr.map((it) => formatChangelogItemMarkdown(it)).filter((html) => html.length > 0)
   }
-  if (isNightly.value) {
-    // Nightly tracks main commits, not the latest stable release notes.
+  const rawReleases = (r as AppUpdateCheckResult & { releases?: RawReleaseEntry[] }).releases
+  const stableGroups = (): ReleaseNoteGroup[] => {
+    if (Array.isArray(rawReleases) && rawReleases.length) {
+      return rawReleases.slice(0, 5).map((rel) => {
+        const dateRaw = String(rel.published_at || '')
+        return {
+          version: String(rel.version || ''),
+          isLatest: Boolean(rel.is_latest),
+          nightly: false,
+          dateText: /^\d{4}-\d{2}-\d{2}/.test(dateRaw) ? dateRaw.slice(0, 10) : '',
+          items: toItems(rel.changelog),
+        }
+      })
+    }
     const items = toItems(r.changelog)
     if (!items.length) return []
-    const rawVersion = String(r.latest_version || '')
-    const version = rawVersion.startsWith('main-') ? rawVersion.slice('main-'.length) : rawVersion
     return [{
-      version,
+      version: String(r.latest_version || ''),
       isLatest: false,
-      nightly: true,
-      dateText: r.commit_date || '',
+      nightly: false,
+      dateText: '',
       items,
     }]
   }
-  const rawReleases = (r as AppUpdateCheckResult & { releases?: RawReleaseEntry[] }).releases
-  if (Array.isArray(rawReleases) && rawReleases.length) {
-    return rawReleases.slice(0, 5).map((rel) => {
-      const dateRaw = String(rel.published_at || '')
-      return {
-        version: String(rel.version || ''),
-        isLatest: Boolean(rel.is_latest),
-        nightly: false,
-        dateText: /^\d{4}-\d{2}-\d{2}/.test(dateRaw) ? dateRaw.slice(0, 10) : '',
-        items: toItems(rel.changelog),
-      }
-    })
+  if (isNightly.value) {
+    // Nightly shows the pending commits on main. When the checkout is already
+    // up to date there is no changelog to show (never repeat the tip commit).
+    if (r.update_available === false) return []
+    const rawVersion = String(r.latest_version || '')
+    const version = rawVersion.startsWith('main-') ? rawVersion.slice('main-'.length) : rawVersion
+    const items = toItems(r.changelog)
+    if (items.length) {
+      return [{
+        version,
+        isLatest: false,
+        nightly: true,
+        dateText: r.commit_date || '',
+        items,
+      }]
+    }
+    // Compare succeeded but every pending commit was an artifact rebuild:
+    // there is no user-facing changelog, so hide the card.
+    if (Number(r.behind_by || 0) > 0) return []
+    // No commit delta available (ZIP install, unknown local hash, compare
+    // failure): keep the legacy fallback of showing the latest stable notes.
+    return stableGroups()
   }
-  const items = toItems(r.changelog)
-  if (!items.length) return []
-  return [{
-    version: String(r.latest_version || ''),
-    isLatest: false,
-    nightly: false,
-    dateText: '',
-    items,
-  }]
+  return stableGroups()
+})
+
+const showChangelogCard = computed(() => {
+  const r = result.value
+  if (!r || r.success === false) return false
+  // Nightly only shows the card when there are actual pending/fallback notes.
+  if (isNightly.value) return releaseNoteGroups.value.length > 0
+  return releaseNoteGroups.value.length > 0 || !checking.value
+})
+
+const changelogGithubUrl = computed(() => {
+  const r = result.value
+  if (!r || r.success === false) return ''
+  const repo = 'https://github.com/willmiao/ComfyUI-Lora-Manager'
+  const latest = String(r.latest_version || '')
+  if (isNightly.value) {
+    const remote = latest.startsWith('main-') ? latest.slice('main-'.length) : latest
+    const rawLocal = String(r.git_info?.short_hash || '')
+    const local = rawLocal && rawLocal !== 'unknown' && rawLocal !== 'stable' ? rawLocal : ''
+    if (r.update_available && local && remote && Number(r.behind_by || 0) > 0) {
+      return `${repo}/compare/${local}...${remote}`
+    }
+    return `${repo}/commits/main`
+  }
+  if (!latest) return ''
+  return `${repo}/releases/tag/${latest.startsWith('v') ? latest : `v${latest}`}`
 })
 
 function close(): void {
@@ -378,7 +416,11 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Release notes: sanitized inline markdown grouped by release version -->
-          <div v-if="result && (releaseNoteGroups.length || !checking)" class="rounded-[12px] border border-line bg-surface px-4 py-3" data-testid="app-update-changelog">
+          <div v-if="showChangelogCard" class="rounded-[12px] border border-line bg-surface px-4 py-3" data-testid="app-update-changelog">
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <span class="lm-t-label font-medium text-muted">{{ t('update.changelog', {}) }}</span>
+              <a v-if="changelogGithubUrl" :href="changelogGithubUrl" target="_blank" rel="noopener noreferrer" class="lm-t-label text-accent hover:underline" data-testid="app-update-github-link">{{ t('update.viewOnGitHub', {}) }}</a>
+            </div>
             <div v-if="!releaseNoteGroups.length" class="lm-t-label text-muted">{{ t('update.noChangelogAvailable', {}) }}</div>
             <div v-else class="space-y-5">
               <section v-for="(group, gi) in releaseNoteGroups" :key="group.version + '-' + gi" class="space-y-2" :data-testid="`app-update-release-${gi}`">

@@ -530,7 +530,16 @@ class _NightlyDownloader:
 
     async def make_request(self, method, url, **kwargs):
         if "/compare/" in url:
-            return True, {"behind_by": self.behind_by}
+            return True, {
+                "status": "ahead",
+                "ahead_by": self.behind_by,
+                "behind_by": 0,
+                "commits": [
+                    {"commit": {"message": "feat: oldest pending\n\nbody"}},
+                    {"commit": {"message": "chore(webui): rebuild static bundle"}},
+                    {"commit": {"message": "fix: newest pending"}},
+                ],
+            }
         return True, {
             "sha": self.commit_sha,
             "commit": {
@@ -551,8 +560,77 @@ async def test_get_nightly_version_parses_behind_by(monkeypatch):
     assert version == "main-7777777"
     assert behind_by == 5
     assert commit_date == "2026-07-27"
-    assert len(changelog) == 1
-    assert changelog[0] == "test: add nightly feature"
+    # Pending commits newest-first, artifact rebuild commits filtered out.
+    assert changelog == ["fix: newest pending", "feat: oldest pending"]
+
+
+class _BundleOnlyDownloader:
+    commit_sha = "6666666"
+    commit_date = "2026-07-27T12:00:00Z"
+
+    async def make_request(self, method, url, **kwargs):
+        if "/compare/" in url:
+            return True, {
+                "status": "ahead",
+                "ahead_by": 2,
+                "behind_by": 0,
+                "commits": [
+                    {"commit": {"message": "chore(webui): rebuild static bundle"}},
+                    {"commit": {"message": "chore(webui): rebuild static bundle\n\nfor push"}},
+                ],
+            }
+        return True, {
+            "sha": self.commit_sha,
+            "commit": {
+                "message": "chore(webui): rebuild static bundle",
+                "committer": {"date": self.commit_date},
+            },
+        }
+
+
+@pytest.mark.asyncio
+async def test_get_nightly_version_filters_bundle_only_commits(monkeypatch):
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_BundleOnlyDownloader()))
+
+    _, changelog, behind_by, _ = await update_routes.UpdateRoutes._get_nightly_version(
+        local_hash="abc1234"
+    )
+
+    assert behind_by == 2
+    assert changelog == []
+
+
+class _LocalAheadDownloader:
+    commit_sha = "5555555"
+    commit_date = "2026-07-27T12:00:00Z"
+
+    async def make_request(self, method, url, **kwargs):
+        if "/compare/" in url:
+            return True, {
+                "status": "behind",
+                "ahead_by": 0,
+                "behind_by": 2,
+                "commits": [],
+            }
+        return True, {
+            "sha": self.commit_sha,
+            "commit": {
+                "message": "remote tip",
+                "committer": {"date": self.commit_date},
+            },
+        }
+
+
+@pytest.mark.asyncio
+async def test_get_nightly_version_treats_local_ahead_as_not_behind(monkeypatch):
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_LocalAheadDownloader()))
+
+    _, changelog, behind_by, _ = await update_routes.UpdateRoutes._get_nightly_version(
+        local_hash="abc1234"
+    )
+
+    assert behind_by == 0
+    assert changelog == []
 
 
 class _AheadCompareDownloader:
@@ -587,6 +665,8 @@ async def test_get_nightly_version_reads_ahead_by_when_ahead(monkeypatch):
     assert version == "main-9999999"
     assert behind_by == 3
     assert commit_date == "2026-07-28"
+    # Compare payload without a commits list falls back to the tip subject.
+    assert changelog == ["latest commit"]
 
 
 class _DivergedCompareDownloader:
@@ -636,7 +716,16 @@ class _CheckUpdatesDownloader:
                 }
             ]
         if "/compare/" in url:
-            return True, {"behind_by": 3}
+            return True, {
+                "status": "ahead",
+                "ahead_by": 3,
+                "behind_by": 0,
+                "commits": [
+                    {"commit": {"message": "feat: first"}},
+                    {"commit": {"message": "chore(webui): rebuild static bundle"}},
+                    {"commit": {"message": "fix: latest"}},
+                ],
+            }
         return True, {
             "sha": self.commit_sha + "0" * 33,
             "commit": {
@@ -682,7 +771,7 @@ async def test_check_updates_nightly_response_includes_behind_and_date(monkeypat
     assert data["behind_by"] == 3
     assert data["commit_date"] == "2026-07-28"
     assert data["latest_version"] == "main-8888888"
-    assert data["changelog"] == ["latest commit"]
+    assert data["changelog"] == ["fix: latest", "feat: first"]
     assert isinstance(data["releases"], list)
     assert len(data["releases"]) == 1
     assert data["releases"][0]["version"] == "v3.0.0"

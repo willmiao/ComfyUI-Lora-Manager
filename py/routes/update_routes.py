@@ -1,10 +1,12 @@
 import os
 import logging
+import re
 import toml
 import zipfile
 import shutil
 import tempfile
 import asyncio
+from datetime import datetime
 from aiohttp import web, ClientError
 from typing import Any, Dict, List, cast
 
@@ -20,6 +22,42 @@ NETWORK_EXCEPTIONS = (ClientError, OSError, asyncio.TimeoutError)
 # module-level constant so tests can substitute a local repository instead of
 # hitting GitHub.
 _GIT_REMOTE_URL = 'https://github.com/willmiao/ComfyUI-Lora-Manager.git'
+
+# Nightly changelogs list the commits main is ahead of the local checkout.
+# The webui push workflow appends an artifact-only commit after source commits;
+# those carry no user-facing information and are filtered out.
+_WEBUI_BUNDLE_COMMIT_RE = re.compile(r"^chore\(webui\):\s*rebuild static bundle\b", re.IGNORECASE)
+_NIGHTLY_CHANGELOG_LIMIT = 20
+
+
+def _commit_subject(message: Any) -> str:
+    """Return the first non-empty line of a commit message."""
+    if not isinstance(message, str):
+        return ""
+    for line in message.splitlines():
+        subject = line.strip()
+        if subject:
+            return subject
+    return ""
+
+
+def _is_webui_bundle_commit(subject: str) -> bool:
+    return bool(_WEBUI_BUNDLE_COMMIT_RE.match(subject))
+
+
+def _local_date_from_iso(value: Any) -> str:
+    """Format a GitHub UTC timestamp as a local YYYY-MM-DD date.
+
+    Local git commit dates use the commit's stored timezone; using the server's
+    local date for the GitHub timestamp keeps the remote "Latest main" date and
+    the local "Commit" date consistent on the same machine.
+    """
+    if not isinstance(value, str) or not value:
+        return ""
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d")
+    except ValueError:
+        return value[:10]
 
 # Hard upper bound (seconds) for a git network command. A cold fetch pulls the
 # full ~140 MiB history, and a stalled connection otherwise hangs forever: git
@@ -665,12 +703,13 @@ class UpdateRoutes:
             commit_payload = cast(dict[str, Any], data)
             commit_sha = commit_payload.get('sha', '')[:7]
             commit_message = commit_payload.get('commit', {}).get('message', '')
-            commit_date = commit_payload.get('commit', {}).get('committer', {}).get('date', '')[:10]
+            commit_date = _local_date_from_iso(commit_payload.get('commit', {}).get('committer', {}).get('date', ''))
+            tip_subject = _commit_subject(commit_message)
 
             version = f"main-{commit_sha}"
-            changelog = [commit_message] if commit_message else []
-
+            changelog: List[str] = []
             behind_by = 0
+
             if local_hash and local_hash not in ('unknown', 'stable'):
                 compare_url = (
                     f"https://api.github.com/repos/{repo_owner}/{repo_name}"
@@ -682,10 +721,36 @@ class UpdateRoutes:
                 )
                 if c_ok:
                     compare_payload = cast(dict[str, Any], c_data)
-                    if compare_payload.get('status') in ('ahead', 'diverged'):
-                        behind_by = compare_payload.get('ahead_by', 0)
-                    else:
-                        behind_by = compare_payload.get('behind_by', 0)
+                    status = compare_payload.get('status')
+                    # In compare/{local}...main, main is the head. Only
+                    # status='ahead'/'diverged' means main has commits to pull;
+                    # 'identical' or 'behind' (local checkout ahead of main)
+                    # means there is nothing to update.
+                    if status in ('ahead', 'diverged'):
+                        behind_by = int(compare_payload.get('ahead_by') or 0)
+
+                    if behind_by > 0:
+                        raw_commits = compare_payload.get('commits')
+                        subjects: List[str] = []
+                        if isinstance(raw_commits, list):
+                            for entry in raw_commits:
+                                if not isinstance(entry, dict):
+                                    continue
+                                commit = entry.get('commit')
+                                if not isinstance(commit, dict):
+                                    continue
+                                subject = _commit_subject(commit.get('message'))
+                                if subject:
+                                    subjects.append(subject)
+                        elif tip_subject:
+                            # Compare responses normally include the commits;
+                            # fall back to the tip subject when only counts are present.
+                            subjects = [tip_subject]
+
+                        meaningful = [s for s in subjects if not _is_webui_bundle_commit(s)]
+                        if meaningful:
+                            # Newest first, capped so a long backlog stays scannable.
+                            changelog = list(reversed(meaningful))[:_NIGHTLY_CHANGELOG_LIMIT]
 
             return version, changelog, behind_by, commit_date
 
@@ -693,9 +758,9 @@ class UpdateRoutes:
             logger.warning("Unable to reach GitHub for nightly version: %s", e)
             return "main", [], 0, ""
         except Exception as e:
-            logger.error("Error fetching nightly version: %s", e, exc_info=True)
+            logger.error(f"Error fetching nightly version: {e}", exc_info=True)
             return "main", [], 0, ""
-    
+
     @staticmethod
     def _compare_nightly_versions(local_git_info: Dict[str, str], remote_version: str) -> bool:
         """
