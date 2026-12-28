@@ -54,6 +54,9 @@ from ...services.websocket_progress_callback import (
 )
 from ...services.download_queue_service import DownloadQueueService
 from ...services.errors import RateLimitError, ResourceNotFoundError
+from ...services.civitai_version_enrichment import (
+    enrich_versions_with_usage_control,
+)
 from ...utils.civitai_utils import (
     ADVANCED_LICENSE_PERMISSION_KEYS,
     resolve_license_payload,
@@ -3003,6 +3006,12 @@ class ModelCivitaiHandler:
                     },
                     status=400,
                 )
+
+            # The model-level response omits usageControl, which tells the
+            # download review whether a version is Generation-Only. Enrich
+            # before returning the list so those versions are disabled there
+            # instead of failing after the download starts.
+            await enrich_versions_with_usage_control(metadata_provider, versions)
 
             cache = await self._service.scanner.get_cached_data()
             version_index = cache.version_index

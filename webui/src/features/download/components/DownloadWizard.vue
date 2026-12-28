@@ -1310,7 +1310,7 @@ onBeforeUnmount(() => {
                       :aria-label="String(v.name || v.id)"
                       data-testid="dl-version-checkbox"
                       :data-checkbox-version-id="String(v.id)"
-                      :title="isVersionSelectableForBatch(v) ? t('webui.download.wizard.toggleVersionMulti') : (v.usageControl && v.usageControl !== 'Download' ? t('webui.detail.versions.onsiteOnly') : t('modals.download.alreadyInLibrary'))"
+                      :title="isVersionSelectableForBatch(v) ? t('webui.download.wizard.toggleVersionMulti') : (!isDownloadAllowedVersion(v) ? t('webui.detail.versions.onsiteOnly') : t('modals.download.alreadyInLibrary'))"
                       @change="toggleVersionMulti(item, v)"
                     />
                     <button
@@ -1334,6 +1334,11 @@ onBeforeUnmount(() => {
                           <span v-if="versionSizeLabel(v)" class="font-mono">{{ versionSizeLabel(v) }}</span>
                         </span>
                       </div>
+                      <span
+                        v-if="!isDownloadAllowedVersion(v)"
+                        class="mt-1 block text-xs text-amber"
+                        data-testid="dl-version-onsite-reason"
+                      >{{ t('webui.detail.versions.onsiteOnly', {}) }}</span>
                     </button>
                   </div>
                 </div>

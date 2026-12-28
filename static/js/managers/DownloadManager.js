@@ -278,14 +278,27 @@ export class DownloadManager {
 
                 await this.retrieveVersionsForModel(this.modelId, this.source);
 
+                const requestedVersion = this.modelVersionId
+                    ? this.versions.find(v => v.id.toString() === this.modelVersionId)
+                    : null;
+                const requestedNotDownloadable = requestedVersion
+                    && !DownloadManager.isVersionDownloadable(requestedVersion);
                 if (this.modelVersionId) {
-                    this.currentVersion = this.versions.find(v => v.id.toString() === this.modelVersionId);
+                    if (requestedNotDownloadable) {
+                        this.currentVersion = null;
+                        showToast('modals.model.versions.badges.onSiteOnlyTooltip', {}, 'warning');
+                    } else {
+                        this.currentVersion = requestedVersion;
+                    }
                 } else {
-                    // No explicit version id in the URL → default to the latest version (Civitai returns newest first)
-                    this.currentVersion = this.versions[0];
+                    // No explicit version id in the URL → default to the latest downloadable version
+                    // (Civitai returns newest first).
+                    this.currentVersion = this.versions.find(
+                        v => DownloadManager.isVersionDownloadable(v)
+                    ) || null;
                 }
 
-                if (!this.currentVersion && DownloadManager.parseDownloadUrl(urls[0])) {
+                if (!this.currentVersion && !requestedNotDownloadable && DownloadManager.parseDownloadUrl(urls[0])) {
                     throw new Error(translate('modals.download.errors.noVersions'));
                 }
                 const linkedFile = this.getLinkedFile(this.currentVersion, parsed.fileId);
@@ -358,14 +371,23 @@ export class DownloadManager {
 
                 let selectedVersion = null;
                 if (versions && versions.length > 0) {
+                    const firstDownloadable = versions.find(
+                        v => DownloadManager.isVersionDownloadable(v)
+                    ) || null;
                     if (item.modelVersionId) {
-                        selectedVersion = versions.find(v => v.id.toString() === item.modelVersionId);
-                        if (!selectedVersion && DownloadManager.parseDownloadUrl(item.url)) {
+                        const requested = versions.find(v => v.id.toString() === item.modelVersionId);
+                        if (!requested && DownloadManager.parseDownloadUrl(item.url)) {
                             throw new Error(translate('modals.download.errors.noVersions'));
                         }
-                        selectedVersion ||= versions[0];
+                        if (requested && !DownloadManager.isVersionDownloadable(requested)) {
+                            throw new Error(translate('modals.model.versions.badges.onSiteOnlyTooltip'));
+                        }
+                        selectedVersion = requested || firstDownloadable;
                     } else {
-                        selectedVersion = versions[0];
+                        selectedVersion = firstDownloadable;
+                    }
+                    if (!selectedVersion && versions.length > 0) {
+                        throw new Error(translate('modals.model.versions.badges.onSiteOnlyTooltip'));
                     }
                 }
 
@@ -511,10 +533,18 @@ export class DownloadManager {
             this.loadingManager.showSimpleLoading(translate('modals.download.fetchingVersions'));
             await this.retrieveVersionsForModel(this.modelId, this.source);
             if (this.modelVersionId) {
-                this.currentVersion = this.versions.find(v => v.id.toString() === this.modelVersionId);
+                const requested = this.versions.find(v => v.id.toString() === this.modelVersionId);
+                if (requested && !DownloadManager.isVersionDownloadable(requested)) {
+                    this.currentVersion = null;
+                    showToast('modals.model.versions.badges.onSiteOnlyTooltip', {}, 'warning');
+                } else {
+                    this.currentVersion = requested;
+                }
             } else {
-                // No explicit version id → default to the latest version (Civitai returns newest first)
-                this.currentVersion = this.versions[0];
+                // No explicit version id → default to the latest downloadable version
+                this.currentVersion = this.versions.find(
+                    v => DownloadManager.isVersionDownloadable(v)
+                ) || null;
             }
             this.showVersionStep();
         } catch (error) {
@@ -562,6 +592,13 @@ export class DownloadManager {
         }
         throw new Error(translate('modals.download.errors.linkedFileNotFound', { fileId },
             `File ${fileId} was not found in the requested model version.`));
+    }
+
+    static isVersionDownloadable(version) {
+        if (!version) return false;
+        if (version.canDownload === true) return true;
+        if (!version.usageControl) return true;
+        return version.usageControl === 'Download';
     }
 
     static parseModelUrl(url) {
@@ -697,6 +734,12 @@ export class DownloadManager {
             this.showVersionStep();
             return;
         }
+        if (!DownloadManager.isVersionDownloadable(version)) {
+            this.currentVersion = null;
+            showToast('modals.model.versions.badges.onSiteOnlyTooltip', {}, 'warning');
+            this.showVersionStep();
+            return;
+        }
 
         const hasRemainingFiles = this._getWeightFiles(version).length > 1
             && this._getRemainingFiles(version).length > 0;
@@ -737,6 +780,8 @@ export class DownloadManager {
             const hasBeenDownloaded = version.hasBeenDownloaded && !existsLocally;
             const localPath = version.localPath;
             const isEarlyAccess = version.availability === 'EarlyAccess';
+            const isDownloadable = DownloadManager.isVersionDownloadable(version);
+            const generationOnlyTooltip = translate('modals.model.versions.badges.onSiteOnlyTooltip');
 
             let earlyAccessBadge = '';
             if (isEarlyAccess) {
@@ -746,6 +791,11 @@ export class DownloadManager {
                     </div>
                 `;
             }
+            const generationOnlyBadge = !isDownloadable
+                ? `<div class="generation-only-badge" title="${generationOnlyTooltip.replace(/"/g, '&quot;')}">
+                        <i class="fas fa-ban"></i> ${translate('modals.model.versions.badges.onSiteOnly')}
+                    </div>`
+                : '';
 
             let localStatus = '';
             if (existsLocally) {
@@ -767,7 +817,7 @@ export class DownloadManager {
             // Always offer the file-selection entry for multi-file versions,
             // even when the version is already (partially) in the library, so
             // remaining files can still be downloaded (#1058).
-            const fileBadge = modelFiles.length > 1
+            const fileBadge = isDownloadable && modelFiles.length > 1
                 ? `<span class="file-select-badge" data-version-id="${version.id}">
                      <i class="fas fa-th-list"></i> ${modelFiles.length} ${translate('modals.download.fileSelection.files')} <i class="fas fa-chevron-right badge-arrow"></i>
                    </span>`
@@ -776,8 +826,10 @@ export class DownloadManager {
             return `
                 <div class="version-item ${this.currentVersion?.id === version.id ? 'selected' : ''} 
                      ${existsLocally ? 'exists-locally' : ''} 
-                     ${isEarlyAccess ? 'is-early-access' : ''}"
-                     data-version-id="${version.id}">
+                     ${isEarlyAccess ? 'is-early-access' : ''}
+                     ${!isDownloadable ? 'generation-only' : ''}"
+                     data-version-id="${version.id}"
+                     ${!isDownloadable ? `title="${generationOnlyTooltip.replace(/"/g, '&quot;')}"` : ''}>
                     <div class="version-thumbnail">
                         <img src="${thumbnailUrl}" alt="${translate('modals.download.versionPreview')}">
                     </div>
@@ -789,6 +841,7 @@ export class DownloadManager {
                         <div class="version-info">
                             ${version.baseModel ? `<div class="base-model">${version.baseModel}</div>` : ''}
                             ${earlyAccessBadge}
+                            ${generationOnlyBadge}
                         </div>
                         <div class="version-meta">
                             <span><i class="fas fa-calendar"></i> ${new Date(version.createdAt).toLocaleDateString()}</span>
@@ -806,6 +859,11 @@ export class DownloadManager {
             if (badge) {
                 event.stopPropagation();
                 const versionId = badge.dataset.versionId;
+                const version = this.versions.find(v => v.id.toString() === versionId.toString());
+                if (!DownloadManager.isVersionDownloadable(version)) {
+                    showToast('modals.model.versions.badges.onSiteOnlyTooltip', {}, 'warning');
+                    return;
+                }
                 this.selectVersion(versionId);
                 this.showFileSelectionStep(versionId);
                 return;
@@ -816,8 +874,14 @@ export class DownloadManager {
             }
         });
 
-        // Auto-select the version if there's only one
-        if (this.versions.length === 1 && !this.currentVersion) {
+        // Auto-select the version if there's only one downloadable version
+        if (this.currentVersion) {
+            this.currentVersion = DownloadManager.isVersionDownloadable(this.currentVersion)
+                ? this.currentVersion
+                : null;
+        }
+        if (this.versions.length === 1 && !this.currentVersion
+            && DownloadManager.isVersionDownloadable(this.versions[0])) {
             this.selectVersion(this.versions[0].id.toString());
         }
 
@@ -825,12 +889,17 @@ export class DownloadManager {
     }
 
     selectVersion(versionId) {
+        const version = this.versions.find(v => v.id.toString() === versionId.toString());
+        if (!version) return;
+        if (!DownloadManager.isVersionDownloadable(version)) {
+            showToast('modals.model.versions.badges.onSiteOnlyTooltip', {}, 'warning');
+            return;
+        }
         if (String(this.currentVersion?.id) !== String(versionId)) {
             this.selectedFile = null;
             this.selectedFiles = [];
         }
-        this.currentVersion = this.versions.find(v => v.id.toString() === versionId.toString());
-        if (!this.currentVersion) return;
+        this.currentVersion = version;
 
         document.querySelectorAll('.version-item').forEach(item => {
             item.classList.toggle('selected', item.dataset.versionId === versionId);
@@ -845,6 +914,14 @@ export class DownloadManager {
 
         const version = this.currentVersion;
         const existsLocally = version?.existsLocally;
+        if (!version || !DownloadManager.isVersionDownloadable(version)) {
+            nextButton.disabled = true;
+            nextButton.classList.add('disabled');
+            nextButton.textContent = version
+                ? translate('modals.model.versions.badges.onSiteOnly')
+                : translate('common.actions.next');
+            return;
+        }
         // A partially downloaded multi-file version still has downloadable
         // files, so Next routes into the file dialog instead of blocking (#1058).
         const hasRemainingFiles = this._getWeightFiles(version).length > 1
@@ -882,6 +959,10 @@ export class DownloadManager {
     showFileSelectionStep(versionId) {
         const version = this.versions.find(v => v.id.toString() === versionId.toString());
         if (!version) return;
+        if (!DownloadManager.isVersionDownloadable(version)) {
+            showToast('modals.model.versions.badges.onSiteOnlyTooltip', {}, 'warning');
+            return;
+        }
 
         this.currentVersion = version;
         // Start each file-selection session with a clean selection
@@ -1037,6 +1118,10 @@ export class DownloadManager {
         if (!this.isBatchMode && !isExternalModelSource(this.source)) {
             if (!this.currentVersion) {
                 showToast('toast.loras.pleaseSelectVersion', {}, 'error');
+                return;
+            }
+            if (!DownloadManager.isVersionDownloadable(this.currentVersion)) {
+                showToast('modals.model.versions.badges.onSiteOnlyTooltip', {}, 'warning');
                 return;
             }
             if (this.currentVersion.existsLocally) {
@@ -2506,6 +2591,10 @@ export class DownloadManager {
                     useDefaultPaths,
                 });
             }
+            if (!this.currentVersion || !DownloadManager.isVersionDownloadable(this.currentVersion)) {
+                showToast('modals.model.versions.badges.onSiteOnlyTooltip', {}, 'warning');
+                return;
+            }
 
             // Multi-file selection: download all selected files sequentially,
             // reusing the chosen location for every file (#1058).
@@ -2557,6 +2646,7 @@ export class DownloadManager {
             if (!m.selectedVersion) return false;
             // HF items have selectedVersion as a boolean marker + checked flag
             if (isExternalModelSource(m.source)) return m.checked !== false;
+            if (!DownloadManager.isVersionDownloadable(m.selectedVersion)) return false;
             if (m.selectedFile && this._getWeightFiles(m.selectedVersion)
                 .some(file => String(file.id) === String(m.selectedFile.id))) {
                 return this._getRemainingFiles(m.selectedVersion)

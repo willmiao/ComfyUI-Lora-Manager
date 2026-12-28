@@ -243,6 +243,7 @@ export interface WizardVersion {
   isEarlyAccess?: boolean
   earlyAccessEndsAt?: string | null
   usageControl?: string
+  canDownload?: boolean
   files?: VersionFile[]
   downloadedFiles?: Array<{ fileId?: string | number; fileName?: string; filePath?: string }>
   modelTags?: string[]
@@ -269,6 +270,7 @@ export function isEarlyAccessVersion(version: WizardVersion, nowMs = Date.now())
 }
 
 export function isDownloadAllowedVersion(version: WizardVersion): boolean {
+  if (version.canDownload === true) return true
   if (!version.usageControl) return true
   return version.usageControl === 'Download'
 }

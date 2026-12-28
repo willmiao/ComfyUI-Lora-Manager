@@ -509,6 +509,31 @@
     border-left: 4px solid var(--lora-accent);
 }
 
+.version-item.generation-only {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.version-item.generation-only:hover {
+    border-color: var(--border-color);
+    box-shadow: none;
+}
+
+.generation-only-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: var(--border-radius-xs);
+    border: 1px solid color-mix(in oklch, var(--color-warning, #f59f00) 40%, transparent);
+    background: color-mix(in oklch, var(--color-warning, #f59f00) 12%, transparent);
+    color: var(--color-warning, #f59f00);
+    font-size: 0.85em;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
 .manual-path-selection.disabled {
     opacity: 0.5;
     pointer-events: none;

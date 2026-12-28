@@ -279,6 +279,96 @@ async def test_get_civitai_versions_surfaces_not_found_details():
 
 
 @pytest.mark.asyncio
+async def test_get_civitai_versions_enriches_generation_only_usage_control(monkeypatch):
+    cache = SimpleNamespace(version_index={})
+    service = DummyService(cache)
+    sha_one = "A" * 64
+    sha_two = "B" * 64
+
+    class EnrichingProvider:
+        async def get_model_versions(self, model_id):
+            assert model_id == "1853522"
+            return {
+                "type": "LORA",
+                "name": "Demo AI Influencer",
+                "modelVersions": [
+                    {
+                        "id": 7,
+                        "name": "Illustrious",
+                        "files": [
+                            {
+                                "id": 1,
+                                "type": "Model",
+                                "primary": True,
+                                "hashes": {"SHA256": sha_one},
+                            }
+                        ],
+                    },
+                    {
+                        "id": 8,
+                        "name": "ZIT",
+                        "files": [
+                            {
+                                "id": 2,
+                                "type": "Model",
+                                "primary": True,
+                                "hashes": {"SHA256": sha_two},
+                            }
+                        ],
+                    },
+                ],
+            }
+
+        async def get_model_versions_by_hashes(self, hashes):
+            assert hashes == [sha_one, sha_two]
+            return [
+                {"id": 7, "usageControl": "Generation"},
+                {"id": 8, "usageControl": "Download"},
+            ]
+
+    async def metadata_provider_factory():
+        return EnrichingProvider()
+
+    async def fake_history_service_factory():
+        return SimpleNamespace(get_downloaded_version_ids=lambda *_: _async_value(set()))
+
+    monkeypatch.setattr(
+        ServiceRegistry,
+        "get_downloaded_version_history_service",
+        staticmethod(fake_history_service_factory),
+    )
+
+    handler = ModelCivitaiHandler(
+        service=service,
+        settings_service=SimpleNamespace(get=lambda *_: False),  # pyright: ignore[reportArgumentType]
+        ws_manager=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+        logger=logging.getLogger(__name__),
+        metadata_provider_factory=metadata_provider_factory,
+        validate_model_type=lambda *_: True,
+        expected_model_types=lambda: "LoRA",
+        find_model_file=lambda *_: None,
+        metadata_sync=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+        metadata_refresh_use_case=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+        metadata_progress_callback=lambda *_args, **_kwargs: None,  # pyright: ignore[reportArgumentType]
+    )
+
+    response = await handler.get_civitai_versions(
+        SimpleNamespace(match_info={"model_id": "1853522"})  # pyright: ignore[reportArgumentType]
+    )
+    text = response.text
+    assert text is not None
+    payload = json.loads(text)
+
+    assert response.status == 200
+    assert payload[0]["usageControl"] == "Generation"
+    assert payload[1]["usageControl"] == "Download"
+
+
+async def _async_value(value):
+    return value
+
+
+@pytest.mark.asyncio
 async def test_refresh_model_updates_filters_records_without_updates():
     cache = SimpleNamespace(version_index={})
     service = DummyService(cache)

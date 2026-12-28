@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import {
   classifyAndParseDownloadUrl,
+  isDownloadAllowedVersion,
   parseDownloadBatchUrls,
   selectedExternalFilenamesFor,
   selectedVersionsForItem,
@@ -90,6 +91,18 @@ describe('b1 On-site only version guards and external multi-job plan', () => {
   it('selectedVersionsForItem returns empty for explicit empty selection and toggle refuses On-site versions', () => {
     expect(selectedVersionsForItem({ versions: [onsite, allowed], selectedVersionIds: [], selectedVersionId: null })).toEqual([])
     expect(toggleVersionSelectionIds([onsite, allowed], [21], onsite)).toEqual([21])
+  })
+
+  it('allows an explicit canDownload grant for a Generation-Only version', () => {
+    const ownGeneration: WizardVersion = {
+      ...onsite,
+      id: 13,
+      name: 'creator-owned',
+      usageControl: 'Generation',
+      canDownload: true,
+    }
+    expect(isDownloadAllowedVersion(ownGeneration)).toBe(true)
+    expect(isDownloadAllowedVersion({ ...onsite, usageControl: 'Generation' })).toBe(false)
   })
 
   it('fans out external selectedExternalFilenames into one sequential source job per file and migrates legacy string', () => {

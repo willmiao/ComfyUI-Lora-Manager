@@ -199,6 +199,22 @@ describe('b1 DownloadWizard P1 fixes', () => {
     expect(bySelector('[data-version-id="101"]').getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('disables Generation-Only versions and shows the reason inline during Review', async () => {
+    const generationOnly = { ...baseVersion, id: 203, usageControl: 'Generation' }
+    vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue([baseVersion, generationOnly] as never)
+
+    await mountOpenWizard('https://civitai.com/models/42')
+    clickId('dl-next')
+    await settle()
+
+    const card203 = bySelector<HTMLButtonElement>('[data-version-id="203"]')
+    expect(card203.disabled).toBe(true)
+    expect(qAll('dl-version-onsite-reason').some((el) => el.textContent?.includes('Generation on Civitai only'))).toBe(true)
+    expect(maybe('dl-badge-onsite')).not.toBeNull()
+    expect(bySelector('[data-version-id="101"]').getAttribute('aria-pressed')).toBe('true')
+    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(false)
+  })
+
   it('does not auto-select On-site direct version download URL and lets user pick another enriched version', async () => {
     const onsite = { ...baseVersion, id: 777, usageControl: 'DownloadOnSiteOnly' }
     vi.mocked(fetchCivitaiVersionById).mockResolvedValue({ ...onsite, modelId: 42 } as never)
