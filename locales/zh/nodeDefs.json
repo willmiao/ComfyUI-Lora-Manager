@@ -62,6 +62,10 @@
     "display_name": "保存图像 (LoraManager)",
     "description": "保存带有内嵌生成元数据的图像，采用兼容格式"
   },
+  "Save Video (LoraManager)": {
+    "display_name": "[TODO: Translate] Save Video (LoraManager)",
+    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+  },
   "Text (LoraManager)": {
     "display_name": "文本 (LoraManager)",
     "description": "一个简单的文本输入节点，支持标签、样式和通配符展开的自动补全。以 // 开头的行是注释，不会被输出。"

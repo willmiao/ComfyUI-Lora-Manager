@@ -62,6 +62,10 @@
     "display_name": "Сохранение изображения (LoraManager)",
     "description": "Сохраняет изображения со встроенными метаданными генерации в совместимом формате"
   },
+  "Save Video (LoraManager)": {
+    "display_name": "[TODO: Translate] Save Video (LoraManager)",
+    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+  },
   "Text (LoraManager)": {
     "display_name": "Текст (LoraManager)",
     "description": "Простой узел ввода текста с поддержкой автодополнения тегов, стилей и раскрытия вайлдкардов. Строки, начинающиеся с //, считаются комментариями и не выводятся."

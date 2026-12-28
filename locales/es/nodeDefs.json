@@ -62,6 +62,10 @@
     "display_name": "Guardar imagen (LoraManager)",
     "description": "Guarda imágenes con metadatos de generación incrustados en un formato compatible"
   },
+  "Save Video (LoraManager)": {
+    "display_name": "[TODO: Translate] Save Video (LoraManager)",
+    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+  },
   "Text (LoraManager)": {
     "display_name": "Texto (LoraManager)",
     "description": "Un nodo de entrada de texto simple con compatibilidad de autocompletado para etiquetas, estilos y expansión de comodines. Las líneas que comienzan por // son comentarios y no se envían a la salida."

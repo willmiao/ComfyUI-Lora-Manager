@@ -62,6 +62,10 @@
     "display_name": "Save Image (LoraManager)",
     "description": "Save images with embedded generation metadata in compatible format"
   },
+  "Save Video (LoraManager)": {
+    "display_name": "Save Video (LoraManager)",
+    "description": "Save a video with embedded generation metadata in compatible format"
+  },
   "Text (LoraManager)": {
     "display_name": "Text (LoraManager)",
     "description": "A simple text input node with autocomplete support for tags, styles, and wildcard expansion. Lines starting with // are comments and are not output."

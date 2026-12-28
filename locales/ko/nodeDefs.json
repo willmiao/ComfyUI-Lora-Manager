@@ -62,6 +62,10 @@
     "display_name": "이미지 저장 (LoraManager)",
     "description": "호환되는 형식의 생성 메타데이터를 포함하여 이미지를 저장합니다"
   },
+  "Save Video (LoraManager)": {
+    "display_name": "[TODO: Translate] Save Video (LoraManager)",
+    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+  },
   "Text (LoraManager)": {
     "display_name": "텍스트 (LoraManager)",
     "description": "태그와 스타일 자동 완성, 와일드카드 확장을 지원하는 간단한 텍스트 입력 노드입니다. //로 시작하는 줄은 주석으로 처리되어 출력되지 않습니다."

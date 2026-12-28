@@ -144,7 +144,11 @@ app.registerExtension({
   name: "LoraManager.SaveImageExtraOutput",
 
   async beforeRegisterNodeDef(nodeType, nodeData) {
-    if (nodeData.name !== "Save Image (LoraManager)") {
+    if (
+      !["Save Image (LoraManager)", "Save Video (LoraManager)"].includes(
+        nodeData.name
+      )
+    ) {
       return;
     }
 
@@ -157,7 +161,7 @@ app.registerExtension({
       const widget = getWidgetByName(this, "filename_prefix");
       if (!widget) {
         console.warn(
-          "[Save Image (LoraManager)] filename_prefix widget not found"
+          `[${nodeData.name}] filename_prefix widget not found`
         );
         return;
       }
