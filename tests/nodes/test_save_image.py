@@ -4,6 +4,7 @@ from typing import Any, cast
 
 import numpy as np
 import piexif  # pyright: ignore[reportMissingTypeStubs]
+import pytest
 from PIL import Image
 
 from py.services.service_registry import ServiceRegistry
@@ -957,3 +958,18 @@ def test_build_recipe_checkpoint_sub_type_fallbacks():
         )
         assert entry["type"] == "checkpoint"
         assert entry["sub_type"] == expected
+
+
+@pytest.mark.parametrize(
+    ("pattern", "loras", "expected"),
+    [
+        ("%loras%", "<lora:ink:0.7> <lora:film grain:1.0>", "ink+film grain"),
+        ("%loras%", "<lora:styles/ink:0.7> <lora:ink:0.3>", "ink"),
+        ("%loras:5%", "<lora:ink:0.7> <lora:film:1.0>", "ink+f"),
+        ("x_%loras%", "", "x_"),
+        ("x_%loras%", None, "x_"),
+    ],
+)
+def test_format_filename_loras_token(monkeypatch, pattern, loras, expected):
+    monkeypatch.setattr("folder_paths.get_output_directory", lambda: "", raising=False)
+    assert SaveImageLM().format_filename(pattern, {"loras": loras}) == expected

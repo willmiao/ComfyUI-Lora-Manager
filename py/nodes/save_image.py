@@ -221,7 +221,7 @@ class SaveImageLM:
                     "STRING",
                     {
                         "default": "ComfyUI",
-                        "tooltip": "Base filename for saved images. Supports format patterns like %seed%, %width%, %height%, %model%, etc.",
+                        "tooltip": "Base filename for saved images. Supports format patterns like %seed%, %width%, %height%, %model%, %loras%, etc.",
                     },
                 ),
                 "file_format": (
@@ -673,6 +673,15 @@ class SaveImageLM:
                     length = int(parts[1])
                     model = model[:length]
                 filename = filename.replace(segment, model)
+            elif key == "loras":
+                names = [
+                    sanitize_folder_name(re.split(r"[\\/]", entry["name"])[-1])
+                    for entry in parse_lora_syntax(metadata_dict.get("loras") or "")
+                ]
+                loras = "+".join(dict.fromkeys(names))
+                if len(parts) >= 2:
+                    loras = loras[: int(parts[1])]
+                filename = filename.replace(segment, loras.strip())
             elif key == "date":
                 from datetime import datetime
 
