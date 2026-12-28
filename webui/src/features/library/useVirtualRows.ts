@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue'
 import type { LoraModel } from '@/api/types'
+import type { MarqueeRect } from './marquee'
 import { computeSpacerMetrics, domFromLogical, logicalFromDom, visibleRowWindow } from './virtualWindow'
 
 export interface VirtualGridCell<T = LoraModel> {
@@ -36,6 +37,7 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
   const overscan = options.overscanRows ?? 5
   const rowPitchPx = ref(options.initialPitchPx ?? 390)
   const rowGapPx = ref(18)
+  const columnGapPx = ref(16)
   const viewportHeightPx = ref(1200)
   const domScrollPx = ref(0)
   const windowRange = ref<{ start: number; end: number }>({ start: 0, end: 60 })
@@ -132,8 +134,11 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
 
     const spacer = options.spacerEl.value
     if (spacer && typeof window !== 'undefined') {
-      const gap = Number.parseFloat(window.getComputedStyle(spacer).rowGap || '')
+      const style = window.getComputedStyle(spacer)
+      const gap = Number.parseFloat(style.rowGap || '')
       if (Number.isFinite(gap) && gap >= 0) rowGapPx.value = gap
+      const colGap = Number.parseFloat(style.columnGap || '')
+      if (Number.isFinite(colGap) && colGap >= 0) columnGapPx.value = colGap
       const firstCard = spacer.querySelector<HTMLElement>('[data-testid="model-card"]')
       const cardH = firstCard ? (firstCard.offsetHeight || firstCard.getBoundingClientRect().height) : 0
       if (cardH > 40) {
@@ -224,6 +229,40 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
     }
   }
 
+  /**
+   * Snapshot the current virtual grid geometry and return a resolver that maps
+   * a global item index to its rectangle in scroll-container content
+   * coordinates. Used by marquee selection to include off-screen loaded cards.
+   */
+  function createItemRectResolver(): ((index: number) => MarqueeRect | null) | null {
+    if (options.enabled && !options.enabled.value) return null
+    const spacer = options.spacerEl.value
+    const scroll = options.scrollEl.value
+    if (!spacer || !scroll) return null
+    const spacerRect = spacer.getBoundingClientRect()
+    const scrollRect = scroll.getBoundingClientRect()
+    const originLeft = spacerRect.left - scrollRect.left + scroll.scrollLeft
+    const originTop = spacerRect.top - scrollRect.top + scroll.scrollTop
+    const cols = columnsCount.value
+    const gap = columnGapPx.value
+    const width = spacer.clientWidth || spacerRect.width
+    const cardWidth = Math.max(0, (width - (cols - 1) * gap) / cols)
+    const cardHeight = cardHeightPx.value
+    const m = spacerMetrics.value
+    const dom = Math.min(Math.max(0, domScrollPx.value), m.maxDomScrollPx)
+    const logical = logicalOffsetPx.value
+    const pitch = rowPitchPx.value
+    const total = options.total.value
+    return (index: number) => {
+      if (index < 0 || (total > 0 && index >= total)) return null
+      const row = Math.floor(index / cols)
+      const col = index % cols
+      const left = originLeft + col * (cardWidth + gap)
+      const top = originTop + dom + row * pitch - logical
+      return { left, top, right: left + cardWidth, bottom: top + cardHeight, width: cardWidth, height: cardHeight }
+    }
+  }
+
   return {
     rowPitchPx,
     cardHeightPx,
@@ -234,5 +273,6 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
     measureLayout,
     scrollToIndex,
     resetScrollToTop,
+    createItemRectResolver,
   }
 }

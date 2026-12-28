@@ -1,7 +1,37 @@
 import type { Component } from 'vue'
 import { FileText, FolderPlus, FolderSearch, Pencil, RefreshCw, Trash2 } from '@lucide/vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
+import type { ModelLibraryProfile } from './modelLibraryProfile'
 import { t } from '@/i18n'
+
+/** Folder-tree actions a library supports, resolved from its profile. */
+export interface FolderMenuCapabilities {
+  scan: boolean
+  updateCheck: boolean
+  filenameTemplate: boolean
+  delete: boolean
+}
+
+export const DEFAULT_FOLDER_MENU_CAPABILITIES: FolderMenuCapabilities = {
+  scan: true,
+  updateCheck: true,
+  filenameTemplate: true,
+  delete: true,
+}
+
+export function folderMenuCapabilitiesForProfile(
+  profile: Pick<
+    ModelLibraryProfile,
+    'supportsFolderScan' | 'supportsFolderUpdateCheck' | 'supportsFilenameTemplate' | 'supportsFolderDelete'
+  >,
+): FolderMenuCapabilities {
+  return {
+    scan: profile.supportsFolderScan,
+    updateCheck: profile.supportsFolderUpdateCheck,
+    filenameTemplate: profile.supportsFilenameTemplate,
+    delete: profile.supportsFolderDelete,
+  }
+}
 
 export function validateFolderLeafName(name: string): string {
   const trimmed = (name || '').trim()
@@ -13,7 +43,19 @@ export function validateFolderLeafName(name: string): string {
   return ''
 }
 
-export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean; busyKey?: string; supportsFilenameTemplate?: boolean }): ContextMenuActionItem[] {
+export function buildFolderMenuItems(opts: {
+  folderRel: string
+  isRoot?: boolean
+  busyKey?: string
+  /** Legacy single-flag form; prefer `capabilities`. */
+  supportsFilenameTemplate?: boolean
+  capabilities?: Partial<FolderMenuCapabilities>
+}): ContextMenuActionItem[] {
+  const capabilities = {
+    ...DEFAULT_FOLDER_MENU_CAPABILITIES,
+    ...(opts.supportsFilenameTemplate === false ? { filenameTemplate: false } : {}),
+    ...(opts.capabilities || {}),
+  }
   const make = (id: string, label: string, group: number, icon: Component, danger = false, disabled = false): ContextMenuActionItem => ({
     id,
     group,
@@ -30,17 +72,23 @@ export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean
   const scanBusy = busyKey === `scan:${opts.folderRel || ''}`
   const updatesBusy = busyKey === `updates:${opts.folderRel || ''}`
   // F07 M1 / board 16 groups: scan/template, new/rename, then danger delete in its own group.
-  items.push(make('folder-scan', t('sidebar.scanFolder', {}), 0, FolderSearch, false, scanBusy))
+  if (capabilities.scan) {
+    items.push(make('folder-scan', t('sidebar.scanFolder', {}), 0, FolderSearch, false, scanBusy))
+  }
   if (isSub) {
-    items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}), 0, RefreshCw, false, updatesBusy))
-    if (opts.supportsFilenameTemplate !== false) {
+    if (capabilities.updateCheck) {
+      items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}), 0, RefreshCw, false, updatesBusy))
+    }
+    if (capabilities.filenameTemplate) {
       items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}), 0, FileText))
     }
   }
   items.push(make('folder-new-sub', t('sidebar.newSubfolder', {}), 1, FolderPlus))
   if (isSub) {
     items.push(make('folder-rename', t('sidebar.renameFolder', {}), 1, Pencil))
-    items.push(make('delete-folder', t('sidebar.deleteFolder', {}), 2, Trash2, true))
+    if (capabilities.delete) {
+      items.push(make('delete-folder', t('sidebar.deleteFolder', {}), 2, Trash2, true))
+    }
   }
   return items
 }

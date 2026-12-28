@@ -35,6 +35,8 @@ ROUTE_DEFINITIONS: tuple[RouteDefinition, ...] = (
     RouteDefinition("GET", "/api/lm/recipes/folders", "get_folders"),
     RouteDefinition("GET", "/api/lm/recipes/folder-tree", "get_folder_tree"),
     RouteDefinition("POST", "/api/lm/recipes/rename-folder", "rename_folder"),
+    RouteDefinition("POST", "/api/lm/recipes/delete-folder", "delete_folder"),
+    RouteDefinition("POST", "/api/lm/recipes/forget-folder", "forget_folder"),
     RouteDefinition(
         "GET", "/api/lm/recipes/unified-folder-tree", "get_unified_folder_tree"
     ),

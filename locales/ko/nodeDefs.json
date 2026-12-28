@@ -63,8 +63,8 @@
     "description": "호환되는 형식의 생성 메타데이터를 포함하여 이미지를 저장합니다"
   },
   "Save Video (LoraManager)": {
-    "display_name": "[TODO: Translate] Save Video (LoraManager)",
-    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+    "display_name": "비디오 저장 (LoraManager)",
+    "description": "호환되는 형식의 생성 메타데이터를 포함하여 비디오를 저장합니다"
   },
   "Text (LoraManager)": {
     "display_name": "텍스트 (LoraManager)",

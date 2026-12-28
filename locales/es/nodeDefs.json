@@ -63,8 +63,8 @@
     "description": "Guarda imágenes con metadatos de generación incrustados en un formato compatible"
   },
   "Save Video (LoraManager)": {
-    "display_name": "[TODO: Translate] Save Video (LoraManager)",
-    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+    "display_name": "Guardar vídeo (LoraManager)",
+    "description": "Guarda vídeos con metadatos de generación incrustados en un formato compatible"
   },
   "Text (LoraManager)": {
     "display_name": "Texto (LoraManager)",

@@ -397,6 +397,7 @@ const gridWindowRange = ref({ start: 0, end: 60 })
 const {
   listQuery: windowListQuery,
   models: windowModels,
+  loadedEntries: windowLoadedEntries,
   total: windowTotal,
   loadedCount: windowLoadedCount,
   hasNextPage: windowHasNextPage,
@@ -3546,10 +3547,12 @@ async function onConfirmAction(): Promise<void> {
 /* Marquee selection on blank grid areas (classic >=100ms / >=5px rules). */
 const marqueeBox = ref<MarqueeRect | null>(null)
 interface MarqueeSession {
-  startX: number
-  startY: number
-  curX: number
-  curY: number
+  startContentX: number
+  startContentY: number
+  startClientX: number
+  startClientY: number
+  curClientX: number
+  curClientY: number
   startedAt: number
   active: boolean
   enteredByMarquee: boolean
@@ -3559,17 +3562,94 @@ interface MarqueeSession {
 }
 let marqueeSession: MarqueeSession | null = null
 
+interface ScrollViewportMetrics {
+  rect: DOMRect
+  scrollLeft: number
+  scrollTop: number
+}
+
+function scrollViewportMetrics(): ScrollViewportMetrics | null {
+  const el = scrollEl.value
+  if (!el) return null
+  return { rect: el.getBoundingClientRect(), scrollLeft: el.scrollLeft, scrollTop: el.scrollTop }
+}
+
+function clientPointToContent(
+  clientX: number,
+  clientY: number,
+  metrics: ScrollViewportMetrics,
+): { x: number; y: number } {
+  return {
+    x: clientX - metrics.rect.left + metrics.scrollLeft,
+    y: clientY - metrics.rect.top + metrics.scrollTop,
+  }
+}
+
+function domRectToContent(rect: DOMRect, metrics: ScrollViewportMetrics): MarqueeRect {
+  const left = rect.left - metrics.rect.left + metrics.scrollLeft
+  const top = rect.top - metrics.rect.top + metrics.scrollTop
+  const right = rect.right - metrics.rect.left + metrics.scrollLeft
+  const bottom = rect.bottom - metrics.rect.top + metrics.scrollTop
+  return { left, top, right, bottom, width: right - left, height: bottom - top }
+}
+
+function contentRectToClient(rect: MarqueeRect, metrics: ScrollViewportMetrics): MarqueeRect {
+  const left = metrics.rect.left + rect.left - metrics.scrollLeft
+  const top = metrics.rect.top + rect.top - metrics.scrollTop
+  return { left, top, right: left + rect.width, bottom: top + rect.height, width: rect.width, height: rect.height }
+}
+
+function currentMarqueeContentRect(session: MarqueeSession, metrics: ScrollViewportMetrics): MarqueeRect {
+  const cur = clientPointToContent(session.curClientX, session.curClientY, metrics)
+  return normalizeMarqueeRect(session.startContentX, session.startContentY, cur.x, cur.y)
+}
+
 function applyMarqueeSelection(session: MarqueeSession): void {
-  const rect = normalizeMarqueeRect(session.startX, session.startY, session.curX, session.curY)
-  marqueeBox.value = rect
-  if (!scrollEl.value) return
-  const matched: string[] = []
-  const cards = scrollEl.value.querySelectorAll<HTMLElement>('[data-file-path]')
-  for (const el of cards) {
-    const fp = el.dataset.filePath
+  const metrics = scrollViewportMetrics()
+  if (!metrics) return
+  const el = scrollEl.value!
+  const contentRect = currentMarqueeContentRect(session, metrics)
+  // The marquee rectangle is fixed in content coordinates; only its painted
+  // box is translated back into viewport coordinates for the fixed overlay.
+  marqueeBox.value = contentRectToClient(contentRect, metrics)
+
+  const matched = new Set<string>()
+  const domPaths = new Set<string>()
+  const cards = el.querySelectorAll<HTMLElement>('[data-file-path]')
+  for (const cardEl of cards) {
+    const fp = cardEl.dataset.filePath
     if (!fp) continue
-    const r = el.getBoundingClientRect()
-    if (marqueeIntersectsBox(rect, r)) matched.push(fp)
+    domPaths.add(fp)
+    const box = domRectToContent(cardEl.getBoundingClientRect(), metrics)
+    if (marqueeIntersectsBox(contentRect, box)) matched.add(fp)
+  }
+
+  // Virtualized cards outside the rendered window are absent from the DOM.
+  // Resolve their geometry from the active layout so marquee selection keeps
+  // working while auto-scrolling or wheel-scrolling through the grid.
+  if (!excludedMode.value && !duplicatesMode.value) {
+    if (isRecipeMasonry.value) {
+      const resolveBox = masonryVirtual.createItemRectResolver()
+      if (resolveBox) {
+        const loaded = masonryData.models.value
+        for (let i = 0; i < loaded.length; i++) {
+          const fp = loaded[i]?.file_path
+          if (!fp || domPaths.has(fp)) continue
+          const box = resolveBox(i)
+          if (box && marqueeIntersectsBox(contentRect, box)) matched.add(fp)
+        }
+      }
+    } else {
+      const resolveBox = vgrid.createItemRectResolver()
+      if (resolveBox) {
+        for (const { index, model } of windowLoadedEntries.value) {
+          const fp = model.file_path
+          if (!fp || domPaths.has(fp)) continue
+          const box = resolveBox(index)
+          if (box && marqueeIntersectsBox(contentRect, box)) matched.add(fp)
+        }
+      }
+    }
   }
   const union = [...new Set([...session.initialSelected, ...matched])]
   selection.selectIds(union, false)
@@ -3585,10 +3665,15 @@ function marqueeTick(): void {
   session.rafId = window.requestAnimationFrame(marqueeTick)
 }
 
+function onMarqueeScroll(): void {
+  if (marqueeSession?.active) applyMarqueeSelection(marqueeSession)
+}
+
 function teardownMarqueeListeners(): void {
   window.removeEventListener('mousemove', onMarqueeMouseMove)
   window.removeEventListener('mouseup', onMarqueeMouseUp)
   window.removeEventListener('blur', onMarqueeBlur)
+  scrollEl.value?.removeEventListener('scroll', onMarqueeScroll)
   if (marqueeSession?.rafId) window.cancelAnimationFrame(marqueeSession.rafId)
 }
 
@@ -3601,10 +3686,10 @@ function onMarqueeBlur(): void {
 function onMarqueeMouseMove(event: MouseEvent): void {
   const session = marqueeSession
   if (!session) return
-  session.curX = event.clientX
-  session.curY = event.clientY
-  const dx = session.curX - session.startX
-  const dy = session.curY - session.startY
+  session.curClientX = event.clientX
+  session.curClientY = event.clientY
+  const dx = event.clientX - session.startClientX
+  const dy = event.clientY - session.startClientY
   if (!session.active) {
     if (!shouldBeginMarquee(performance.now() - session.startedAt, Math.hypot(dx, dy))) return
     session.active = true
@@ -3614,7 +3699,7 @@ function onMarqueeMouseMove(event: MouseEvent): void {
   }
   if (scrollEl.value) {
     const bounds = scrollEl.value.getBoundingClientRect()
-    session.scrollVel = marqueeScrollVelocity(session.curY, bounds.top, bounds.bottom)
+    session.scrollVel = marqueeScrollVelocity(session.curClientY, bounds.top, bounds.bottom)
   }
   applyMarqueeSelection(session)
 }
@@ -3622,11 +3707,14 @@ function onMarqueeMouseMove(event: MouseEvent): void {
 function onMarqueeMouseUp(): void {
   const session = marqueeSession
   if (!session) return
+  const metrics = scrollViewportMetrics()
   teardownMarqueeListeners()
   marqueeSession = null
   marqueeBox.value = null
   if (session.active) {
-    const rect = normalizeMarqueeRect(session.startX, session.startY, session.curX, session.curY)
+    const rect = metrics
+      ? currentMarqueeContentRect(session, metrics)
+      : normalizeMarqueeRect(session.startContentX, session.startContentY, session.startContentX, session.startContentY)
     if (isTinyMarquee(rect)) {
       selection.selectIds(session.initialSelected, false)
       if (session.enteredByMarquee && !session.initialSelected.length) selection.exitBulk()
@@ -3642,14 +3730,19 @@ function onScrollAreaMouseDown(event: MouseEvent): void {
   const target = event.target as HTMLElement | null
   if (!target) return
   if (target.closest('[data-file-path], button, a, input, select, textarea, [role="menu"], [role="dialog"]')) return
+  const metrics = scrollViewportMetrics()
+  if (!metrics) return
   event.preventDefault()
   clearNativeTextSelection()
   closeBulkMenu()
+  const start = clientPointToContent(event.clientX, event.clientY, metrics)
   marqueeSession = {
-    startX: event.clientX,
-    startY: event.clientY,
-    curX: event.clientX,
-    curY: event.clientY,
+    startContentX: start.x,
+    startContentY: start.y,
+    startClientX: event.clientX,
+    startClientY: event.clientY,
+    curClientX: event.clientX,
+    curClientY: event.clientY,
     startedAt: performance.now(),
     active: false,
     enteredByMarquee: !selection.bulkMode,
@@ -3660,7 +3753,12 @@ function onScrollAreaMouseDown(event: MouseEvent): void {
   window.addEventListener('mousemove', onMarqueeMouseMove)
   window.addEventListener('mouseup', onMarqueeMouseUp)
   window.addEventListener('blur', onMarqueeBlur)
+  scrollEl.value?.addEventListener('scroll', onMarqueeScroll, { passive: true })
 }
+
+watch([windowLoadedEntries, () => masonryData.models.value, isRecipeMasonry], () => {
+  if (marqueeSession?.active) applyMarqueeSelection(marqueeSession)
+})
 
 onBeforeUnmount(() => {
   teardownMarqueeListeners()

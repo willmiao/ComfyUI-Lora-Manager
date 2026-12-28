@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import asyncio
 import tempfile
 from dataclasses import dataclass
@@ -131,6 +132,8 @@ class RecipeHandlerSet:
             "get_folders": self.query.get_folders,
             "get_folder_tree": self.query.get_folder_tree,
             "rename_folder": self.query.rename_folder,
+            "delete_folder": self.query.delete_folder,
+            "forget_folder": self.query.forget_folder,
             "get_unified_folder_tree": self.query.get_unified_folder_tree,
             "share_recipe": self.sharing.share_recipe,
             "download_shared_recipe": self.sharing.download_shared_recipe,
@@ -791,6 +794,258 @@ class RecipeQueryHandler:
             )
         except Exception as exc:
             self._logger.error("Error renaming recipe folder: %s", exc, exc_info=True)
+            return web.json_response({"success": False, "error": str(exc)}, status=500)
+
+    @staticmethod
+    def _recipe_folder_manifest(folder_abs: str) -> Dict[str, Any]:
+        """Describe what deleting a recipe folder subtree would remove.
+
+        Recipe JSON files block the delete just like model weight files do on
+        model pages: folder deletion must never cascade over recipes and bypass
+        per-recipe deletion/undo bookkeeping. Stray non-recipe files are counted
+        so the confirmation dialog can warn before removing them.
+        """
+        recipe_count = 0
+        file_count = 0
+        dir_count = 0
+        symlink_count = 0
+        total_bytes = 0
+        for dirpath, dirnames, filenames in os.walk(folder_abs):
+            for name in dirnames:
+                full_path = os.path.join(dirpath, name)
+                if os.path.islink(full_path):
+                    symlink_count += 1
+                else:
+                    dir_count += 1
+            for name in filenames:
+                full_path = os.path.join(dirpath, name)
+                if os.path.islink(full_path):
+                    symlink_count += 1
+                    continue
+                if name.lower().endswith(".recipe.json"):
+                    recipe_count += 1
+                else:
+                    file_count += 1
+                try:
+                    total_bytes += os.path.getsize(full_path)
+                except OSError:  # pragma: no cover - defensive
+                    pass
+        return {
+            "recipe_count": recipe_count,
+            "file_count": file_count,
+            "dir_count": dir_count,
+            "symlink_count": symlink_count,
+            "total_bytes": total_bytes,
+            "restorable": (
+                recipe_count == 0
+                and file_count == 0
+                and dir_count == 0
+                and symlink_count == 0
+            ),
+        }
+
+    async def delete_folder(self, request: web.Request) -> web.Response:
+        """Delete an empty recipe subfolder on disk.
+
+        Folders holding recipe JSON files are refused (`not_empty`); callers
+        delete or move those recipes first. The recipe root itself is protected.
+        """
+        from ...utils.recipes_paths import get_effective_recipes_dir
+
+        try:
+            await self._ensure_dependencies_ready()
+            try:
+                data = await request.json()
+            except Exception:
+                return web.json_response(
+                    {"success": False, "error": "Invalid JSON body"}, status=400
+                )
+            folder_path = str(data.get("folder_path") or "").strip()
+            if not folder_path:
+                return web.json_response(
+                    {"success": False, "error": "Folder path is required"}, status=400
+                )
+            dry_raw = data.get("dry_run", False)
+            dry_run = dry_raw is True or str(dry_raw).lower() in ("1", "true")
+
+            recipes_root = get_effective_recipes_dir()
+            if not recipes_root:
+                return web.json_response(
+                    {
+                        "success": False,
+                        "code": "unresolved",
+                        "error": "Recipe root not configured",
+                    },
+                    status=400,
+                )
+            root_abs = os.path.abspath(recipes_root)
+            folder_abs = os.path.abspath(folder_path)
+            try:
+                common_root = os.path.commonpath([root_abs, folder_abs])
+            except ValueError:
+                common_root = ""
+            if common_root != root_abs:
+                return web.json_response(
+                    {
+                        "success": False,
+                        "code": "unresolved",
+                        "error": "Folder is outside the recipe root",
+                    },
+                    status=400,
+                )
+            if folder_abs == root_abs:
+                return web.json_response(
+                    {
+                        "success": False,
+                        "code": "protected",
+                        "error": "The recipe root itself cannot be deleted",
+                    },
+                    status=400,
+                )
+            if os.path.islink(folder_abs):
+                return web.json_response(
+                    {
+                        "success": False,
+                        "code": "symlink",
+                        "error": "Symlinked folders cannot be deleted",
+                    },
+                    status=400,
+                )
+            rel_folder = os.path.relpath(folder_abs, root_abs).replace(os.sep, "/")
+            if not os.path.isdir(folder_abs):
+                if dry_run:
+                    return web.json_response(
+                        {
+                            "success": False,
+                            "code": "missing",
+                            "error": "Folder no longer exists",
+                        },
+                        status=404,
+                    )
+                recipe_scanner = self._recipe_scanner_getter()
+                if recipe_scanner is not None:
+                    await recipe_scanner.get_cached_data(force_refresh=True)
+                return web.json_response(
+                    {
+                        "success": True,
+                        "code": "missing",
+                        "already_missing": True,
+                        "folder": rel_folder,
+                        "folder_path": folder_abs.replace(os.sep, "/"),
+                    },
+                    status=200,
+                )
+
+            manifest = self._recipe_folder_manifest(folder_abs)
+            if manifest["recipe_count"] > 0:
+                count = manifest["recipe_count"]
+                return web.json_response(
+                    {
+                        "success": False,
+                        "code": "not_empty",
+                        "error": (
+                            f"Folder still contains recipes: {count}; "
+                            "move or delete them first"
+                        ),
+                        "folder": rel_folder,
+                        "folder_path": folder_abs.replace(os.sep, "/"),
+                        "manifest": manifest,
+                        **manifest,
+                    },
+                    status=409,
+                )
+            if dry_run:
+                return web.json_response(
+                    {
+                        "success": True,
+                        "dry_run": True,
+                        "folder": rel_folder,
+                        "folder_path": folder_abs.replace(os.sep, "/"),
+                        **manifest,
+                    },
+                    status=200,
+                )
+
+            shutil.rmtree(folder_abs)
+            recipe_scanner = self._recipe_scanner_getter()
+            if recipe_scanner is not None:
+                await recipe_scanner.get_cached_data(force_refresh=True)
+            return web.json_response(
+                {
+                    "success": True,
+                    "folder": rel_folder,
+                    "folder_path": folder_abs.replace(os.sep, "/"),
+                    **manifest,
+                },
+                status=200,
+            )
+        except Exception as exc:
+            self._logger.error("Error deleting recipe folder: %s", exc, exc_info=True)
+            return web.json_response({"success": False, "error": str(exc)}, status=500)
+
+    async def forget_folder(self, request: web.Request) -> web.Response:
+        """Drop cached records for a recipe folder that no longer exists on disk."""
+        from ...utils.recipes_paths import get_effective_recipes_dir
+
+        try:
+            await self._ensure_dependencies_ready()
+            data: Dict[str, Any] = {}
+            if request.method == "POST":
+                try:
+                    data = await request.json()
+                except Exception:
+                    data = {}
+            folder = str(
+                data.get("folder") or request.query.get("folder") or ""
+            ).strip().strip("/\\")
+            if not folder:
+                return web.json_response(
+                    {"success": False, "error": "Folder is required"}, status=400
+                )
+
+            recipes_root = get_effective_recipes_dir()
+            if not recipes_root:
+                return web.json_response(
+                    {
+                        "success": False,
+                        "code": "unresolved",
+                        "error": "Recipe root not configured",
+                    },
+                    status=400,
+                )
+            root_abs = os.path.abspath(recipes_root)
+            folder_abs = os.path.abspath(os.path.join(root_abs, folder))
+            try:
+                common_root = os.path.commonpath([root_abs, folder_abs])
+            except ValueError:
+                common_root = ""
+            if common_root != root_abs or folder_abs == root_abs:
+                return web.json_response(
+                    {
+                        "success": False,
+                        "code": "unresolved",
+                        "error": "Folder is outside the recipe root",
+                    },
+                    status=400,
+                )
+            if os.path.exists(folder_abs):
+                return web.json_response(
+                    {
+                        "success": False,
+                        "code": "exists",
+                        "error": "The folder is back on disk. Delete it instead.",
+                    },
+                    status=409,
+                )
+
+            recipe_scanner = self._recipe_scanner_getter()
+            if recipe_scanner is not None:
+                await recipe_scanner.get_cached_data(force_refresh=True)
+            return web.json_response(
+                {"success": True, "folder": folder.replace(os.sep, "/")}, status=200
+            )
+        except Exception as exc:
+            self._logger.error("Error forgetting recipe folder: %s", exc, exc_info=True)
             return web.json_response({"success": False, "error": str(exc)}, status=500)
 
     async def get_unified_folder_tree(self, request: web.Request) -> web.Response:

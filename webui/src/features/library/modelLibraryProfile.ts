@@ -33,6 +33,14 @@ export interface ModelLibraryProfile {
   wildcardActivation: boolean
   /** Filename templates exist for lora/checkpoint/embedding only (matches classic FILENAME_TEMPLATE_SETTING_KEYS). */
   supportsFilenameTemplate: boolean
+  /** Folder sidebar: scanning one folder is supported (recipes only expose a whole-library refresh). */
+  supportsFolderScan: boolean
+  /** Folder sidebar: per-folder update checks apply to this library (recipes have no update lifecycle). */
+  supportsFolderUpdateCheck: boolean
+  /** Folder sidebar: deleting folders from the folder tree is supported. */
+  supportsFolderDelete: boolean
+  /** Folder tree already includes empty on-disk folders, so no separate unified-tree query is needed. */
+  folderTreeIncludesEmpty: boolean
   /** Example-image library exists for model libraries (loras/checkpoints/embeddings/other), not workflows/wildcards/recipes. */
   supportsExamples: boolean
   /** Exclude/unexclude workflow has a visible way back (workflows/recipes have none). */
@@ -67,6 +75,10 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     copyKind: 'lora',
     wildcardActivation: false,
     supportsFilenameTemplate: true,
+    supportsFolderScan: true,
+    supportsFolderUpdateCheck: true,
+    supportsFolderDelete: true,
+    folderTreeIncludesEmpty: false,
     supportsExamples: true,
     supportsExclude: true,
     supportsUsageTips: true,
@@ -91,6 +103,10 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     copyKind: 'filename',
     wildcardActivation: false,
     supportsFilenameTemplate: true,
+    supportsFolderScan: true,
+    supportsFolderUpdateCheck: true,
+    supportsFolderDelete: true,
+    folderTreeIncludesEmpty: false,
     supportsExamples: true,
     supportsExclude: true,
     supportsUsageTips: false,
@@ -116,6 +132,10 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     copyKind: 'embedding',
     wildcardActivation: false,
     supportsFilenameTemplate: true,
+    supportsFolderScan: true,
+    supportsFolderUpdateCheck: true,
+    supportsFolderDelete: true,
+    folderTreeIncludesEmpty: false,
     supportsExamples: true,
     supportsExclude: true,
     supportsUsageTips: false,
@@ -140,6 +160,10 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     copyKind: 'filename',
     wildcardActivation: false,
     supportsFilenameTemplate: false,
+    supportsFolderScan: true,
+    supportsFolderUpdateCheck: true,
+    supportsFolderDelete: true,
+    folderTreeIncludesEmpty: false,
     supportsExamples: true,
     supportsExclude: true,
     enableSettingKey: 'enable_other_models',
@@ -165,6 +189,10 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     copyKind: 'workflow-json',
     wildcardActivation: false,
     supportsFilenameTemplate: false,
+    supportsFolderScan: true,
+    supportsFolderUpdateCheck: true,
+    supportsFolderDelete: true,
+    folderTreeIncludesEmpty: false,
     supportsExamples: false,
     supportsExclude: false,
     enableSettingKey: 'enable_workflows',
@@ -190,6 +218,10 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     copyKind: 'lora',
     wildcardActivation: false,
     supportsFilenameTemplate: false,
+    supportsFolderScan: false,
+    supportsFolderUpdateCheck: false,
+    supportsFolderDelete: true,
+    folderTreeIncludesEmpty: true,
     supportsExamples: false,
     supportsExclude: false,
     supportsUsageTips: false,
@@ -214,6 +246,10 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     copyKind: 'none',
     wildcardActivation: true,
     supportsFilenameTemplate: false,
+    supportsFolderScan: true,
+    supportsFolderUpdateCheck: true,
+    supportsFolderDelete: true,
+    folderTreeIncludesEmpty: false,
     supportsExamples: false,
     supportsExclude: true,
     enableSettingKey: 'enable_wildcards',
@@ -246,6 +282,10 @@ export function getModelLibraryProfile(apiPrefix: string | null | undefined): Mo
     copyKind: 'filename',
     wildcardActivation: false,
     supportsFilenameTemplate: true,
+    supportsFolderScan: true,
+    supportsFolderUpdateCheck: true,
+    supportsFolderDelete: true,
+    folderTreeIncludesEmpty: false,
     supportsExamples: true,
     supportsExclude: true,
     supportsUsageTips: false,

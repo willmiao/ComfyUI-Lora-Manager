@@ -63,8 +63,8 @@
     "description": "Сохраняет изображения со встроенными метаданными генерации в совместимом формате"
   },
   "Save Video (LoraManager)": {
-    "display_name": "[TODO: Translate] Save Video (LoraManager)",
-    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+    "display_name": "Сохранение видео (LoraManager)",
+    "description": "Сохраняет видео со встроенными метаданными генерации в совместимом формате"
   },
   "Text (LoraManager)": {
     "display_name": "Текст (LoraManager)",

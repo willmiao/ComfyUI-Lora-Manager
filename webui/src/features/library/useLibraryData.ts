@@ -214,6 +214,24 @@ export function useLibraryData(
     return flattenModelPages(pages)
   })
 
+  // Loaded window-page items keyed by their global result index, so geometry
+  // code (marquee selection) can map off-screen loaded cards back to layout
+  // positions even when loaded pages are not contiguous.
+  const loadedEntries = computed<Array<{ index: number; model: LoraModel }>>(() => {
+    const out: Array<{ index: number; model: LoraModel }> = []
+    const pageNumbers = [...pageDataMap.value.keys()].sort((a, b) => a - b)
+    for (const pageNumber of pageNumbers) {
+      const data = pageDataMap.value.get(pageNumber)
+      if (!data || !Array.isArray(data.items)) continue
+      const base = (pageNumber - 1) * LORA_PAGE_SIZE
+      for (let i = 0; i < data.items.length; i++) {
+        const model = data.items[i]
+        if (model) out.push({ index: base + i, model })
+      }
+    }
+    return out
+  })
+
   const loadedCount = computed(() => models.value.length)
   const loadedPageCount = computed(() => pageDataMap.value.size)
 
@@ -358,6 +376,7 @@ export function useLibraryData(
   return {
     listQuery,
     models,
+    loadedEntries,
     total,
     totalPages,
     loadedCount,
