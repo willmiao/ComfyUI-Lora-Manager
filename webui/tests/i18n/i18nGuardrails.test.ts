@@ -95,8 +95,9 @@ describe('i18n guardrails (P1 rule 8)', () => {
     // Fallback text is shadowed by locales/en.json at runtime. Do not add new inline fallbacks;
     // add or reuse keys in locales/en.json and pass params as the 2nd argument instead.
     // True baseline measured 2026-12-27 with paren+brace-depth parser (old budget 663 miscounted
-    // object/array commas in 2-arg params as extra arguments).
-    const budget = 28
+    // object/array commas in 2-arg params as extra arguments); lowered to 26 after consolidating
+    // the header nav label lookups.
+    const budget = 26
     const current = ALL_T_CALLS.filter(({ call }) => call.args.length >= 3).length
     expect(current).toBeLessThanOrEqual(budget)
   })

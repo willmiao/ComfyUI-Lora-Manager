@@ -145,6 +145,10 @@ const navItems = computed(() =>
     .map((item) => ({ ...item, current: route.path === item.path })),
 )
 
+function navLabel(item: Pick<NavItem, 'labelKey' | 'fallback'>): string {
+  return t(item.labelKey, {}, item.fallback)
+}
+
 const isLibrary = computed(
   () =>
     Boolean(route.meta?.apiPrefix) ||
@@ -478,7 +482,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
         <template v-for="item in navItems" :key="item.key">
           <RouterLink
             :to="navItemLink(item)"
-            :title="t(item.labelKey, {}, item.fallback)"
+            :title="navLabel(item)"
             :aria-current="item.current ? 'page' : undefined"
             :class="
               item.current
@@ -488,9 +492,9 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           >
             <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span class="nav-label inline-grid">
-              <span class="col-start-1 row-start-1">{{ t(item.labelKey, {}, item.fallback) }}</span>
+              <span class="col-start-1 row-start-1">{{ navLabel(item) }}</span>
               <!-- Reserve the semibold width so activating an item never shifts its neighbors. -->
-              <span aria-hidden="true" class="invisible col-start-1 row-start-1 font-semibold">{{ t(item.labelKey, {}, item.fallback) }}</span>
+              <span aria-hidden="true" class="invisible col-start-1 row-start-1 font-semibold">{{ navLabel(item) }}</span>
             </span>
           </RouterLink>
         </template>
@@ -520,7 +524,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               @select="onMobileNavSelect(item)"
             >
               <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
-              <span>{{ t(item.labelKey, {}, item.fallback) }}</span>
+              <span>{{ navLabel(item) }}</span>
             </DropdownMenuItem>
             <div class="my-1 h-px bg-[var(--lm-menu-sep)]" role="separator" aria-hidden="true" />
             <DropdownMenuItem
