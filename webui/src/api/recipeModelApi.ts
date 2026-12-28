@@ -1,5 +1,6 @@
-import { http } from './http'
+import { ApiError, http } from './http'
 import type { ModelApi } from './modelApi'
+import type { DeleteFolderResultDto } from './lora'
 import type {
   FolderIndexNode,
   FolderIndexResponse,
@@ -283,6 +284,34 @@ export function createRecipeModelApiOverrides(): Partial<ModelApi> {
         folder: res.folder,
         previous_folder: res.previous_folder,
         folder_path: res.folder_path,
+      }
+    },
+
+    deleteFolder: async (folderPath, dryRun) => {
+      try {
+        return await http.post<DeleteFolderResultDto>('/api/lm/recipes/delete-folder', {
+          body: { folder_path: folderPath, dry_run: dryRun },
+        })
+      } catch (err) {
+        // The dialog renders structured refusals (not_empty / missing / protected).
+        if (err instanceof ApiError && err.body && typeof err.body === 'object') {
+          return err.body as DeleteFolderResultDto
+        }
+        throw err
+      }
+    },
+
+    forgetFolder: async (relFolder) => {
+      try {
+        return await http.post<{ success?: boolean; code?: string; error?: string; folder?: string }>(
+          '/api/lm/recipes/forget-folder',
+          { body: { folder: relFolder } },
+        )
+      } catch (err) {
+        if (err instanceof ApiError && err.body && typeof err.body === 'object') {
+          return err.body as { success?: boolean; code?: string; error?: string; folder?: string }
+        }
+        throw err
       }
     },
 

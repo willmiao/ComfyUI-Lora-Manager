@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { type DeleteFolderResultDto, type ResolveFolderCandidate } from '@/api/lora'
 import { createModelApi } from '@/api/modelApi'
 import { modelFolderTreeKey } from '@/api/queryKeys'
+import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 
@@ -29,6 +30,7 @@ const props = withDefaults(
   { apiPrefix: 'loras' },
 )
 const modelApi = createModelApi(props.apiPrefix)
+const isRecipeLibrary = computed(() => getModelLibraryProfile(props.apiPrefix).modelType === 'recipe')
 
 const emit = defineEmits<{
   close: []
@@ -79,7 +81,7 @@ function countOf(key: string): number {
   return typeof top === 'number' && Number.isFinite(top) ? top : 0
 }
 
-const modelCount = computed(() => countOf('model_count'))
+const itemCount = computed(() => countOf(isRecipeLibrary.value ? 'recipe_count' : 'model_count'))
 const excludedModelCount = computed(() => countOf('excluded_model_count'))
 const fileCount = computed(() => countOf('file_count'))
 const dirCount = computed(() => countOf('dir_count'))
@@ -88,7 +90,9 @@ const hasCounts = computed(
   () =>
     !multiRoot.value &&
     innerManifest.value !== null &&
-    ('model_count' in innerManifest.value || 'file_count' in innerManifest.value),
+    ('model_count' in innerManifest.value ||
+      'recipe_count' in innerManifest.value ||
+      'file_count' in innerManifest.value),
 )
 
 const viewState = computed<ViewState>(() => {
@@ -131,9 +135,10 @@ const subtitle = computed(() => {
   if (isRestorable.value || isMultiRestorable.value) {
     return t('webui.folderOps.deleteFolder.subtitleRestorable', {})
   }
-  return effectiveRootLabel.value
-    ? t('webui.folderOps.deleteFolder.subtitleWithRoot', { root: effectiveRootLabel.value })
-    : t('webui.folderOps.deleteFolder.subtitle', {})
+  if (!effectiveRootLabel.value) return t('webui.folderOps.deleteFolder.subtitle', {})
+  return isRecipeLibrary.value
+    ? t('webui.folderOps.deleteFolder.subtitleWithRootRecipes', { root: effectiveRootLabel.value })
+    : t('webui.folderOps.deleteFolder.subtitleWithRoot', { root: effectiveRootLabel.value })
 })
 
 const canConfirm = computed(() => {
@@ -326,12 +331,17 @@ function rootRowStatusText(row: RootCandidateRow): string {
   const r = row.result
   if (!r) return t('sidebar.folderRoot.unknownStatus', {})
   if (r.success === true) {
-    const m = typeof r.model_count === 'number' ? r.model_count : 0
+    const countKey = isRecipeLibrary.value ? 'recipe_count' : 'model_count'
+    const m = typeof r[countKey] === 'number' ? (r[countKey] as number) : 0
     return m === 0 ? t('sidebar.folderRoot.okStatus', {}) : r.error || ''
   }
   if (r.code === 'not_empty') {
     const nested = r.manifest && typeof r.manifest === 'object' ? (r.manifest as Record<string, unknown>) : {}
-    const count = Number(r.model_count ?? nested.model_count ?? 0) || 0
+    const countKey = isRecipeLibrary.value ? 'recipe_count' : 'model_count'
+    const count = Number(r[countKey] ?? nested[countKey] ?? 0) || 0
+    if (isRecipeLibrary.value) {
+      return t('webui.folderOps.deleteFolder.rootNotEmptyRecipes', { count })
+    }
     const excluded = Number(r.excluded_model_count ?? nested.excluded_model_count ?? 0) || 0
     return excluded > 0
       ? t('webui.folderOps.deleteFolder.rootNotEmptyExcluded', { count, excluded })
@@ -610,11 +620,15 @@ async function runConfirm(): Promise<void> {
             data-testid="delete-folder-manifest"
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.modelsRow', {}) }}</span>
-              <span class="font-mono font-semibold text-ink" data-testid="delete-folder-model-count">{{ modelCount }}</span>
+              <span class="text-ink-soft">
+                {{ t(isRecipeLibrary ? 'webui.folderOps.deleteFolder.recipesRow' : 'webui.folderOps.deleteFolder.modelsRow', {}) }}
+              </span>
+              <span class="font-mono font-semibold text-ink" data-testid="delete-folder-model-count">{{ itemCount }}</span>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.nonModelRow', {}) }}</span>
+              <span class="text-ink-soft">
+                {{ t(isRecipeLibrary ? 'webui.folderOps.deleteFolder.otherFilesRow' : 'webui.folderOps.deleteFolder.nonModelRow', {}) }}
+              </span>
               <span class="font-mono font-semibold" :class="fileCount > 0 ? 'text-amber' : 'text-ink'" data-testid="delete-folder-file-count">
                 {{ fileCount }}
               </span>
@@ -652,7 +666,7 @@ async function runConfirm(): Promise<void> {
               <span>{{ t('webui.folderOps.deleteFolder.permanentTitle', {}) }}</span>
             </div>
             <p class="leading-relaxed">
-              {{ t('webui.folderOps.deleteFolder.permanentBody', {}) }}
+              {{ t(isRecipeLibrary ? 'webui.folderOps.deleteFolder.permanentBodyRecipes' : 'webui.folderOps.deleteFolder.permanentBody', {}) }}
             </p>
           </div>
 
@@ -663,10 +677,10 @@ async function runConfirm(): Promise<void> {
             data-testid="delete-folder-not-empty-warning"
           >
             <p class="font-semibold">
-              {{ t('webui.folderOps.deleteFolder.notEmptyTitle', { count: modelCount }) }}
+              {{ t(isRecipeLibrary ? 'webui.folderOps.deleteFolder.notEmptyTitleRecipes' : 'webui.folderOps.deleteFolder.notEmptyTitle', { count: itemCount }) }}
             </p>
             <p class="leading-relaxed">
-              {{ t('webui.folderOps.deleteFolder.notEmptyBody', {}) }}
+              {{ t(isRecipeLibrary ? 'webui.folderOps.deleteFolder.notEmptyBodyRecipes' : 'webui.folderOps.deleteFolder.notEmptyBody', {}) }}
             </p>
             <div v-if="excludedModelCount > 0" class="space-y-1.5 leading-relaxed">
               <p>
