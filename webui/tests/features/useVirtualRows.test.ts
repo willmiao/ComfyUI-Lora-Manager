@@ -25,7 +25,16 @@ function mountVirtualGrid(totalCount: number, columnCount: number) {
         h('div', { ref: scrollEl, class: 'test-scroller', style: 'height:900px;overflow-y:auto' }, [
           h(
             'div',
-            { ref: spacerEl, class: 'test-spacer', style: { height: `${api.spacerHeightPx.value}px`, position: 'relative' } },
+            {
+              ref: spacerEl,
+              class: 'test-spacer',
+              style: {
+                height: `${api.spacerHeightPx.value}px`,
+                position: 'relative',
+                rowGap: '18px',
+                columnGap: '16px',
+              },
+            },
             api.rows.value.map((row) =>
               h(
                 'div',
@@ -154,6 +163,39 @@ describe('useVirtualRows DOM windowing', () => {
         const ty = m ? Number(m[1]) : NaN
         expect(ty - dom).toBeCloseTo(rowIdx * pitch - logical, 1)
       }
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('resolves off-screen card rectangles in scroll-content coordinates', async () => {
+    const { host, app, api } = mountVirtualGrid(60, 5)
+    try {
+      await nextTick()
+      await nextTick()
+      const scroller = host.querySelector<HTMLElement>('.test-scroller')!
+      const spacer = host.querySelector<HTMLElement>('.test-spacer')!
+      const rect = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+      scroller.getBoundingClientRect = () => rect(0, 0, 516, 900)
+      spacer.getBoundingClientRect = () => rect(40, 120, 516, Number.parseFloat(spacer.style.height) || 0)
+      Object.defineProperty(spacer, 'clientWidth', { configurable: true, value: 516 })
+
+      const resolve = api.createItemRectResolver()
+      expect(resolve).toBeTypeOf('function')
+      const pitch = api.rowPitchPx.value
+      const gap = 16
+      const cardWidth = (516 - 4 * gap) / 5
+      // Index 55 is row 11 (far outside the rendered window for this viewport).
+      const box = resolve!(55)!
+      expect(box.left).toBeCloseTo(40, 1)
+      expect(box.top).toBeCloseTo(120 + 11 * pitch, 1)
+      expect(box.width).toBeCloseTo(cardWidth, 1)
+      expect(box.height).toBeCloseTo(api.cardHeightPx.value, 1)
+      expect(resolve!(56)!.left).toBeCloseTo(40 + cardWidth + gap, 1)
+      expect(resolve!(-1)).toBeNull()
+      expect(resolve!(60)).toBeNull()
     } finally {
       app.unmount()
       host.remove()

@@ -362,6 +362,41 @@ describe('LibraryView S2 bulk & lifecycle integration', () => {
     }
   })
 
+  it('keeps marquee anchored in scroll content when the grid scrolls', async () => {
+    await mountLibrary()
+    const scrollEl = q('library-scroll-area')
+    const cards = Array.from(document.body.querySelectorAll<HTMLElement>('[data-testid="model-card"]'))
+    const rect = (left: number, top: number, right: number, bottom: number) =>
+      ({ left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    scrollEl.getBoundingClientRect = () => rect(50, 100, 1000, 700)
+    cards[0]!.getBoundingClientRect = () => rect(60, 110, 130, 190)
+    cards[1]!.getBoundingClientRect = () => rect(170, 110, 240, 190)
+
+    let nowVal = 1000
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => nowVal)
+    try {
+      scrollEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 55, clientY: 105 }))
+      nowVal = 1150
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 145, clientY: 195 }))
+      await settle(0)
+      expect(useSelectionStore().isSelected('/m/alpha.safetensors')).toBe(true)
+      expect(useSelectionStore().isSelected('/m/beta.safetensors')).toBe(false)
+
+      // Scroll down: viewport positions move, but the marquee stays anchored to
+      // the same content coordinates and the scrolled-out card remains selected.
+      scrollEl.scrollTop = 100
+      cards[0]!.getBoundingClientRect = () => rect(60, 10, 130, 90)
+      cards[1]!.getBoundingClientRect = () => rect(170, 10, 240, 90)
+      scrollEl.dispatchEvent(new Event('scroll'))
+      await settle(0)
+      expect(useSelectionStore().isSelected('/m/alpha.safetensors')).toBe(true)
+      expect(useSelectionStore().isSelected('/m/beta.safetensors')).toBe(false)
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    } finally {
+      nowSpy.mockRestore()
+    }
+  })
+
   it('shows library back-to-top after scrolling, scrolls to top on click, and avoids docked FilterInspector', async () => {
     const prevInnerWidth = window.innerWidth
     window.innerWidth = 1800

@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Directive, type ComputedRef, type Ref } from 'vue'
 import type { LoraModel } from '@/api/types'
+import type { MarqueeRect } from './marquee'
 import { IncrementalMasonryLayout, type MasonryRenderedEntry } from './virtualMasonry'
 
 export interface VirtualMasonryItem extends MasonryRenderedEntry {
@@ -318,5 +319,24 @@ export function useVirtualMasonry(options: UseVirtualMasonryOptions) {
     cardWidthPx: effectiveCardWidthPx,
     reset,
     refreshLayout: () => syncLayout(),
+    createItemRectResolver(): ((index: number) => MarqueeRect | null) | null {
+      if (!options.enabled.value) return null
+      const container = options.containerEl.value
+      const scroll = options.scrollEl.value
+      if (!container || !scroll) return null
+      const containerRect = container.getBoundingClientRect()
+      const scrollRect = scroll.getBoundingClientRect()
+      const originLeft = containerRect.left - scrollRect.left + scroll.scrollLeft
+      const originTop = containerRect.top - scrollRect.top + scroll.scrollTop
+      const cardWidth = effectiveCardWidthPx.value
+      const colStep = cardWidth + gapPx
+      return (index: number) => {
+        const pos = layout.positions[index]
+        if (!pos) return null
+        const left = originLeft + pos.col * colStep
+        const top = originTop + pos.top
+        return { left, top, right: left + cardWidth, bottom: top + pos.size, width: cardWidth, height: pos.size }
+      }
+    },
   }
 }

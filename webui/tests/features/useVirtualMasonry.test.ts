@@ -178,4 +178,27 @@ describe('useVirtualMasonry', () => {
       expect(entry.key).toBe(items.value[entry.index]!.file_path)
     }
   })
+
+  it('resolves loaded masonry item rectangles in scroll-content coordinates', async () => {
+    const rootPaths = Array.from({ length: 12 }, (_, i) => `/r/${i}.webp`)
+    const { api } = mountMasonry(rootPaths)
+    await flushLayout()
+
+    const scroller = document.body.querySelector<HTMLElement>('[data-masonry-scroll="true"]')!
+    const container = document.body.querySelector<HTMLElement>('[data-masonry-section="true"]')!
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    scroller.getBoundingClientRect = () => rect(0, 0, 1200, 900)
+    container.getBoundingClientRect = () => rect(20, 100, 1200, Number.parseFloat(container.style.height) || 0)
+
+    const resolve = api().createItemRectResolver()
+    expect(resolve).toBeTypeOf('function')
+    const entry = api().visibleItems.value.find((e) => e.index === 4)!
+    const box = resolve!(4)!
+    expect(box.left).toBeCloseTo(20 + entry.leftPx, 1)
+    expect(box.top).toBeCloseTo(100 + entry.topPx, 1)
+    expect(box.width).toBeCloseTo(entry.widthPx, 1)
+    expect(box.height).toBeCloseTo(180, 1)
+    expect(resolve!(99)).toBeNull()
+  })
 })
