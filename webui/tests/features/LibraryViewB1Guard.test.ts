@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { defineComponent } from 'vue'
 import LibraryView from '@/features/library/LibraryView.vue'
 import QuantizationPopover from '@/features/library/components/QuantizationPopover.vue'
+import FilterInspector from '@/features/library/components/FilterInspector.vue'
 import { setI18nMessagesForTests } from '@/i18n'
 import type { LoraModel } from '@/api/types'
 import { useUiStore } from '@/stores/ui'
@@ -23,6 +24,10 @@ const api = vi.hoisted(() => ({
   fetchLoraRoots: vi.fn(),
   fetchPriorityTags: vi.fn(),
   fetchBaseModels: vi.fn(),
+  fetchLoraTopTags: vi.fn(),
+  fetchLoraModelTypes: vi.fn(),
+  searchLoraTags: vi.fn(),
+  saveAppSettings: vi.fn(),
   saveModelMetadata: vi.fn(),
   addModelTags: vi.fn(),
   moveModelsToFolderBulk: vi.fn(),
@@ -65,7 +70,7 @@ let pinia: Pinia
 let queryClient: QueryClient
 let router: Router
 
-async function mountLibrary(initialQuery = '') {
+async function mountLibrary(initialQuery = '', options: { realFilterInspector?: boolean } = {}) {
   pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore()
@@ -82,7 +87,9 @@ async function mountLibrary(initialQuery = '') {
     global: {
       plugins: [pinia, router, [VueQueryPlugin, { queryClient }]],
       stubs: {
-        FilterInspector: { template: '<aside data-testid="filter-inspector-stub"><button data-testid="stub-chip">chip</button></aside>' },
+        FilterInspector: options.realFilterInspector
+          ? FilterInspector
+          : { template: '<aside data-testid="filter-inspector-stub"><button data-testid="stub-chip">chip</button></aside>' },
         DuplicatesWorkspace: { template: '<div data-testid="duplicates-stub">dups</div>' },
         ModelDetailSheet: true,
         FilenameTemplateDialog: FtdStub,
@@ -132,6 +139,10 @@ beforeEach(() => {
   api.fetchLoraRoots.mockResolvedValue({ roots: ['/m'] })
   api.fetchPriorityTags.mockResolvedValue([])
   api.fetchBaseModels.mockResolvedValue([])
+  api.fetchLoraTopTags.mockResolvedValue([])
+  api.fetchLoraModelTypes.mockResolvedValue([])
+  api.searchLoraTags.mockResolvedValue([])
+  api.saveAppSettings.mockResolvedValue({ success: true })
   api.saveModelMetadata.mockResolvedValue({ success: true })
   api.addModelTags.mockResolvedValue({ success: true })
   api.moveModelsToFolderBulk.mockResolvedValue({ results: [], success_count: 1, failure_count: 0 })
@@ -227,6 +238,63 @@ describe('Batch 1 LibraryView guards', () => {
     await settle(15)
     expect(selection.bulkMode).toBe(true)
     expect(selection.count).toBeGreaterThan(0)
+  })
+
+  it('docked filters panel: Escape exits bulk selection before closing the panel', async () => {
+    const originalWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1600 })
+    try {
+      await mountLibrary('', { realFilterInspector: true })
+      const selection = useSelectionStore()
+      const ui = useUiStore()
+      ui.filterPanelOpen = true
+      selection.enterBulk()
+      selection.selectIds([ALPHA.file_path], false)
+      await settle(30)
+      expect(document.querySelector('[data-testid="filter-inspector"]')).not.toBeNull()
+      expect(document.querySelector('[data-drawer="true"]')).toBeNull()
+      expect(document.querySelector('[data-testid="filter-inspector-backdrop"]')).toBeNull()
+
+      keydown('Escape')
+      await settle(10)
+      expect(selection.bulkMode).toBe(false)
+      expect(selection.count).toBe(0)
+      expect(ui.filterPanelOpen).toBe(true)
+
+      keydown('Escape')
+      await settle(10)
+      expect(ui.filterPanelOpen).toBe(false)
+    } finally {
+      if (originalWidth) Object.defineProperty(window, 'innerWidth', originalWidth)
+    }
+  })
+
+  it('drawer filters panel: Escape closes the drawer before exiting bulk selection', async () => {
+    const originalWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 700 })
+    try {
+      await mountLibrary('', { realFilterInspector: true })
+      const selection = useSelectionStore()
+      const ui = useUiStore()
+      ui.filterPanelOpen = true
+      selection.enterBulk()
+      selection.selectIds([ALPHA.file_path], false)
+      await settle(30)
+      expect(document.querySelector('[data-drawer="true"]')).not.toBeNull()
+
+      keydown('Escape')
+      await settle(10)
+      expect(ui.filterPanelOpen).toBe(false)
+      expect(selection.bulkMode).toBe(true)
+      expect(selection.count).toBe(1)
+
+      keydown('Escape')
+      await settle(10)
+      expect(selection.bulkMode).toBe(false)
+      expect(selection.count).toBe(0)
+    } finally {
+      if (originalWidth) Object.defineProperty(window, 'innerWidth', originalWidth)
+    }
   })
 
   it('Ctrl+A selects all matching filters beyond loaded pages and resolves paths lazily on action', async () => {

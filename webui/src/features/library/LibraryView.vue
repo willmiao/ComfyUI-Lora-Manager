@@ -2417,6 +2417,9 @@ const inspectorAsDrawer = computed(() => {
   // Grid width if docked: subtract Inspector width (352px) and content horizontal padding (56px).
   return shell - 352 - 56 < 860
 })
+// In docked mode bulk selection and the filters panel stay usable side by side,
+// so FilterInspector delegates Escape and the first press exits bulk selection.
+const delegateFilterEscape = computed(() => selection.bulkMode && !inspectorAsDrawer.value)
 
 const libraryBackToTopThreshold = (el: HTMLElement): number =>
   Math.max(240, el.clientHeight * 0.3)
@@ -4106,7 +4109,9 @@ function onGlobalKeydown(event: KeyboardEvent): void {
   const modifier = event.ctrlKey || event.metaKey
   // Filter Inspector handles its own Escape; still allow Ctrl+A while the
   // docked filter sidebar is open so bulk selection is not disabled by it.
-  if (ui.filterPanelOpen && !(modifier && key === 'a')) return
+  // When bulk selection is active on the docked sidebar, the Inspector lets
+  // Escape through so it exits selection before a second press closes it.
+  if (ui.filterPanelOpen && !(modifier && key === 'a') && !delegateFilterEscape.value) return
   if (excludedMode.value) {
     if (event.key === 'Escape') {
       if (isTypingTarget(event.target)) return
@@ -5238,7 +5243,12 @@ function clearFilters(): void {
       :class="inspectorAsDrawer ? 'fixed bottom-0 right-0 top-[58px] z-[86] flex max-w-[calc(100vw-16px)] shadow-2xl' : 'flex flex-none'"
       :data-drawer="inspectorAsDrawer ? 'true' : 'false'"
     >
-      <FilterInspector :total="total" :api-prefix="apiPrefix" @close="ui.filterPanelOpen = false" />
+      <FilterInspector
+        :total="total"
+        :api-prefix="apiPrefix"
+        :delegate-escape="delegateFilterEscape"
+        @close="ui.filterPanelOpen = false"
+      />
     </div>
 
     <!-- Marquee selection rectangle -->
