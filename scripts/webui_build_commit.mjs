@@ -12,6 +12,7 @@
  *   node scripts/webui_build_commit.mjs [--push]
  */
 import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -92,12 +93,29 @@ function requireOnlyArtifactChangesDirty() {
 }
 
 function runBuild() {
-  const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-  const result = spawnSync(npmCommand, ['run', 'build'], {
-    cwd: path.join(REPO_ROOT, 'webui'),
-    env: process.env,
-    stdio: 'inherit',
-  })
+  const buildCwd = path.join(REPO_ROOT, 'webui')
+  let result
+  if (process.platform === 'win32') {
+    // Node 24 on Windows refuses to spawn .cmd files without a shell. Run npm's
+    // JS CLI with the current Node binary instead.
+    const npmCli =
+      process.env.npm_execpath ||
+      path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
+    if (!existsSync(npmCli)) {
+      fail('could not locate npm-cli.js; run this script through npm (npm run webui:build-commit).')
+    }
+    result = spawnSync(process.execPath, [npmCli, 'run', 'build'], {
+      cwd: buildCwd,
+      env: process.env,
+      stdio: 'inherit',
+    })
+  } else {
+    result = spawnSync('npm', ['run', 'build'], {
+      cwd: buildCwd,
+      env: process.env,
+      stdio: 'inherit',
+    })
+  }
   if (result.error) throw result.error
   if (result.status !== 0) {
     fail(`webui build failed with exit code ${result.status ?? 'unknown'}`)
