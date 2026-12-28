@@ -4971,7 +4971,12 @@ onBeforeUnmount(() => {
                   <div v-if="activeInlineField !== 'base'" class="lm-context-row lm-context-row--three lm-lowfreq-row">
                     <span class="lm-context-label">{{ t('webui.detail.baseModelLabel', {}) }}</span>
                     <div class="min-w-0">
-                      <span class="block truncate text-xs font-semibold text-accent" :title="baseLabel" data-testid="detail-base-chip">
+                      <span
+                        class="lm-t-label inline-flex h-7 max-w-full items-center font-semibold"
+                        :class="detail.baseModel ? 'text-accent' : 'text-muted'"
+                        :title="baseLabel"
+                        data-testid="detail-base-chip"
+                      >
                         <span class="truncate" data-testid="detail-meta-base">{{ baseLabel }}</span>
                       </span>
                     </div>

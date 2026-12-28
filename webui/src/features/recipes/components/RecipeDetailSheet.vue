@@ -48,6 +48,7 @@ import { blurAmount, NSFW_LEVELS, nsfwBadgeLabel, shouldBlurPreview } from '@/li
 import { copyText as writeClipboard } from '@/lib/clipboard'
 import { buildCivitaiUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { isVideoPreviewUrl } from '@/lib/media'
+import { normalizeBaseModelValue } from '@/lib/baseModel'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
@@ -324,6 +325,7 @@ const titleDraft = ref('')
 const baseDraft = ref('')
 const baseComboRef = ref<InstanceType<typeof BaseModelCombobox> | null>(null)
 const recipeBaseInferenceText = computed(() => `${recipe.value?.file_path || ''} ${recipe.value?.title || ''}`)
+const recipeBaseModel = computed(() => normalizeBaseModelValue(recipe.value?.base_model))
 const tagDrafts = ref<string[]>([])
 const tagInputDraft = ref('')
 const promptDraft = ref('')
@@ -359,7 +361,7 @@ const inlineDirty = computed(() => {
     case 'tags':
       return JSON.stringify(tagDrafts.value) !== JSON.stringify(origTags.value) || Boolean(tagInputDraft.value.trim())
     case 'base':
-      return baseDraft.value.trim() !== (recipe.value?.base_model || '')
+      return baseDraft.value.trim() !== recipeBaseModel.value
     case 'prompt':
       return promptDraft.value !== origPrompt.value
     case 'negative':
@@ -401,7 +403,7 @@ function startEdit(field: EditorField): void {
   inlineError.value = ''
   tagInputDraft.value = ''
   if (field === 'title') titleDraft.value = recipe.value?.title || ''
-  else if (field === 'base') baseDraft.value = recipe.value?.base_model || ''
+  else if (field === 'base') baseDraft.value = recipeBaseModel.value
   else if (field === 'tags') tagDrafts.value = [...(recipe.value?.tags || [])]
   else if (field === 'prompt') promptDraft.value = origPrompt.value
   else if (field === 'negative') negativeDraft.value = origNegative.value
@@ -527,7 +529,7 @@ async function saveInline(): Promise<void> {
     if (await runSave({ tags: values })) recipe.value.tags = values
   } else if (editingField.value === 'base') {
     const value = baseDraft.value.trim()
-    if (value === (recipe.value.base_model || '')) {
+    if (value === recipeBaseModel.value) {
       closeEditor()
       return
     }
@@ -1765,14 +1767,18 @@ const rowTextBtnClass =
                   <span class="lm-context-label">{{ t('webui.detail.baseModelLabel', {}) }}</span>
                   <div class="min-w-0">
                     <span
-                      v-if="recipe.base_model"
-                      class="lm-t-label inline-flex h-7 max-w-full items-center rounded-md bg-accent-soft px-2.5 font-semibold text-accent"
-                      :title="recipe.base_model"
+                      v-if="recipeBaseModel"
+                      class="lm-t-label inline-flex h-7 max-w-full items-center font-semibold text-accent"
+                      :title="recipeBaseModel"
                       data-testid="recipe-base-chip"
                     >
-                      <span class="truncate">{{ recipe.base_model }}</span>
+                      <span class="truncate">{{ recipeBaseModel }}</span>
                     </span>
-                    <span v-else class="text-xs text-muted">—</span>
+                    <span
+                      v-else
+                      class="lm-t-label inline-flex h-7 max-w-full items-center font-semibold text-muted"
+                      data-testid="recipe-base-unknown"
+                    >{{ t('modals.model.metadata.unknown', {}) }}</span>
                   </div>
                   <button
                     type="button"
