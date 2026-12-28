@@ -202,7 +202,7 @@ async def test_broadcast_recipe_rematch_progress_stores_and_broadcasts(manager, 
 
     await manager.broadcast_recipe_rematch_progress(payload)
 
-    assert broadcast_calls == [payload]
+    assert broadcast_calls == [{"type": "recipe_rematch_progress", **payload}]
     assert manager.get_recipe_rematch_progress() == payload
 
 

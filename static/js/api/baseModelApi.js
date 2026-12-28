@@ -845,8 +845,9 @@ export class BaseModelApiClient {
                     ws.onmessage = (event) => {
                         const data = JSON.parse(event.data);
 
-                        // Scan progress shares this channel; it is handled by refreshModels
-                        if (data.type === 'scan_progress') return;
+                        // Other operations share this channel (scans, example images,
+                        // recipe rematch, ...). Only metadata fetch frames have no type.
+                        if (data.type) return;
 
                         switch (data.status) {
                             case 'started':

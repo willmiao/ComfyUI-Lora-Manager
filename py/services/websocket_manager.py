@@ -244,7 +244,8 @@ class WebSocketManager:
         self._recipe_rematch_progress = data
         
         # Broadcast via WebSocket
-        await self.broadcast(data)
+        # Clients read frames without a type as metadata fetch progress
+        await self.broadcast({"type": "recipe_rematch_progress", **data})
     
     def get_recipe_rematch_progress(self) -> Optional[Dict[str, Any]]:
         """Get current recipe rematch progress"""
