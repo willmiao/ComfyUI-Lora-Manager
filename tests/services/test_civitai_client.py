@@ -1096,3 +1096,237 @@ async def test_get_enriched_versions_by_hashes_filters_and_enriches(downloader):
     assert requests[0][2]["json"] == sorted([first_hash, second_hash])
     assert requests[1][2]["params"]["ids"] == "123"
     assert len(requests) == 2
+
+
+def _rich_version_images(start_id: int, count: int = 10) -> list[dict]:
+    return [
+        {
+            "hash": f"hash-{start_id + i}",
+            "url": f"https://image.civitai.com/example/{start_id + i}.jpeg",
+            "width": 1024,
+            "height": 1536,
+            "nsfwLevel": 1,
+            "meta": {"prompt": f"existing-{i}"},
+        }
+        for i in range(count)
+    ]
+
+
+def _lean_model_images(start_id: int, count: int) -> list[dict]:
+    return [
+        {
+            "hash": f"hash-{start_id + i}",
+            "url": f"https://image.civitai.com/example/{start_id + i}.jpeg",
+            "width": 1024,
+            "height": 1536,
+            "nsfwLevel": 1,
+        }
+        for i in range(count)
+    ]
+
+
+async def test_get_model_version_backfills_gallery_images_with_metadata(monkeypatch, downloader):
+    requests = []
+    model_payload = {
+        "modelVersions": [
+            {"id": 7, "files": [], "images": _lean_model_images(1000, 20)},
+        ],
+        "description": "desc",
+        "tags": ["tag"],
+        "creator": {"username": "user"},
+    }
+    version_payload = {
+        "id": 7,
+        "modelId": 99,
+        "model": {},
+        "files": [],
+        "images": _rich_version_images(1000, 10),
+    }
+
+    async def fake_make_request(method, url, use_auth=True, **kwargs):
+        requests.append({"method": method, "url": url, "use_auth": use_auth, "kwargs": kwargs})
+        if url.endswith("/models/99"):
+            return True, copy.deepcopy(model_payload)
+        if url.endswith("/model-versions/7"):
+            return True, copy.deepcopy(version_payload)
+        if url.endswith("/images"):
+            return True, {
+                "items": [
+                    {
+                        "id": 1000 + i,
+                        "hasMeta": True,
+                        "meta": {
+                            "id": 1000 + i,
+                            "meta": {"prompt": f"extra-{i}", "comfy": {"x": 1}},
+                        },
+                    }
+                    for i in range(10, 20)
+                ]
+            }
+        return False, "unexpected"
+
+    downloader.make_request = fake_make_request
+    client = await CivitaiClient.get_instance()
+
+    result = await client.get_model_version(model_id=99, version_id=7)
+
+    assert result is not None
+    images = result["images"]
+    assert len(images) == 20
+    assert [image["hash"] for image in images] == [f"hash-{1000 + i}" for i in range(20)]
+    assert images[0]["meta"] == {"prompt": "existing-0"}
+    assert images[15]["hasMeta"] is True
+    assert images[15]["meta"] == {"prompt": "extra-15"}
+    image_requests = [request for request in requests if request["url"].endswith("/images")]
+    assert len(image_requests) == 1
+    assert image_requests[0]["use_auth"] is True
+    params = image_requests[0]["kwargs"]["params"]
+    assert params["ids"] == ",".join(str(1000 + i) for i in range(10, 20))
+    assert params["withMeta"] == "true"
+    assert params["nsfw"] == "X"
+    assert params["limit"] == 100
+
+
+async def test_get_model_version_keeps_appended_images_when_image_batch_fails(
+    monkeypatch, downloader
+):
+    model_payload = {
+        "modelVersions": [
+            {"id": 7, "files": [], "images": _lean_model_images(1000, 20)},
+        ],
+        "description": "desc",
+        "tags": [],
+        "creator": {"username": "user"},
+    }
+    version_payload = {
+        "id": 7,
+        "modelId": 99,
+        "model": {},
+        "files": [],
+        "images": _rich_version_images(1000, 10),
+    }
+
+    async def fake_make_request(method, url, use_auth=True, **kwargs):
+        if url.endswith("/models/99"):
+            return True, copy.deepcopy(model_payload)
+        if url.endswith("/model-versions/7"):
+            return True, copy.deepcopy(version_payload)
+        if url.endswith("/images"):
+            return False, "boom"
+        return False, "unexpected"
+
+    downloader.make_request = fake_make_request
+    client = await CivitaiClient.get_instance()
+
+    result = await client.get_model_version(model_id=99, version_id=7)
+
+    assert result is not None
+    assert len(result["images"]) == 20
+    assert result["images"][15]["hash"] == "hash-1015"
+    assert "meta" not in result["images"][15]
+
+
+async def test_get_model_version_info_does_not_fetch_model_or_images(monkeypatch, downloader):
+    requests = []
+
+    async def fake_make_request(method, url, use_auth=True, **kwargs):
+        requests.append(url)
+        if url.endswith("/model-versions/55"):
+            return True, {"id": 55, "modelId": 123, "images": _rich_version_images(1000, 2)}
+        return False, "unexpected"
+
+    downloader.make_request = fake_make_request
+    client = await CivitaiClient.get_instance()
+
+    result, error = await client.get_model_version_info("55")
+
+    assert error is None
+    assert result is not None
+    assert result["id"] == 55
+    assert requests == ["https://civitai.red/api/v1/model-versions/55"]
+
+
+async def test_get_enriched_versions_by_hashes_batches_missing_image_metadata(
+    monkeypatch, downloader
+):
+    first_hash = "a" * 64
+    second_hash = "b" * 64
+    requests = []
+
+    def images_with_extra(version_id: int, start_id: int, extra_hash: str, extra_id: int):
+        return _lean_model_images(start_id, 10) + [
+            {
+                "hash": extra_hash,
+                "url": f"https://image.civitai.com/example/{extra_id}.jpeg",
+            }
+        ]
+
+    async def fake_make_request(method, url, use_auth=True, **kwargs):
+        requests.append({"method": method, "url": url, "use_auth": use_auth, "kwargs": kwargs})
+        if method == "POST":
+            return True, [
+                {
+                    "id": 70,
+                    "modelId": 123,
+                    "files": [{"hashes": {"SHA256": first_hash}}],
+                    "images": _rich_version_images(1000, 10),
+                },
+                {
+                    "id": 71,
+                    "modelId": 456,
+                    "files": [{"hashes": {"SHA256": second_hash}}],
+                    "images": _rich_version_images(2000, 10),
+                },
+            ]
+        if method == "GET" and url.endswith("/models"):
+            return True, {
+                "items": [
+                    {
+                        "id": 123,
+                        "description": "desc1",
+                        "tags": ["tag1"],
+                        "creator": {"username": "c1"},
+                        "modelVersions": [
+                            {"id": 70, "images": images_with_extra(70, 1000, "extra-70", 1700)}
+                        ],
+                    },
+                    {
+                        "id": 456,
+                        "description": "desc2",
+                        "tags": ["tag2"],
+                        "creator": {"username": "c2"},
+                        "modelVersions": [
+                            {"id": 71, "images": images_with_extra(71, 2000, "extra-71", 2700)}
+                        ],
+                    },
+                ]
+            }
+        if method == "GET" and url.endswith("/images"):
+            assert kwargs["params"]["ids"] == "1700,2700"
+            return True, {
+                "items": [
+                    {
+                        "id": 1700,
+                        "meta": {"id": 1700, "meta": {"prompt": "p70", "comfy": {"x": 1}}},
+                    },
+                    {"id": 2700, "meta": {"id": 2700, "meta": {"prompt": "p71"}}},
+                ]
+            }
+        return False, "unexpected"
+
+    downloader.make_request = fake_make_request
+    client = await CivitaiClient.get_instance()
+
+    versions, resolved, complete = await client.get_enriched_versions_by_hashes(
+        [first_hash, second_hash]
+    )
+
+    assert complete is True
+    assert resolved == {first_hash, second_hash}
+    version_images = versions[first_hash]["images"]
+    assert len(version_images) == 11
+    assert version_images[-1]["meta"] == {"prompt": "p70"}
+    assert versions[second_hash]["images"][-1]["meta"] == {"prompt": "p71"}
+    image_requests = [request for request in requests if request["url"].endswith("/images")]
+    assert len(image_requests) == 1
+    assert image_requests[0]["method"] == "GET"
