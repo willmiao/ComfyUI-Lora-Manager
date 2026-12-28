@@ -210,6 +210,8 @@ class SaveImageLM:
     # Add pattern format regex for filename substitution
     pattern_format = re.compile(r"(%[^%]+%)")
 
+    # Workflows store widget values by position: add new widgets at the end, or
+    # extend LEGACY_WIDGET_ORDER in web/comfyui/save_image_extra_output.js.
     @classmethod
     def INPUT_TYPES(cls):
         return {
