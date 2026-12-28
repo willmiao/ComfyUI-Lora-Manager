@@ -889,7 +889,12 @@ export async function cancelCurrentLoraTask(client: HttpClient = defaultHttp, pr
 }
 
 export async function refreshLoraUpdates(
-  body: { model_ids?: Array<string | number>; folder_path?: string; force?: boolean } = {},
+  body: {
+    model_ids?: Array<string | number>
+    folder_path?: string
+    force?: boolean
+    task_id?: string
+  } = {},
   client: HttpClient = defaultHttp,
   prefix: string = 'loras',
 ): Promise<{ success?: boolean; records?: unknown[]; events?: unknown[]; status?: string; error?: string }> {

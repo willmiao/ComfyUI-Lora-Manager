@@ -171,6 +171,9 @@ describe('Folder sidebar Batch 4 polish', () => {
     const entry = tasks.items.find((t) => t.id === 'folder-updates:Alpha')
     expect(entry?.status).toBe('running')
     expect(entry?.canCancel).toBe(true)
+    expect(api.refreshLoraUpdates).toHaveBeenCalledWith(
+      expect.objectContaining({ folder_path: 'Alpha', task_id: 'folder-updates:Alpha' }),
+    )
     await tasks.cancelTask('folder-updates:Alpha')
     expect(api.cancelCurrentLoraTask).toHaveBeenCalled()
 

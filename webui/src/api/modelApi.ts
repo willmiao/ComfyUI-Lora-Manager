@@ -133,7 +133,12 @@ export interface ModelApi {
   ): Promise<Record<string, unknown>>
 
   refreshUpdates(
-    body?: { model_ids?: Array<string | number>; folder_path?: string; force?: boolean },
+    body?: {
+      model_ids?: Array<string | number>
+      folder_path?: string
+      force?: boolean
+      task_id?: string
+    },
   ): ReturnType<typeof loraApi.refreshLoraUpdates>
   fetchMissingLicenses(): ReturnType<typeof loraApi.fetchMissingLoraLicenses>
   updateVersionsRecord(modelId: number, refresh?: boolean): Promise<loraApi.UpdateVersionRecord>

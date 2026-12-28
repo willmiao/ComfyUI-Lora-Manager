@@ -226,7 +226,18 @@ onMounted(() => {
     const classified = classifyFetchProgress(msg)
     if (classified.kind === 'ignore') return
     const existing = tasks.items.find((item) => item.id === classified.taskId)
-    const defaultKind = classified.kind === 'scan' ? 'scan' : classified.kind === 'examples' ? 'examples' : 'metadata'
+    if (classified.kind === 'updates') {
+      if (!existing || existing.kind !== 'updates') return
+      if (existing.status !== 'running' && existing.status !== 'paused') return
+      tasks.patch(existing.id, classified.patch)
+      return
+    }
+    const defaultKind =
+      classified.kind === 'scan'
+        ? 'scan'
+        : classified.kind === 'examples'
+          ? 'examples'
+          : 'metadata'
     const defaultTitle =
       classified.kind === 'scan'
         ? t('webui.tasks.titleLibraryScan', {})

@@ -60,6 +60,7 @@ class DummyUpdateService:
         force_refresh=False,
         target_model_ids=None,
         folder_path=None,
+        progress_callback=None,
     ):
         self.calls.append(
             {
@@ -69,6 +70,7 @@ class DummyUpdateService:
                 "force_refresh": force_refresh,
                 "target_model_ids": target_model_ids,
                 "folder_path": folder_path,
+                "progress_callback": progress_callback,
             }
         )
         return self.records
@@ -612,7 +614,7 @@ def _make_cross_base_only_record() -> ModelUpdateRecord:
     )
 
 
-def _base_handler(update_service, settings_service):
+def _base_handler(update_service, settings_service, ws_manager=None):
     async def metadata_selector(name):
         assert name == "civitai_api"
         return object()
@@ -623,6 +625,7 @@ def _base_handler(update_service, settings_service):
         metadata_provider_selector=metadata_selector,
         settings_service=settings_service,
         logger=logging.getLogger(__name__),
+        ws_manager=ws_manager,
     )
 
 
@@ -679,6 +682,55 @@ async def test_refresh_model_updates_falls_back_without_scoped_predicate():
     payload = json.loads(text)
     assert payload["success"] is True
     assert [record["modelId"] for record in payload["records"]] == [1]
+
+
+@pytest.mark.asyncio
+async def test_refresh_model_updates_broadcasts_progress_with_task_id():
+    update_service = DummyUpdateService({})
+    ws_manager = SimpleNamespace(broadcast=AsyncMock())
+    handler = _base_handler(
+        update_service,
+        SimpleNamespace(get=lambda *_: False),
+        ws_manager=ws_manager,
+    )
+
+    class DummyRequest:
+        can_read_body = True
+        query = {}
+
+        async def json(self):
+            return {"task_id": "updates-check-all"}
+
+    await handler.refresh_model_updates(
+        DummyRequest()  # pyright: ignore[reportArgumentType]
+    )
+    progress_callback = update_service.calls[0]["progress_callback"]
+    await progress_callback(
+        {
+            "status": "running",
+            "stage": "processing",
+            "progress": 42,
+            "processed": 1,
+            "total": 2,
+            "models_processed": 1,
+            "models_total": 2,
+        }
+    )
+
+    ws_manager.broadcast.assert_awaited_once_with(
+        {
+            "type": "model_updates_progress",
+            "model_type": "lora",
+            "task_id": "updates-check-all",
+            "status": "running",
+            "stage": "processing",
+            "progress": 42,
+            "processed": 1,
+            "total": 2,
+            "models_processed": 1,
+            "models_total": 2,
+        }
+    )
 
 
 @pytest.mark.asyncio

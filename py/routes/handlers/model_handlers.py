@@ -3571,12 +3571,14 @@ class ModelUpdateHandler:
         metadata_provider_selector,
         settings_service,
         logger: logging.Logger,
+        ws_manager: Optional[WebSocketManager] = None,
     ) -> None:
         self._service = service
         self._update_service = update_service
         self._metadata_provider_selector = metadata_provider_selector
         self._settings = settings_service
         self._logger = logger
+        self._ws_manager = ws_manager
 
     async def fetch_missing_civitai_license_data(
         self, request: web.Request
@@ -3683,6 +3685,28 @@ class ModelUpdateHandler:
         if folder_path is not None and not isinstance(folder_path, str):
             folder_path = None
 
+        raw_task_id = payload.get("task_id")
+        if raw_task_id is None:
+            raw_task_id = request.query.get("task_id")
+        task_id: Optional[str] = None
+        if isinstance(raw_task_id, str) and raw_task_id:
+            task_id = raw_task_id[:200]
+
+        async def report_update_progress(update: Mapping[str, Any]) -> None:
+            if self._ws_manager is None:
+                return
+            frame = dict(update)
+            frame["type"] = "model_updates_progress"
+            frame["model_type"] = self._service.model_type
+            if task_id:
+                frame["task_id"] = task_id
+            try:
+                await self._ws_manager.broadcast(frame)
+            except Exception as exc:  # pragma: no cover - defensive logging
+                self._logger.debug(
+                    "Failed to broadcast update refresh progress: %s", exc
+                )
+
         provider = await self._get_civitai_provider()
         if provider is None:
             return web.json_response(
@@ -3698,6 +3722,7 @@ class ModelUpdateHandler:
                 force_refresh=force_refresh,
                 target_model_ids=target_model_ids or None,
                 folder_path=folder_path,
+                progress_callback=report_update_progress,
             )
             if self._service.scanner.is_cancelled():
                 return web.json_response(

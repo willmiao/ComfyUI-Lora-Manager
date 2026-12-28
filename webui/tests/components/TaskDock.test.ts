@@ -100,7 +100,10 @@ describe('TaskDock', () => {
     // Indeterminate mode renders the animated bar.
     store.upsert(task('ind-1', { progress: null, canCancel: false }))
     await settle()
+    const indeterminate = q('task-progress-indeterminate')
     expect(qAll('task-progress-indeterminate').length).toBe(1)
+    expect(indeterminate.className).toContain('lm-indeterminate-bar')
+    expect(indeterminate.className).not.toContain('w-2/5')
   })
 
   it('omits Cancel for completed tasks and Clear finished removes them', async () => {

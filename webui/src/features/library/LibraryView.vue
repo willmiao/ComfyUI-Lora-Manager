@@ -1947,13 +1947,15 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
     taskStore.patch(taskId, { status: 'cancelled', canCancel: false })
   })
   try {
-    const res = await modelApi.refreshUpdates({ force: false })
+    const res = await modelApi.refreshUpdates({ force: false, task_id: taskId })
     await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'updates-count'] })
     const gateText = formatGateEventsText(res.events)
     const gateSummary = summarizeGateEvents(res.events)
     const recordsCount = Array.isArray(res.records) ? res.records.length : 0
-    const cancelled = taskStore.items.find((t) => t.id === taskId)?.status === 'cancelled'
+    const cancelled =
+      taskStore.items.find((t) => t.id === taskId)?.status === 'cancelled' ||
+      res.status === 'cancelled'
     taskStore.patch(taskId, {
       status: cancelled ? 'cancelled' : 'completed',
       progress: 100,
@@ -3525,15 +3527,48 @@ async function onBulkCheckUpdates(): Promise<void> {
     toast.warning(t('webui.bulk.noCivitaiIds', {}))
     return
   }
+  const taskId = `updates-check-selected-${Date.now()}`
+  let cancelled = false
+  taskStore.setCollapsed(false)
+  taskStore.upsert({
+    id: taskId,
+    kind: 'updates',
+    title: t('webui.tasks.titleCheckUpdates', {}),
+    detail: t('webui.tasks.detailCheckingUpdates', {}),
+    status: 'running',
+    canCancel: true,
+    createdAt: Date.now(),
+  })
+  taskStore.registerCancelHandler(taskId, async () => {
+    cancelled = true
+    taskStore.patch(taskId, { canCancel: false })
+    await modelApi.cancelTask().catch(() => {})
+  })
   try {
-    const res = await modelApi.refreshUpdates({ model_ids: ids })
+    const res = await modelApi.refreshUpdates({ model_ids: ids, task_id: taskId })
     const count = Array.isArray(res.records) ? res.records.length : 0
+    const wasCancelled = cancelled || res.status === 'cancelled'
+    taskStore.patch(taskId, {
+      status: wasCancelled ? 'cancelled' : 'completed',
+      progress: 100,
+      canCancel: false,
+      detail: t('webui.updates.countShort', { count }),
+    })
+    if (wasCancelled) return
     toast.success(t('webui.bulk.updatesChecked', { count }))
     selection.exitBulk()
     await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'updates-count'] })
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
+    const msg = (error as Error)?.message || t('webui.updates.checkFailed', {})
+    taskStore.patch(taskId, {
+      status: cancelled ? 'cancelled' : 'error',
+      canCancel: false,
+      errorText: cancelled ? undefined : msg,
+    })
+    if (!cancelled) toast.error(msg)
+  } finally {
+    taskStore.unregisterCancelHandler(taskId)
   }
 }
 

@@ -255,10 +255,15 @@ export function useFolderMenuActions(options: UseFolderMenuActionsOptions) {
       }
     })
     try {
-      const res = await modelApi.refreshUpdates({ folder_path: rel, force: false })
-      tasks.patch(taskId, { status: cancelled ? 'cancelled' : 'completed', canCancel: false })
+      const res = await modelApi.refreshUpdates({ folder_path: rel, force: false, task_id: taskId })
+      const wasCancelled = cancelled || res.status === 'cancelled'
+      tasks.patch(taskId, {
+        status: wasCancelled ? 'cancelled' : 'completed',
+        progress: 100,
+        canCancel: false,
+      })
       await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
-      if (cancelled) return
+      if (wasCancelled) return
       const gateText = formatGateEventsText(res.events)
       const gateSummary = summarizeGateEvents(res.events)
       if (gateSummary.total > 0 || gateText) {

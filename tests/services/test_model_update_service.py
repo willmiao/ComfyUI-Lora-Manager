@@ -1921,3 +1921,77 @@ def test_obsolete_alert_columns_are_dropped_from_a_development_database(tmp_path
 
     assert "price_alert_state" not in columns
     assert "price_alert_since" not in columns
+
+
+@pytest.mark.asyncio
+async def test_refresh_reports_monotonic_progress_without_terminal_frame(tmp_path):
+    db_path = tmp_path / "updates.sqlite"
+    service = ModelUpdateService(str(db_path), ttl_seconds=3600)
+    raw_data = [
+        {"civitai": {"modelId": 1, "id": 11}},
+        {"civitai": {"modelId": 2, "id": 21}},
+    ]
+    scanner = DummyScanner(raw_data)
+    provider = DummyProvider(
+        {
+            "modelVersions": [
+                {
+                    "id": 11,
+                    "files": [
+                        {
+                            "type": "Model",
+                            "primary": True,
+                            "hashes": {"SHA256": "a" * 64},
+                        }
+                    ],
+                    "images": [],
+                }
+            ]
+        }
+    )
+
+    async def get_model_versions_by_hashes(hashes):
+        return []
+
+    provider.get_model_versions_by_hashes = get_model_versions_by_hashes
+    events = []
+
+    async def on_progress(payload):
+        events.append(dict(payload))
+
+    await service.refresh_for_model_type(
+        "lora",
+        scanner,
+        provider,
+        progress_callback=on_progress,
+    )
+
+    assert events
+    progresses = [event["progress"] for event in events]
+    assert progresses[0] == 0
+    assert progresses == sorted(progresses)
+    assert progresses[-1] == 99
+    assert all(event["status"] == "running" for event in events)
+    assert all(event["models_total"] == 2 for event in events)
+    assert {event["stage"] for event in events} == {"fetching", "processing"}
+
+    # Cached records skip the bulk fetch phase but still advance through the
+    # per-model processing loop with concrete progress.
+    cached_events = []
+
+    async def on_cached_progress(payload):
+        cached_events.append(dict(payload))
+
+    await service.refresh_for_model_type(
+        "lora",
+        scanner,
+        provider,
+        progress_callback=on_cached_progress,
+    )
+    assert cached_events
+    assert cached_events[0]["progress"] == 0
+    assert cached_events[0]["stage"] == "processing"
+    assert [event["progress"] for event in cached_events] == sorted(
+        event["progress"] for event in cached_events
+    )
+    assert cached_events[-1]["progress"] == 99

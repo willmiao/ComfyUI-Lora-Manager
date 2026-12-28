@@ -252,7 +252,9 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     bodyQ('check-updates-confirm-accept').click()
     await settle(30)
     expect(localStorage.getItem('lora_manager_ack_check_updates_for_all_models')).toBe('true')
-    expect(api.refreshLoraUpdates).toHaveBeenCalledWith(expect.objectContaining({ force: false }))
+    expect(api.refreshLoraUpdates).toHaveBeenCalledWith(
+      expect.objectContaining({ force: false, task_id: 'updates-check-all' }),
+    )
 
     // Gate toast with Show updates action button.
     const toast = useToastStore()

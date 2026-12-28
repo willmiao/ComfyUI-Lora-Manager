@@ -225,6 +225,7 @@ class BaseModelRoutes(ABC):
             metadata_provider_selector=get_metadata_provider,
             settings_service=self._settings,
             logger=logger,
+            ws_manager=self._ws_manager,
         )
         return ModelHandlerSet(
             page_view=page_view,

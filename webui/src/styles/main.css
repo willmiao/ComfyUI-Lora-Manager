@@ -438,6 +438,28 @@
   }
 }
 
+@keyframes lm-indeterminate-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.lm-indeterminate-bar {
+  width: 33.3333%;
+  animation: lm-indeterminate-slide 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-indeterminate-bar {
+    width: 100%;
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
 /* Semantic type utilities: use these instead of arbitrary text-[Npx] values. */
 .lm-t-micro { font-size: var(--lm-fs-micro); }
 .lm-t-section { font-size: var(--lm-fs-section); }
