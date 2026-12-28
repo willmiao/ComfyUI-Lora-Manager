@@ -45,6 +45,33 @@ def _is_webui_bundle_commit(subject: str) -> bool:
     return bool(_WEBUI_BUNDLE_COMMIT_RE.match(subject))
 
 
+def _local_checkout_contains_remote(remote_sha: str) -> bool:
+    """Return True when the local checkout already contains the remote tip commit.
+
+    GitHub's compare API cannot resolve an unpushed local commit (it returns
+    404), so when compare fails we check the local repository directly: if the
+    remote main commit is HEAD or an ancestor of HEAD, this checkout is ahead
+    of the remote and has nothing to pull.
+    """
+    if not remote_sha:
+        return False
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    plugin_root = os.path.dirname(os.path.dirname(current_dir))
+    try:
+        if not os.path.exists(os.path.join(plugin_root, '.git')):
+            return False
+        import git
+        repo = git.Repo(plugin_root)
+        local_head = repo.head.commit
+        try:
+            remote_commit = repo.commit(remote_sha)
+        except Exception:
+            return False
+        return remote_commit == local_head or repo.is_ancestor(remote_commit, local_head)
+    except Exception:
+        return False
+
+
 def _local_date_from_iso(value: Any) -> str:
     """Format a GitHub UTC timestamp as a local YYYY-MM-DD date.
 
@@ -261,17 +288,26 @@ class UpdateRoutes:
                     UpdateRoutes._get_nightly_version(local_hash),
                     UpdateRoutes._get_remote_version()
                 )
-                remote_version, changelog, behind_by, commit_date = nightly_version
+                remote_version, changelog, behind_by, commit_date, compare_ok = nightly_version
                 _, _, releases = releases_result
             else:
                 remote_version, changelog, releases = await UpdateRoutes._get_remote_version()
                 behind_by = 0
                 commit_date = ''
+                compare_ok = False
             
             # Compare versions
             if nightly:
-                # For nightly, compare commit hashes
-                update_available = UpdateRoutes._compare_nightly_versions(git_info, remote_version)
+                if compare_ok:
+                    # Git compare already tells us whether main has commits to pull.
+                    # Local commits ahead of main (status "behind", ahead_by == 0)
+                    # count as up to date; diverged counts as available if main has
+                    # commits we do not have yet.
+                    update_available = behind_by > 0
+                else:
+                    # Compare unavailable (ZIP install, unknown local hash, API
+                    # failure): fall back to comparing commit hashes.
+                    update_available = UpdateRoutes._compare_nightly_versions(git_info, remote_version)
             else:
                 # For stable, compare semantic versions
                 update_available = UpdateRoutes._compare_versions(
@@ -683,7 +719,7 @@ class UpdateRoutes:
                 os.remove(path)
     
     @staticmethod
-    async def _get_nightly_version(local_hash: str = "") -> tuple[str, List[str], int, str]:
+    async def _get_nightly_version(local_hash: str = "") -> tuple[str, List[str], int, str, bool]:
         repo_owner = "willmiao"
         repo_name = "ComfyUI-Lora-Manager"
 
@@ -698,10 +734,11 @@ class UpdateRoutes:
 
             if not success:
                 logger.warning("Failed to fetch GitHub commit: %s", data)
-                return "main", [], 0, ""
+                return "main", [], 0, "", False
 
             commit_payload = cast(dict[str, Any], data)
-            commit_sha = commit_payload.get('sha', '')[:7]
+            commit_full_sha = str(commit_payload.get('sha', '') or '')
+            commit_sha = commit_full_sha[:7]
             commit_message = commit_payload.get('commit', {}).get('message', '')
             commit_date = _local_date_from_iso(commit_payload.get('commit', {}).get('committer', {}).get('date', ''))
             tip_subject = _commit_subject(commit_message)
@@ -709,6 +746,7 @@ class UpdateRoutes:
             version = f"main-{commit_sha}"
             changelog: List[str] = []
             behind_by = 0
+            compare_ok = False
 
             if local_hash and local_hash not in ('unknown', 'stable'):
                 compare_url = (
@@ -728,6 +766,10 @@ class UpdateRoutes:
                     # means there is nothing to update.
                     if status in ('ahead', 'diverged'):
                         behind_by = int(compare_payload.get('ahead_by') or 0)
+                        compare_ok = True
+                    elif status in ('identical', 'behind'):
+                        behind_by = 0
+                        compare_ok = True
 
                     if behind_by > 0:
                         raw_commits = compare_payload.get('commits')
@@ -752,14 +794,21 @@ class UpdateRoutes:
                             # Newest first, capped so a long backlog stays scannable.
                             changelog = list(reversed(meaningful))[:_NIGHTLY_CHANGELOG_LIMIT]
 
-            return version, changelog, behind_by, commit_date
+            if not compare_ok and _local_checkout_contains_remote(commit_full_sha):
+                # Unpushed local commit(s) on top of the remote tip: GitHub
+                # cannot compare an unknown local SHA, but the local checkout
+                # already contains everything on main.
+                behind_by = 0
+                compare_ok = True
+
+            return version, changelog, behind_by, commit_date, compare_ok
 
         except NETWORK_EXCEPTIONS as e:
             logger.warning("Unable to reach GitHub for nightly version: %s", e)
-            return "main", [], 0, ""
+            return "main", [], 0, "", False
         except Exception as e:
             logger.error(f"Error fetching nightly version: {e}", exc_info=True)
-            return "main", [], 0, ""
+            return "main", [], 0, "", False
 
     @staticmethod
     def _compare_nightly_versions(local_git_info: Dict[str, str], remote_version: str) -> bool:

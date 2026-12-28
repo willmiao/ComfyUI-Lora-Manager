@@ -638,6 +638,26 @@ describe('Updater nightly display regressions', () => {
     expect(exists('app-update-github-link')).toBe(false)
   })
 
+  it('treats a local-ahead nightly checkout as up to date without a changelog', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      ...nightlyBase,
+      latest_version: 'main-ee03f66',
+      update_available: false,
+      behind_by: 0,
+      commit_date: '2026-12-28',
+      changelog: [],
+      git_info: { branch: 'main', short_hash: '79f7eec', commit_date: '2026-12-28' },
+    } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
+    await openUpdateDialog({ update_channel: 'nightly' })
+
+    expect(q('app-update-latest-version').textContent).toBe('Up to date (ee03f66 · 2026-12-28)')
+    expect(exists('app-update-uptodate-badge')).toBe(true)
+    expect(exists('app-update-available-badge')).toBe(false)
+    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
+    expect(exists('app-update-changelog')).toBe(false)
+    expect(q('app-update-commit').textContent).toContain('79f7eec')
+  })
+
   it('reports commits behind main with compare link and enables Update now', async () => {
     vi.mocked(checkAppUpdates).mockResolvedValue({
       ...nightlyBase,

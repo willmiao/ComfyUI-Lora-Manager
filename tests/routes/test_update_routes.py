@@ -77,12 +77,13 @@ async def test_get_nightly_version_network_error_logs_warning(monkeypatch, caplo
     caplog.set_level(logging.WARNING)
     monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(RaisingDownloader()))
 
-    version, changelog, behind_by, commit_date = await update_routes.UpdateRoutes._get_nightly_version()
+    version, changelog, behind_by, commit_date, compare_ok = await update_routes.UpdateRoutes._get_nightly_version()
 
     assert version == "main"
     assert changelog == []
     assert behind_by == 0
     assert commit_date == ""
+    assert compare_ok is False
     assert "Unable to reach GitHub for nightly version" in caplog.text
     assert "Traceback" not in caplog.text
 
@@ -553,13 +554,14 @@ class _NightlyDownloader:
 async def test_get_nightly_version_parses_behind_by(monkeypatch):
     monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_NightlyDownloader()))
 
-    version, changelog, behind_by, commit_date = await update_routes.UpdateRoutes._get_nightly_version(
+    version, changelog, behind_by, commit_date, compare_ok = await update_routes.UpdateRoutes._get_nightly_version(
         local_hash="abc1234"
     )
 
     assert version == "main-7777777"
     assert behind_by == 5
     assert commit_date == "2026-07-27"
+    assert compare_ok is True
     # Pending commits newest-first, artifact rebuild commits filtered out.
     assert changelog == ["fix: newest pending", "feat: oldest pending"]
 
@@ -592,12 +594,13 @@ class _BundleOnlyDownloader:
 async def test_get_nightly_version_filters_bundle_only_commits(monkeypatch):
     monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_BundleOnlyDownloader()))
 
-    _, changelog, behind_by, _ = await update_routes.UpdateRoutes._get_nightly_version(
+    _, changelog, behind_by, _, compare_ok = await update_routes.UpdateRoutes._get_nightly_version(
         local_hash="abc1234"
     )
 
     assert behind_by == 2
     assert changelog == []
+    assert compare_ok is True
 
 
 class _LocalAheadDownloader:
@@ -605,6 +608,14 @@ class _LocalAheadDownloader:
     commit_date = "2026-07-27T12:00:00Z"
 
     async def make_request(self, method, url, **kwargs):
+        if "/releases" in url:
+            return True, [
+                {
+                    "tag_name": "v3.0.0",
+                    "body": "- Feature A",
+                    "published_at": "2026-07-20T00:00:00Z",
+                }
+            ]
         if "/compare/" in url:
             return True, {
                 "status": "behind",
@@ -625,12 +636,13 @@ class _LocalAheadDownloader:
 async def test_get_nightly_version_treats_local_ahead_as_not_behind(monkeypatch):
     monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_LocalAheadDownloader()))
 
-    _, changelog, behind_by, _ = await update_routes.UpdateRoutes._get_nightly_version(
+    _, changelog, behind_by, _, compare_ok = await update_routes.UpdateRoutes._get_nightly_version(
         local_hash="abc1234"
     )
 
     assert behind_by == 0
     assert changelog == []
+    assert compare_ok is True
 
 
 class _AheadCompareDownloader:
@@ -658,13 +670,14 @@ async def test_get_nightly_version_reads_ahead_by_when_ahead(monkeypatch):
     """compare/{local}...main returns status='ahead' → read ahead_by."""
     monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_AheadCompareDownloader()))
 
-    version, changelog, behind_by, commit_date = await update_routes.UpdateRoutes._get_nightly_version(
+    version, changelog, behind_by, commit_date, compare_ok = await update_routes.UpdateRoutes._get_nightly_version(
         local_hash="oldhash"
     )
 
     assert version == "main-9999999"
     assert behind_by == 3
     assert commit_date == "2026-07-28"
+    assert compare_ok is True
     # Compare payload without a commits list falls back to the tip subject.
     assert changelog == ["latest commit"]
 
@@ -693,11 +706,12 @@ async def test_get_nightly_version_reads_ahead_by_when_diverged(monkeypatch):
     """compare/{local}...main returns status='diverged' → read ahead_by (remote ahead)."""
     monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_DivergedCompareDownloader()))
 
-    version, changelog, behind_by, commit_date = await update_routes.UpdateRoutes._get_nightly_version(
+    version, changelog, behind_by, commit_date, compare_ok = await update_routes.UpdateRoutes._get_nightly_version(
         local_hash="divhash"
     )
 
     assert behind_by == 5
+    assert compare_ok is True
 
 
 class _CheckUpdatesDownloader:
@@ -771,10 +785,113 @@ async def test_check_updates_nightly_response_includes_behind_and_date(monkeypat
     assert data["behind_by"] == 3
     assert data["commit_date"] == "2026-07-28"
     assert data["latest_version"] == "main-8888888"
+    assert data["update_available"] is True
     assert data["changelog"] == ["fix: latest", "feat: first"]
     assert isinstance(data["releases"], list)
     assert len(data["releases"]) == 1
     assert data["releases"][0]["version"] == "v3.0.0"
+
+
+@pytest.mark.asyncio
+async def test_check_updates_nightly_local_ahead_is_not_update_available(monkeypatch, tmp_path):
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_LocalAheadDownloader()))
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_get_local_version", staticmethod(lambda: "v1.0.0"))
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_get_git_info",
+        staticmethod(lambda: {
+            "commit_hash": "79f7eecb4",
+            "short_hash": "79f7eec",
+            "branch": "main",
+            "commit_date": "2026-12-28",
+        }),
+    )
+    routes_file = tmp_path / "py" / "routes" / "update_routes.py"
+    routes_file.parent.mkdir(parents=True)
+    routes_file.write_text("")
+    monkeypatch.setattr(update_routes, "__file__", str(routes_file))
+    (tmp_path / ".git").mkdir()
+
+    resp = await update_routes.UpdateRoutes.check_updates(_fake_request(query_params={"nightly": "true"}))
+    data = _raw_body(resp)
+
+    assert data["latest_version"] == "main-5555555"
+    assert data["behind_by"] == 0
+    assert data["changelog"] == []
+    assert data["update_available"] is False
+
+
+class _CompareFailDownloader:
+    async def make_request(self, method, url, **kwargs):
+        if "/compare/" in url:
+            return False, "compare unavailable"
+        if "/releases" in url:
+            return True, []
+        return True, {
+            "sha": "4444444",
+            "commit": {
+                "message": "remote tip",
+                "committer": {"date": "2026-07-27T12:00:00Z"},
+            },
+        }
+
+
+@pytest.mark.asyncio
+async def test_check_updates_nightly_unpushed_local_ahead_is_up_to_date(monkeypatch, tmp_path):
+    """GitHub compare 404s for unpushed local commits; local ancestry still proves we are ahead."""
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_CompareFailDownloader()))
+    monkeypatch.setattr(update_routes, "_local_checkout_contains_remote", lambda sha: sha == "4444444")
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_get_local_version", staticmethod(lambda: "v1.0.0"))
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_get_git_info",
+        staticmethod(lambda: {
+            "commit_hash": "local1234567",
+            "short_hash": "local123",
+            "branch": "main",
+            "commit_date": "2026-12-28",
+        }),
+    )
+    routes_file = tmp_path / "py" / "routes" / "update_routes.py"
+    routes_file.parent.mkdir(parents=True)
+    routes_file.write_text("")
+    monkeypatch.setattr(update_routes, "__file__", str(routes_file))
+    (tmp_path / ".git").mkdir()
+
+    resp = await update_routes.UpdateRoutes.check_updates(_fake_request(query_params={"nightly": "true"}))
+    data = _raw_body(resp)
+
+    assert data["latest_version"] == "main-4444444"
+    assert data["behind_by"] == 0
+    assert data["update_available"] is False
+
+
+@pytest.mark.asyncio
+async def test_check_updates_nightly_compare_failure_falls_back_to_hash_compare(monkeypatch, tmp_path):
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_CompareFailDownloader()))
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_get_local_version", staticmethod(lambda: "v1.0.0"))
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_get_git_info",
+        staticmethod(lambda: {
+            "commit_hash": "abc1234",
+            "short_hash": "abc1234",
+            "branch": "main",
+            "commit_date": "2026-01-01",
+        }),
+    )
+    routes_file = tmp_path / "py" / "routes" / "update_routes.py"
+    routes_file.parent.mkdir(parents=True)
+    routes_file.write_text("")
+    monkeypatch.setattr(update_routes, "__file__", str(routes_file))
+    (tmp_path / ".git").mkdir()
+
+    resp = await update_routes.UpdateRoutes.check_updates(_fake_request(query_params={"nightly": "true"}))
+    data = _raw_body(resp)
+
+    assert data["latest_version"] == "main-4444444"
+    assert data["update_available"] is True
+    assert data["behind_by"] == 0
 
 
 def _raw_body(response):

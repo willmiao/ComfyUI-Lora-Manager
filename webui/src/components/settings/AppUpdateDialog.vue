@@ -76,6 +76,9 @@ const latestStatusText = computed(() => {
       ? t('webui.settings.nightlyBehindOne', {})
       : t('webui.settings.nightlyBehindMany', { count: behind })
   }
+  if (r.update_available === false) {
+    return t('webui.settings.upToDate', {})
+  }
   if (localHash && remoteHash && localHash !== remoteHash) {
     return t('webui.settings.nightlyBehindMain', {})
   }
