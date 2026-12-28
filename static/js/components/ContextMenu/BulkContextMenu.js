@@ -1,5 +1,5 @@
 import { BaseContextMenu } from './BaseContextMenu.js';
-import { state } from '../../state/index.js';
+import { state, getCurrentPageState } from '../../state/index.js';
 import { bulkManager } from '../../managers/BulkManager.js';
 import { updateElementText, translate } from '../../utils/i18nHelpers.js';
 import { bulkMissingLoraDownloadManager } from '../../managers/BulkMissingLoraDownloadManager.js';
@@ -124,7 +124,11 @@ export class BulkContextMenu extends BaseContextMenu {
 
             const total = state.selectedModels.size;
             const favoritedCount = this.countFavoritedInSelection();
-            const allFavorited = total > 0 && favoritedCount === total;
+            const favoritesOnlyView = Boolean(getCurrentPageState()?.showFavoritesOnly);
+            const allFavorited = total > 0 && (
+                favoritedCount === total
+                || (favoritesOnlyView && favoritedCount < total)
+            );
 
             const icon = setFavoriteItem.querySelector('i');
             const label = setFavoriteItem.querySelector('span');
@@ -165,9 +169,19 @@ export class BulkContextMenu extends BaseContextMenu {
             } else {
                 const skipCount = this.countSkipStatus(true);
                 const resumeCount = this.countSkipStatus(false);
-                const totalCount = skipCount + resumeCount;
+                const totalCount = state.selectedModels.size;
+                const knownCount = skipCount + resumeCount;
 
-                if (skipCount === totalCount) {
+                if (totalCount > 0 && knownCount > 0 && knownCount < totalCount) {
+                    skipMetadataRefreshItem.style.display = 'flex';
+                    resumeMetadataRefreshItem.style.display = 'flex';
+                    skipMetadataRefreshItem.querySelector('span').textContent = translate(
+                        'loras.bulkOperations.skipMetadataRefresh'
+                    );
+                    resumeMetadataRefreshItem.querySelector('span').textContent = translate(
+                        'loras.bulkOperations.resumeMetadataRefresh'
+                    );
+                } else if (skipCount === totalCount) {
                     skipMetadataRefreshItem.style.display = 'none';
                     resumeMetadataRefreshItem.style.display = 'flex';
                     resumeMetadataRefreshItem.querySelector('span').textContent = translate(
@@ -212,7 +226,15 @@ export class BulkContextMenu extends BaseContextMenu {
 
     countSkipStatus(skipState) {
         let count = 0;
+        const metadataCache = bulkManager.getMetadataCache?.();
         for (const filePath of state.selectedModels) {
+            const cached = metadataCache?.get?.(filePath);
+            if (cached && typeof cached.skipMetadataRefresh === 'boolean') {
+                if (cached.skipMetadataRefresh === skipState) {
+                    count++;
+                }
+                continue;
+            }
             const escapedPath = window.CSS && typeof window.CSS.escape === 'function'
                 ? window.CSS.escape(filePath)
                 : filePath.replace(/["\\]/g, '\\$&');
@@ -229,7 +251,15 @@ export class BulkContextMenu extends BaseContextMenu {
 
     countFavoritedInSelection() {
         let count = 0;
+        const metadataCache = bulkManager.getMetadataCache?.();
         for (const filePath of state.selectedModels) {
+            const cached = metadataCache?.get?.(filePath);
+            if (cached && typeof cached.favorite === 'boolean') {
+                if (cached.favorite) {
+                    count++;
+                }
+                continue;
+            }
             const escapedPath = window.CSS && typeof window.CSS.escape === 'function'
                 ? window.CSS.escape(filePath)
                 : filePath.replace(/["\\]/g, '\\$&');
@@ -307,7 +337,13 @@ export class BulkContextMenu extends BaseContextMenu {
                 bulkManager.reimportSelectedRecipes();
                 break;
             case 'set-favorite': {
-                const allFavorited = this.countFavoritedInSelection() === state.selectedModels.size;
+                const favoritedCount = this.countFavoritedInSelection();
+                const total = state.selectedModels.size;
+                const favoritesOnlyView = Boolean(getCurrentPageState()?.showFavoritesOnly);
+                const allFavorited = total > 0 && (
+                    favoritedCount === total
+                    || (favoritesOnlyView && favoritedCount < total)
+                );
                 bulkManager.setBulkFavorites(!allFavorited);
                 break;
             }
@@ -319,9 +355,6 @@ export class BulkContextMenu extends BaseContextMenu {
                 break;
             case 'download-example-images':
                 this.handleDownloadExampleImages({ force: true });
-                break;
-            case 'clear':
-                bulkManager.clearSelection();
                 break;
             default:
                 console.warn(`Unknown bulk action: ${action}`);
@@ -336,24 +369,7 @@ export class BulkContextMenu extends BaseContextMenu {
             return;
         }
 
-        // Get selected recipes from the virtual scroller
-        const selectedRecipes = [];
-        state.selectedModels.forEach(filePath => {
-            const card = document.querySelector(`.model-card[data-filepath="${CSS.escape(filePath)}"]`);
-            if (card && card.recipeData) {
-                selectedRecipes.push(card.recipeData);
-            }
-        });
-
-        if (selectedRecipes.length === 0) {
-            // Try to get recipes from virtual scroller state
-            const items = state.virtualScroller?.items || [];
-            items.forEach(recipe => {
-                if (recipe.file_path && state.selectedModels.has(recipe.file_path)) {
-                    selectedRecipes.push(recipe);
-                }
-            });
-        }
+        const selectedRecipes = await bulkManager.collectSelectedRecipeItems();
 
         if (selectedRecipes.length === 0) {
             showToast('toast.recipes.noRecipesSelected', {}, 'warning');
@@ -368,23 +384,16 @@ export class BulkContextMenu extends BaseContextMenu {
             return;
         }
 
-        const hashes = new Set();
-        for (const filePath of state.selectedModels) {
-            const escapedPath = CSS.escape(filePath);
-            const card = document.querySelector(`.model-card[data-filepath="${escapedPath}"]`);
-            if (card?.dataset?.sha256) {
-                hashes.add(card.dataset.sha256);
-            }
-        }
+        const hashes = await bulkManager.collectSelectedExampleHashes();
 
-        if (hashes.size === 0) {
+        if (hashes.length === 0) {
             showToast('No valid model hashes found in selection', {}, 'warning');
             return;
         }
 
         try {
             const apiClient = getModelApiClient();
-            await apiClient.downloadExampleImages([...hashes], null, { force });
+            await apiClient.downloadExampleImages(hashes, null, { force });
         } catch (error) {
             console.error('Bulk download example images failed:', error);
         }

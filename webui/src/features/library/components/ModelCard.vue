@@ -58,6 +58,8 @@ const props = withDefaults(
     showFavorite?: boolean
     draggableCard?: boolean
     bulkSelectedPaths?: string[]
+    bulkAllMatching?: boolean
+    bulkSelectionCount?: number
     excluded?: boolean
   }>(),
   {
@@ -76,6 +78,8 @@ const props = withDefaults(
     showFavorite: true,
     draggableCard: true,
     bulkSelectedPaths: () => [],
+    bulkAllMatching: false,
+    bulkSelectionCount: 0,
     excluded: false,
   },
 )
@@ -361,11 +365,11 @@ function onCardDragStart(event: DragEvent): void {
   const dt = event.dataTransfer
   if (!dt) return
 
-  const { paths, fromBulk } = resolveCardDragPaths(
-    props.model.file_path,
-    props.bulkMode,
-    props.bulkSelectedPaths,
-  )
+  const scopedBulk = props.bulkMode && props.bulkAllMatching && props.selected
+  const { paths, fromBulk } = scopedBulk
+    ? { paths: [props.model.file_path], fromBulk: true }
+    : resolveCardDragPaths(props.model.file_path, props.bulkMode, props.bulkSelectedPaths)
+  const dragCount = scopedBulk ? props.bulkSelectionCount : paths.length
   dt.effectAllowed = 'move'
   try {
     dt.setData(MODEL_CARD_DRAG_MIME_TYPE, paths.join(','))
@@ -375,11 +379,11 @@ function onCardDragStart(event: DragEvent): void {
   }
 
   cardDragging.value = true
-  beginCardDragSession(paths, fromBulk)
+  beginCardDragSession(paths, fromBulk, scopedBulk ? { allMatching: true, count: dragCount } : undefined)
   applyCardDragImage(dt, {
     name: title.value,
     thumbUrl: blurActive.value ? '' : imageSrc.value,
-    count: paths.length,
+    count: dragCount,
   })
 }
 

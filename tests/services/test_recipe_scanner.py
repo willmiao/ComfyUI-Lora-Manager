@@ -1432,6 +1432,45 @@ async def test_get_paginated_data_normalizes_legacy_checkpoint(recipe_scanner):
     assert checkpoint["name"] == "legacy.safetensors"
     assert checkpoint["file_name"] == "legacy"
 
+
+@pytest.mark.asyncio
+async def test_get_paginated_data_paths_only_returns_matching_recipe_ids(recipe_scanner):
+    scanner, _ = recipe_scanner
+    for recipe_id, title in [("recipe-a", "Alpha"), ("recipe-b", "Beta")]:
+        await scanner.add_recipe(
+            {
+                "id": recipe_id,
+                "file_path": str(Path(config.loras_roots[0]) / f"{recipe_id}.webp"),
+                "title": title,
+                "modified": 0.0,
+                "created_date": 0.0,
+                "loras": [],
+            }
+        )
+    await asyncio.sleep(0)
+    await _wait_for_resort(scanner)
+
+    result = await scanner.get_paginated_data(
+        page=1,
+        page_size=1,
+        search="alpha",
+        paths_only=True,
+    )
+
+    assert result["paths"] == ["recipe-a"]
+    assert result["total"] == 1
+    assert result["items"] == []
+
+    by_file_path = await scanner.get_paginated_data(
+        page=1,
+        page_size=1,
+        search="beta",
+        paths_only=True,
+        paths_key="file_path",
+    )
+    assert by_file_path["paths"] == [str(Path(config.loras_roots[0]) / "recipe-b.webp")]
+    assert by_file_path["total"] == 1
+
 @pytest.mark.asyncio
 async def test_get_recipe_by_id_handles_non_dict_checkpoint(recipe_scanner):
     scanner, _ = recipe_scanner

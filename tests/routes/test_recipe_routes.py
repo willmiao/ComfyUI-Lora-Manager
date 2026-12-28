@@ -87,6 +87,11 @@ class StubRecipeScanner:
     async def get_paginated_data(self, **params: Any) -> Dict[str, Any]:
         self.last_paginated_params = params
         items = [dict(item) for item in self.listing_items]
+        if params.get("paths_only"):
+            key = params.get("paths_key", "id")
+            # Keep the stub aligned with the scanner: honor the requested key.
+            paths = [str(item.get(key)) for item in items if item.get(key)]
+            return {"paths": paths, "total": len(paths), "items": []}
         page = int(params.get("page", 1))
         page_size = int(params.get("page_size", 20))
         return {
@@ -549,6 +554,42 @@ async def test_list_recipes_provides_file_urls(monkeypatch, tmp_path: Path) -> N
         assert response.status == 200
         assert payload["items"][0]["file_url"].endswith("demo.png")
         assert payload["items"][0]["loras"] == []
+
+
+async def test_list_recipe_paths_returns_all_matching_ids(monkeypatch, tmp_path: Path) -> None:
+    async with recipe_harness(monkeypatch, tmp_path) as harness:
+        harness.scanner.listing_items = [
+            {"id": "recipe-1", "file_path": str(harness.tmp_dir / "recipes" / "a.png"), "title": "A", "loras": []},
+            {"id": "recipe-2", "file_path": str(harness.tmp_dir / "recipes" / "b.png"), "title": "B", "loras": []},
+        ]
+        harness.scanner.cached_raw = list(harness.scanner.listing_items)
+
+        response = await harness.client.get("/api/lm/recipes/list-paths", params={"search": "A"})
+        payload = await response.json()
+
+        assert response.status == 200
+        assert payload == {"paths": ["recipe-1", "recipe-2"], "total": 2}
+        assert harness.scanner.last_paginated_params["paths_only"] is True
+        assert harness.scanner.last_paginated_params["paths_key"] == "id"
+        assert harness.scanner.last_paginated_params["search"] == "A"
+
+
+async def test_list_recipe_paths_can_return_file_paths_for_classic_ui(monkeypatch, tmp_path: Path) -> None:
+    async with recipe_harness(monkeypatch, tmp_path) as harness:
+        first = str(harness.tmp_dir / "recipes" / "a.png")
+        second = str(harness.tmp_dir / "recipes" / "b.png")
+        harness.scanner.listing_items = [
+            {"id": "recipe-1", "file_path": first, "title": "A", "loras": []},
+            {"id": "recipe-2", "file_path": second, "title": "B", "loras": []},
+        ]
+        harness.scanner.cached_raw = list(harness.scanner.listing_items)
+
+        response = await harness.client.get("/api/lm/recipes/list-paths", params={"key": "file_path"})
+        payload = await response.json()
+
+        assert response.status == 200
+        assert payload == {"paths": [first, second], "total": 2}
+        assert harness.scanner.last_paginated_params["paths_key"] == "file_path"
 
 
 async def test_list_recipes_exposes_preview_dimensions(

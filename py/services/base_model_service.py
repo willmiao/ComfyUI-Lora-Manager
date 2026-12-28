@@ -118,9 +118,15 @@ class BaseModelService(ABC):
         allow_selling_generated_content: Optional[bool] = None,
         license_permissions: Optional[Dict[str, str]] = None,
         tag_logic: str = "any",
+        paths_only: bool = False,
         **kwargs,
     ) -> Dict[str, Any]:
-        """Get paginated and filtered model data"""
+        """Get paginated and filtered model data.
+
+        When ``paths_only`` is true, skip pagination/formatting and return every
+        matching file path plus its total. Bulk selection uses this to resolve
+        "select all matching filters" without loading card payloads.
+        """
         overall_start = time.perf_counter()
 
         sort_params = self.cache_repository.parse_sort(sort_by)
@@ -420,6 +426,35 @@ class BaseModelService(ABC):
                     filtered_data = []
         update_filter_duration = time.perf_counter() - t2
         final_count = len(filtered_data)
+
+        if paths_only:
+            paths = [
+                # Match format_response's API spelling (forward slashes) so the
+                # resolved selection keys line up with model.file_path on every
+                # platform.
+                str(item["file_path"]).replace(os.sep, "/")
+                for item in filtered_data
+                if item.get("file_path")
+            ]
+            overall_duration = time.perf_counter() - overall_start
+            logger.debug(
+                "%s.get_paginated_data(paths_only) took %.3fs (fetch: %.3fs, filter: %.3fs). "
+                "Counts: initial=%d, final=%d",
+                self.__class__.__name__,
+                overall_duration,
+                fetch_duration,
+                filter_duration,
+                initial_count,
+                len(paths),
+            )
+            return {
+                "paths": paths,
+                "total": len(paths),
+                "items": [],
+                "page": 1,
+                "page_size": len(paths),
+                "total_pages": 1 if paths else 0,
+            }
 
         t3 = time.perf_counter()
         paginated = self._paginate(filtered_data, page, page_size)

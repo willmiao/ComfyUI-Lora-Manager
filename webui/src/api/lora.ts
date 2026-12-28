@@ -18,6 +18,7 @@ import type {
   LoraModel,
   MetadataFetchCandidatesResponse,
   ModelListResponse,
+  ModelListPathsResponse,
   PreviewSource,
   ResumeInitialScanResult,
   SaveMetadataResponse,
@@ -135,6 +136,26 @@ export async function fetchLoras(
 ): Promise<ModelListResponse> {
   const query = buildLoraListQuery(params)
   return client.get<ModelListResponse>(modelApiUrl(prefix, 'list'), { query, signal })
+}
+
+export async function fetchModelListPaths(
+  params: LoraListParams,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+  prefix: string = 'loras',
+): Promise<ModelListPathsResponse> {
+  const query = buildLoraListQuery(params)
+  const data = await client.get<{ paths?: unknown; total?: unknown }>(
+    modelApiUrl(prefix, 'list-paths'),
+    { query, signal },
+  )
+  const paths = Array.isArray(data?.paths)
+    ? data.paths.filter((path): path is string => typeof path === 'string' && Boolean(path))
+    : []
+  return {
+    paths,
+    total: typeof data?.total === 'number' ? data.total : paths.length,
+  }
 }
 
 export async function fetchFolderIndex(

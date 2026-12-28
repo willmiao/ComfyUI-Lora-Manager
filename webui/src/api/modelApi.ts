@@ -10,6 +10,7 @@ import type {
   LoraListParams,
   LoraMetadataResponse,
   LoraModel,
+  ModelListPathsResponse,
   ModelListResponse,
   PreviewSource,
   ScanResponse,
@@ -69,6 +70,8 @@ export interface ModelApi {
   readonly modelType: string
 
   list(params: LoraListParams, signal?: AbortSignal): Promise<ModelListResponse>
+  /** Every matching item key (file path, or recipe id for recipes) without card payloads. */
+  listPaths(params: LoraListParams, signal?: AbortSignal): Promise<ModelListPathsResponse>
   excludedList(
     opts?: { page?: number; pageSize?: number; search?: string; sortBy?: SortValue },
   ): Promise<{ items: LoraModel[]; total: number; total_pages: number; page: number }>
@@ -191,6 +194,8 @@ function buildModelApi(prefix: string): ModelApi {
 
     list: (params, signal) =>
       route(loraApi.fetchLoras, [params, undefined, signal], [prefix]) as Promise<ModelListResponse>,
+    listPaths: (params, signal) =>
+      route(loraApi.fetchModelListPaths, [params, undefined, signal], [prefix]) as Promise<ModelListPathsResponse>,
     excludedList: (opts = {}) =>
       route(
         loraApi.fetchExcludedLoras,

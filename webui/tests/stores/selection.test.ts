@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSelectionStore } from '@/stores/selection'
 
@@ -128,5 +128,46 @@ describe('selection store', () => {
     store.removeSelected(IDS[0])
     expect(store.selected).toEqual(IDS.slice(1, 3))
     expect(store.anchor).toBe(IDS[1])
+  })
+
+  it('selectAllMatching selects a lazy filter scope and resolves paths once', async () => {
+    const store = useSelectionStore()
+    store.enterBulk()
+    const loadPaths = vi.fn().mockResolvedValue(IDS)
+    store.selectAllMatching('key-a', 5, loadPaths)
+
+    expect(store.allMatching).toBe(true)
+    expect(store.scopeKey).toBe('key-a')
+    expect(store.count).toBe(5)
+    expect(store.isSelected('/m/unloaded.safetensors')).toBe(true)
+    expect(loadPaths).not.toHaveBeenCalled()
+
+    await expect(store.resolvePaths()).resolves.toEqual(IDS)
+    await expect(store.resolvePaths()).resolves.toEqual(IDS)
+    expect(loadPaths).toHaveBeenCalledTimes(1)
+
+    store.toggle(IDS[1])
+    expect(store.count).toBe(4)
+    expect(store.isSelected(IDS[1])).toBe(false)
+    await expect(store.resolvePaths()).resolves.toEqual([IDS[0], IDS[2], IDS[3], IDS[4]])
+
+    store.clear()
+    expect(store.allMatching).toBe(false)
+    expect(store.count).toBe(0)
+  })
+
+  it('exiting bulk or selecting explicit ids drops the all-matching scope', () => {
+    const store = useSelectionStore()
+    store.enterBulk()
+    store.selectAllMatching('key-a', 5, vi.fn().mockResolvedValue(IDS))
+    store.selectIds([IDS[0]], false)
+    expect(store.allMatching).toBe(false)
+    expect(store.selected).toEqual([IDS[0]])
+    expect(store.count).toBe(1)
+
+    store.selectAllMatching('key-b', 5, vi.fn().mockResolvedValue(IDS))
+    store.exitBulk()
+    expect(store.allMatching).toBe(false)
+    expect(store.count).toBe(0)
   })
 })

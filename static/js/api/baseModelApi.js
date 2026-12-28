@@ -106,6 +106,62 @@ export class BaseModelApiClient {
         }
     }
 
+    /**
+     * Lightweight key resolver for "Select all matching filters": fetches every
+     * matching file path without the card payloads. The Classic UI selection
+     * store is a Set of file paths, so this mirrors fetchModelsPage's filters
+     * exactly while keeping Ctrl+A independent of how many pages the scroller
+     * has loaded so far.
+     */
+    async fetchAllMatchingPaths() {
+        const pageState = this.getPageState();
+        try {
+            if (pageState.viewMode === 'excluded') {
+                const paths = [];
+                let page = 1;
+                let totalPages = 1;
+                do {
+                    const result = await this.fetchModelsPage(page, 100);
+                    for (const item of result.items || []) {
+                        if (item?.file_path) paths.push(item.file_path);
+                    }
+                    totalPages = Number(result.totalPages) || 0;
+                    if (!result.hasMore) break;
+                    page++;
+                } while (page <= totalPages && page <= 10000);
+                return { paths, total: paths.length };
+            }
+
+            const params = this._buildQueryParams({
+                page: 1,
+                page_size: 100,
+                sort_by: pageState.sortBy
+            }, pageState);
+
+            if (params === null) {
+                return { paths: [], total: 0 };
+            }
+
+            const endpoint = this.apiConfig.endpoints.listPaths;
+            const response = await fetch(`${endpoint}?${params}`);
+            if (!response.ok) {
+                throw new Error(`Failed to fetch ${this.apiConfig.config.displayName} paths: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            const paths = Array.isArray(data.paths)
+                ? data.paths.filter((path) => typeof path === 'string' && Boolean(path))
+                : [];
+            return {
+                paths,
+                total: typeof data.total === 'number' ? data.total : paths.length
+            };
+        } catch (error) {
+            console.error(`Error fetching all ${this.apiConfig.config.displayName} paths:`, error);
+            throw error;
+        }
+    }
+
     async cancelTask() {
         try {
             const endpoint = this.apiConfig.endpoints.cancelTask;

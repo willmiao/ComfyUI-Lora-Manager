@@ -117,7 +117,7 @@ import {
   modelListPrefixKey,
 } from '@/api/queryKeys'
 import { pageStorageKeys } from '@/lib/storageKeys'
-import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
+import type { FolderNode, LoraListParams, LoraModel, ModelListResponse, SortValue } from '@/api/types'
 import { useTaskStore } from '@/stores/tasks'
 import StartupMetadataPrompt from '@/features/startup/components/StartupMetadataPrompt.vue'
 import { fetchModelSources } from '@/api/lora'
@@ -185,7 +185,7 @@ import {
   readDetailModelQuery,
 } from './detailLink'
 import type { CardMenuActionId } from './modelActions'
-import { searchOptionsKey, useLibraryData } from './useLibraryData'
+import { listParamsFor, searchOptionsKey, useLibraryData } from './useLibraryData'
 import { useMasonryData } from './useMasonryData'
 import { useVirtualMasonry } from './useVirtualMasonry'
 import { useVirtualRows, type VirtualGridRow } from './useVirtualRows'
@@ -467,6 +467,104 @@ const modelByPath = computed(() => {
   const map = new Map<string, LoraModel>()
   for (const model of displayModels.value) map.set(model.file_path, model)
   return map
+})
+
+// ---------------------------------------------------------------------------
+// All-matching selection scope
+// ---------------------------------------------------------------------------
+let selectionScopeSpec: { key: string; params: LoraListParams } | null = null
+
+function makeSelectionScopeSpec(): { key: string; params: LoraListParams } {
+  const params = listParamsFor(filters.value, 1, ui.settings, ui.searchOptions)
+  return { key: `${apiPrefix}:${JSON.stringify(params)}`, params }
+}
+
+const selectionScopeKey = computed(() => {
+  const params = listParamsFor(filters.value, 1, ui.settings, ui.searchOptions)
+  return `${apiPrefix}:${JSON.stringify(params)}`
+})
+
+function fallbackModelForPath(filePath: string): LoraModel {
+  const fileName = filePath.split(/[\\/]/).pop() || filePath
+  const stem = fileName.replace(/\.[^.]+$/, '')
+  return {
+    file_path: filePath,
+    file_name: stem,
+    model_name: stem,
+    folder: '',
+  } as LoraModel
+}
+
+function selectAllMatching(): void {
+  if (!selection.bulkMode) selection.enterBulk()
+  const spec = makeSelectionScopeSpec()
+  selectionScopeSpec = spec
+  const allLoaded = total.value > 0 && loadedCount.value >= total.value
+  const loadedIds = allLoaded ? displayModels.value.map((model) => model.file_path) : null
+  selection.selectAllMatching(spec.key, total.value, async () => {
+    if (loadedIds) return loadedIds
+    const result = await modelApi.listPaths(spec.params)
+    return result.paths
+  })
+}
+
+async function resolveSelectionPaths(): Promise<string[]> {
+  try {
+    return await selection.resolvePaths()
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.bulk.selectionResolveFailed', {}))
+    return []
+  }
+}
+
+async function fetchAllMatchingModels(spec: { key: string; params: LoraListParams }): Promise<LoraModel[]> {
+  const pageSize = 100
+  const first = await modelApi.list({ ...spec.params, page: 1, page_size: pageSize })
+  const totalPages = first.total_pages || Math.ceil((first.total || 0) / pageSize)
+  const out: LoraModel[] = [...first.items]
+  const pageNumbers: number[] = []
+  for (let page = 2; page <= totalPages; page++) pageNumbers.push(page)
+  for (let i = 0; i < pageNumbers.length; i += 6) {
+    const chunk = pageNumbers.slice(i, i + 6)
+    const responses = await Promise.all(
+      chunk.map((page) =>
+        modelApi.list({ ...spec.params, page, page_size: pageSize }),
+      ),
+    )
+    for (const response of responses) out.push(...response.items)
+  }
+  const seen = new Set<string>()
+  return out.filter((model) => {
+    if (!model?.file_path || seen.has(model.file_path)) return false
+    seen.add(model.file_path)
+    return true
+  })
+}
+
+async function resolveSelectionModels(): Promise<LoraModel[]> {
+  const paths = await resolveSelectionPaths()
+  if (!paths.length) return []
+  const byPath = new Map<string, LoraModel>()
+  for (const model of displayModels.value) byPath.set(model.file_path, model)
+  for (const [key, model] of selectedModelCache.entries()) {
+    if (!byPath.has(key)) byPath.set(key, model)
+  }
+  const missing = paths.some((path) => !byPath.has(path))
+  if (missing && selection.allMatching && selectionScopeSpec && selectionScopeSpec.key === selection.scopeKey) {
+    try {
+      const all = await fetchAllMatchingModels(selectionScopeSpec)
+      for (const model of all) byPath.set(model.file_path, model)
+    } catch (error) {
+      toast.error((error as Error)?.message || t('webui.bulk.selectionResolveFailed', {}))
+    }
+  }
+  return paths.map((path) => byPath.get(path) || fallbackModelForPath(path))
+}
+
+watch(selectionScopeKey, (key) => {
+  if (selection.allMatching && selection.scopeKey !== key) {
+    selection.clear()
+  }
 })
 
 // Cache snapshots ONLY for selected items (never every browsed model), so memory
@@ -2606,7 +2704,7 @@ async function onToggleWildcardCard(model: LoraModel): Promise<void> {
 }
 
 async function onBulkSetWildcardActive(active: boolean): Promise<void> {
-  const paths = [...selection.selected]
+  const paths = await resolveSelectionPaths()
   if (!paths.length) return
   try {
     await bulkSetWildcardsActive(paths, active)
@@ -2723,12 +2821,22 @@ function onToggleFavorite(model: LoraModel): void {
 const selectedAllFavorited = computed(
   () =>
     selection.count > 0 &&
-    selection.selected.every((p) => Boolean(favoriteOverrides[p] ?? modelByPath.value.get(p)?.favorite)),
+    (selection.allMatching
+      ? Boolean(filters.value.favoritesOnly)
+      : selection.selected.every((p) => Boolean(favoriteOverrides[p] ?? modelByPath.value.get(p)?.favorite))),
 )
 const selectedFavoritedCount = computed(
-  () => selection.selected.filter((p) => Boolean(favoriteOverrides[p] ?? modelByPath.value.get(p)?.favorite)).length,
+  () =>
+    selection.allMatching
+      ? (filters.value.favoritesOnly ? selection.count : 0)
+      : selection.selected.filter((p) => Boolean(favoriteOverrides[p] ?? modelByPath.value.get(p)?.favorite)).length,
 )
 const bulkFavoriteLabel = computed(() => {
+  if (selection.allMatching) {
+    return filters.value.favoritesOnly
+      ? t('loras.bulkOperations.unfavorite', {})
+      : t('loras.bulkOperations.setFavorite', {})
+  }
   if (selectedAllFavorited.value) return t('loras.bulkOperations.unfavorite', {})
   if (selectedFavoritedCount.value > 0) {
     return t('loras.bulkOperations.setFavoriteCount', {
@@ -2741,14 +2849,18 @@ const bulkFavoriteLabel = computed(() => {
 
 async function onBulkFavorite(): Promise<void> {
   if (bulkFavoriteBusy.value || !selection.count) return
+  const scoped = selection.allMatching
   const next = !selectedAllFavorited.value
-  const paths = [...selection.selected]
+  const paths = await resolveSelectionPaths()
+  if (!paths.length) return
   bulkFavoriteBusy.value = true
   const previousOverrides: Record<string, boolean | undefined> = {}
-  for (const p of paths) {
-    previousOverrides[p] = favoriteOverrides[p]
-    favoriteOverrides[p] = next
-    pendingFavorites.add(p)
+  if (!scoped) {
+    for (const p of paths) {
+      previousOverrides[p] = favoriteOverrides[p]
+      favoriteOverrides[p] = next
+      pendingFavorites.add(p)
+    }
   }
 
   const summary = await taskStore.runBulkTask({
@@ -2760,11 +2872,13 @@ async function onBulkFavorite(): Promise<void> {
       await modelApi.saveMetadata(p, { favorite: next })
     },
   })
-  for (const p of paths) {
-    pendingFavorites.delete(p)
-    if (summary.failedItems.includes(p)) {
-      if (previousOverrides[p] === undefined) delete favoriteOverrides[p]
-      else favoriteOverrides[p] = previousOverrides[p]
+  if (!scoped) {
+    for (const p of paths) {
+      pendingFavorites.delete(p)
+      if (summary.failedItems.includes(p)) {
+        if (previousOverrides[p] === undefined) delete favoriteOverrides[p]
+        else favoriteOverrides[p] = previousOverrides[p]
+      }
     }
   }
   bulkFavoriteBusy.value = false
@@ -2796,13 +2910,17 @@ const hiddenSelectedCount = computed(() => {
   }
   return count
 })
-const allLoadedSelected = computed(
-  () => displayModels.value.length > 0 && displayModels.value.every((model) => selection.isSelected(model.file_path)),
-)
-
-function selectAllLoaded(): void {
-  selection.selectAllLoaded(displayModels.value.map((model) => model.file_path))
-}
+const allMatchingSelected = computed(() => {
+  if (total.value <= 0) return false
+  if (selection.allMatching) {
+    return selection.count === selection.scopeCount
+  }
+  return (
+    loadedCount.value >= total.value &&
+    displayModels.value.length > 0 &&
+    displayModels.value.every((model) => selection.isSelected(model.file_path))
+  )
+})
 
 function openBulkActionsMenu(event: MouseEvent): void {
   const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
@@ -2861,6 +2979,7 @@ const bulkMenuItems = computed<ContextMenuActionItem[]>(() => {
 })
 
 const selectedSkipCounts = computed(() => {
+  if (selection.allMatching) return { skip: 0, known: 0 }
   let skip = 0
   let known = 0
   for (const p of selection.selected) {
@@ -2873,18 +2992,61 @@ const selectedSkipCounts = computed(() => {
   return { skip, known }
 })
 
-function selectedModelsWithFallback(): LoraModel[] {
-  return selection.selected.map((p) => {
+function modelsFromPathsWithFallback(paths: string[]): LoraModel[] {
+  return paths.map((p) => {
     const existing = modelByPath.value.get(p) || selectedModelCache.get(p)
     if (existing) return existing
-    const fileName = p.split('/').pop() || p
-    return {
-      file_path: p,
-      file_name: fileName.replace(/\.[^.]+$/, ''),
-      model_name: fileName.replace(/\.[^.]+$/, ''),
-      folder: '',
-    } as LoraModel
+    return fallbackModelForPath(p)
   })
+}
+
+function selectedModelsWithFallback(): LoraModel[] {
+  return modelsFromPathsWithFallback(selection.selected)
+}
+
+async function runBulkLoopFromSelection(
+  title: string,
+  worker: (path: string) => Promise<unknown>,
+): Promise<void> {
+  const paths = await resolveSelectionPaths()
+  if (!paths.length) return
+  await runBulkLoop(title, paths, worker)
+}
+
+async function openBulkMoveFromSelection(): Promise<void> {
+  const paths = await resolveSelectionPaths()
+  if (paths.length) openMoveDialog(paths)
+}
+
+async function openBulkDeleteFromSelection(): Promise<void> {
+  const paths = await resolveSelectionPaths()
+  if (!paths.length) return
+  openConfirmDialog('bulk-delete', modelsFromPathsWithFallback(paths), paths)
+}
+
+async function onBulkEnrichFromSelection(): Promise<void> {
+  const models = await resolveSelectionModels()
+  if (models.length) onRequestEnrichModels(models)
+}
+
+async function onBulkSendFromSelection(mode: 'append' | 'replace'): Promise<void> {
+  const models = await resolveSelectionModels()
+  if (!models.length) return
+  await sendModelsToWorkflow(models, mode, undefined, () => selection.exitBulk())
+}
+
+async function onBulkCopyAllFromSelection(): Promise<void> {
+  const selected = await resolveSelectionModels()
+  if (!selected.length) return
+  const joined =
+    profile.sendKind === 'lora'
+      ? selected.map((m) => buildLoraSyntax(m, ui.settings)).join(', ')
+      : selected.map((m) => buildModelCopyPayload(m, profile, ui.settings).text).filter(Boolean).join('\n')
+  if (!joined) return
+  const msg = isRecipeLibrary.value || apiPrefix === 'loras'
+    ? t('webui.bulk.copiedAll', {})
+    : t(buildModelCopyPayload(selected[0]!, profile, ui.settings).messageKey, {})
+  void copyWithToast(joined, msg)
 }
 
 function onBulkMenuSelect(id: string): void {
@@ -2898,25 +3060,25 @@ function onBulkMenuSelect(id: string): void {
       void onBulkSetWildcardActive(false)
       break
     case 'bulk-enrich-ai':
-      onRequestEnrichModels(selectedModelsWithFallback())
+      void onBulkEnrichFromSelection()
       break
   case 'bulk-tags':
       openBulkTagsDialog()
       break
     case 'bulk-rematch':
-      openBulkRematchDialog()
+      void openBulkRematchDialog()
       break
     case 'bulk-reimport':
       void onBulkReimportRecipes()
       break
     case 'bulk-download-missing-loras':
-      openBulkDownloadMissingDialog()
+      void openBulkDownloadMissingDialog()
       break
     case 'bulk-favorite':
       void onBulkFavorite()
       break
     case 'bulk-move':
-      openMoveDialog([...selection.selected])
+      void openBulkMoveFromSelection()
       break
     case 'bulk-base-model':
       openBaseModelDialog()
@@ -2927,46 +3089,42 @@ function onBulkMenuSelect(id: string): void {
       bulkRatingPop.open = true
       break
     case 'bulk-send-append':
-      void sendModelsToWorkflow(selectedModelsWithFallback(), 'append', undefined, () => selection.exitBulk())
+      void onBulkSendFromSelection('append')
       break
     case 'bulk-send-replace':
-      void sendModelsToWorkflow(selectedModelsWithFallback(), 'replace', undefined, () => selection.exitBulk())
+      void onBulkSendFromSelection('replace')
       break
     case 'bulk-copy-all': {
-      const selected = selectedModelsWithFallback()
-      const joined =
-        profile.sendKind === 'lora'
-          ? selected.map((m) => buildLoraSyntax(m, ui.settings)).join(', ')
-          : selected.map((m) => buildModelCopyPayload(m, profile, ui.settings).text).filter(Boolean).join('\n')
-      if (joined) {
-        const msg = isRecipeLibrary.value || apiPrefix === 'loras'
-          ? t('webui.bulk.copiedAll', {})
-          : t(buildModelCopyPayload(selected[0]!, profile, ui.settings).messageKey, {})
-        void copyWithToast(joined, msg)
-      }
+      void onBulkCopyAllFromSelection()
       break
     }
     case 'bulk-refresh':
-      void runBulkLoop(t('webui.tasks.titleRefreshMetadata', {}), selection.selected.map((p) => p), (p) => modelApi.fetchMetadataRefresh(p))
+      void runBulkLoopFromSelection(t('webui.tasks.titleRefreshMetadata', {}), (p) => modelApi.fetchMetadataRefresh(p))
       break
     case 'bulk-check-updates':
       void onBulkCheckUpdates()
       break
     case 'bulk-skip-refresh':
-      void runBulkLoop(t('webui.tasks.titleSkipRefreshMetadata', {}), [...selection.selected], (p) =>
+      void runBulkLoopFromSelection(t('webui.tasks.titleSkipRefreshMetadata', {}), (p) =>
         modelApi.saveMetadata(p, { skip_metadata_refresh: true }).then(() => undefined),
       )
       break
     case 'bulk-resume-refresh':
-      void runBulkLoop(t('webui.tasks.titleResumeRefreshMetadata', {}), [...selection.selected], (p) =>
+      void runBulkLoopFromSelection(t('webui.tasks.titleResumeRefreshMetadata', {}), (p) =>
         modelApi.saveMetadata(p, { skip_metadata_refresh: false }).then(() => undefined),
       )
       break
     case 'bulk-auto-organize':
-      openAutoOrganizeModal([...selection.selected])
+      void (async () => {
+        const paths = await resolveSelectionPaths()
+        if (paths.length) openAutoOrganizeModal(paths)
+      })()
       break
     case 'bulk-apply-template':
-      filenameDialogScope.value = [...selection.selected]
+      void (async () => {
+        const paths = await resolveSelectionPaths()
+        if (paths.length) filenameDialogScope.value = paths
+      })()
       break
     case 'bulk-examples-missing':
       void onBulkDownloadExamples(false)
@@ -2974,11 +3132,8 @@ function onBulkMenuSelect(id: string): void {
     case 'bulk-examples-force':
       void onBulkDownloadExamples(true)
       break
-    case 'bulk-clear-selection':
-      selection.clear()
-      break
     case 'bulk-delete':
-      openConfirmDialog('bulk-delete', selectedModelsWithFallback(), [...selection.selected])
+      void openBulkDeleteFromSelection()
       break
   }
 }
@@ -3015,15 +3170,17 @@ async function runBulkLoop(
 }
 
 /* Recipe bulk operations (classic BulkContextMenu parity) */
-function selectedRecipesForBulk(): RecipeSummary[] {
-  const out: RecipeSummary[] = []
-  for (const id of selection.selected) {
-    const model = modelByPath.value.get(id) || selectedModelCache.get(id)
+async function resolveSelectedRecipesForBulk(): Promise<RecipeSummary[]> {
+  const models = await resolveSelectionModels()
+  return models.map((model) => {
     const recipe = recipeFromModel(model)
-    if (recipe?.id) out.push(recipe)
-    else out.push({ id, title: model?.model_name || id, loras: [] } as unknown as RecipeSummary)
-  }
-  return out
+    if (recipe?.id) return recipe
+    return {
+      id: model.file_path,
+      title: model.model_name || model.file_path,
+      loras: [],
+    } as unknown as RecipeSummary
+  })
 }
 
 async function invalidateRecipeCaches(): Promise<void> {
@@ -3045,9 +3202,11 @@ const bulkRematchSummary = reactive({
   summary: null as RematchSummaryData | null,
 })
 
-function openBulkRematchDialog(): void {
+async function openBulkRematchDialog(): Promise<void> {
   if (!selection.count) return
-  bulkRematchOptions.ids = [...selection.selected]
+  const ids = await resolveSelectionPaths()
+  if (!ids.length) return
+  bulkRematchOptions.ids = ids
   bulkRematchOptions.relaxed = false
   bulkRematchOptions.busy = false
   bulkRematchSummary.summary = null
@@ -3088,7 +3247,7 @@ const reimportBulkBusy = ref(false)
 
 async function onBulkReimportRecipes(): Promise<void> {
   if (reimportBulkBusy.value || !selection.count) return
-  const recipes = selectedRecipesForBulk()
+  const recipes = await resolveSelectedRecipesForBulk()
   if (!recipes.length) return
   const total = recipes.length
   reimportBulkBusy.value = true
@@ -3118,9 +3277,9 @@ const bulkDownloadMissing = reactive({
   previewNames: [] as string[],
 })
 
-function openBulkDownloadMissingDialog(): void {
+async function openBulkDownloadMissingDialog(): Promise<void> {
   if (!selection.count) return
-  const recipes = selectedRecipesForBulk()
+  const recipes = await resolveSelectedRecipesForBulk()
   const stats = collectRecipeMissingLoraStats(recipes)
   if (stats.uniqueCount === 0) {
     toast.info(t('toast.recipes.noMissingLorasInSelection', {}))
@@ -3161,9 +3320,11 @@ async function onBulkTagsApply(payload: { mode: 'append' | 'replace'; tags: stri
   if (!payload.tags.length || bulkTagsBusy.value) return
   bulkTagsBusy.value = true
   try {
+    const paths = await resolveSelectionPaths()
+    if (!paths.length) return
     await runBulkLoop(
       payload.mode === 'replace' ? t('webui.tasks.titleReplacingTags', {}) : t('webui.tasks.titleAddingTags', {}),
-      [...selection.selected],
+      paths,
       (p) =>
         payload.mode === 'replace'
           ? modelApi.saveMetadata(p, { tags: payload.tags }).then(() => undefined)
@@ -3330,7 +3491,7 @@ async function onBaseModelApply(name: string): Promise<void> {
   if (!name.trim()) return
   baseModelDialog.busy = true
   try {
-    await runBulkLoop(t('webui.tasks.titleSettingBaseModel', {}), [...selection.selected], (p) =>
+    await runBulkLoopFromSelection(t('webui.tasks.titleSettingBaseModel', {}), (p) =>
       modelApi.saveMetadata(p, { base_model: name }).then(() => undefined),
     )
     baseModelDialog.open = false
@@ -3344,7 +3505,7 @@ const bulkRatingPop = reactive({ open: false, x: 0, y: 0 })
 
 async function onBulkRatingSelect(level: number): Promise<void> {
   bulkRatingPop.open = false
-  await runBulkLoop(t('webui.tasks.titleSettingContentRating', {}), [...selection.selected], (p) =>
+  await runBulkLoopFromSelection(t('webui.tasks.titleSettingContentRating', {}), (p) =>
     modelApi.saveMetadata(p, { preview_nsfw_level: level }).then(() => undefined),
   )
 }
@@ -3354,7 +3515,7 @@ const bulkRatingValues = computed(() =>
 )
 
 async function onBulkCheckUpdates(): Promise<void> {
-  const ids = selectedModelsWithFallback()
+  const ids = (await resolveSelectionModels())
     .map((m) => m.civitai?.modelId || m.civitai?.model_id || (typeof m.civitai?.id === 'number' ? undefined : undefined))
     .filter((id): id is number => typeof id === 'number' && id > 0)
   if (!ids.length) {
@@ -3396,7 +3557,7 @@ async function onBulkDownloadExamples(force = false): Promise<void> {
     toast.warning(t('webui.detail.noExamplePathHint', {}))
     return
   }
-  const hashes = selectedModelsWithFallback()
+  const hashes = (await resolveSelectionModels())
     .map((m) => m.sha256 || '')
     .filter(Boolean)
   if (!hashes.length) {
@@ -3447,8 +3608,7 @@ function openConfirmDialog(
 }
 
 function openBulkDeleteConfirm(): void {
-  if (!selection.count) return
-  openConfirmDialog('bulk-delete', selectedModelsWithFallback(), [...selection.selected])
+  void openBulkDeleteFromSelection()
 }
 
 async function onConfirmAction(): Promise<void> {
@@ -3980,7 +4140,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
   if (modifier && key === 'a') {
     event.preventDefault()
     if (!selection.bulkMode) selection.enterBulk()
-    selectAllLoaded()
+    selectAllMatching()
     return
   }
 
@@ -4364,13 +4524,13 @@ function clearFilters(): void {
               <button
                 type="button"
                 class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-label text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
-                :disabled="displayModels.length === 0 || allLoadedSelected"
-                :title="allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount })"
+                :disabled="total === 0 || allMatchingSelected"
+                :title="allMatchingSelected ? t('webui.bulk.allMatchingSelected', { count: selection.count }) : t('webui.bulk.selectAllMatching', { count: total })"
                 data-testid="bulk-select-all"
-                @click="selectAllLoaded"
+                @click="selectAllMatching"
               >
                 <Check :size="12" :stroke-width="1.8" aria-hidden="true" />
-                {{ allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount }) }}
+                {{ allMatchingSelected ? t('webui.bulk.allMatchingSelected', { count: selection.count }) : t('webui.bulk.selectAllMatching', { count: total }) }}
               </button>
               <button
                 v-if="selection.count > 0"
@@ -4960,6 +5120,8 @@ function clearFilters(): void {
                   :bulk-mode="selection.bulkMode"
                   :selected="selection.isSelected(cell.model.file_path)"
                   :bulk-selected-paths="selection.selected"
+                  :bulk-all-matching="selection.allMatching"
+                  :bulk-selection-count="selection.count"
                   :favorite-pending="pendingFavorites.has(cell.model.file_path)"
                   :eager="cell.index < 10"
                   :recipe-layout="isRecipeLibrary ? recipeLayout : 'grid'"
@@ -5012,6 +5174,8 @@ function clearFilters(): void {
                 :bulk-mode="selection.bulkMode"
                 :selected="selection.isSelected(entry.model.file_path)"
                 :bulk-selected-paths="selection.selected"
+                :bulk-all-matching="selection.allMatching"
+                :bulk-selection-count="selection.count"
                 :favorite-pending="pendingFavorites.has(entry.model.file_path)"
                 recipe-layout="masonry"
                 :excluded="false"

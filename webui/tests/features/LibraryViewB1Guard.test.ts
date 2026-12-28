@@ -14,6 +14,7 @@ import { useToastStore } from '@/stores/toasts'
 
 const api = vi.hoisted(() => ({
   fetchLoras: vi.fn(),
+  fetchModelListPaths: vi.fn(),
   fetchLoraDetails: vi.fn(),
   fetchExampleImageFiles: vi.fn(),
   fetchFolderIndex: vi.fn(),
@@ -226,6 +227,30 @@ describe('Batch 1 LibraryView guards', () => {
     await settle(15)
     expect(selection.bulkMode).toBe(true)
     expect(selection.count).toBeGreaterThan(0)
+  })
+
+  it('Ctrl+A selects all matching filters beyond loaded pages and resolves paths lazily on action', async () => {
+    const allPaths = Array.from({ length: 120 }, (_, index) => `/m/model-${index}.safetensors`)
+    api.fetchLoras.mockResolvedValue({ items: [ALPHA, BETA], total: 120, page: 1, page_size: 60, total_pages: 2 })
+    api.fetchModelListPaths.mockResolvedValue({ paths: allPaths, total: 120 })
+    await mountLibrary()
+    const selection = useSelectionStore()
+
+    keydown('a', { ctrlKey: true })
+    await settle(15)
+    expect(selection.allMatching).toBe(true)
+    expect(selection.count).toBe(120)
+    expect(api.fetchModelListPaths).not.toHaveBeenCalled()
+    expect((q('bulk-select-all') as HTMLButtonElement).disabled).toBe(true)
+
+    q('bulk-actions-trigger').click()
+    await settle(5)
+    q('bulk-menu-bulk-delete').click()
+    await settle(20)
+    expect(api.fetchModelListPaths).toHaveBeenCalledTimes(1)
+    q('model-confirm-accept').click()
+    await settle(20)
+    expect(api.bulkDeleteModelsByPath).toHaveBeenCalledWith(allPaths)
   })
 
   it('blocks background shortcuts and handles Escape in Duplicates mode', async () => {

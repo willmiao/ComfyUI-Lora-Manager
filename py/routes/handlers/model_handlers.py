@@ -329,6 +329,33 @@ class ModelListingHandler:
             )
             return web.json_response({"error": str(exc)}, status=500)
 
+    async def get_model_paths(self, request: web.Request) -> web.Response:
+        """Return every file path matching the current filters.
+
+        Used by the New UI "select all matching filters" bulk selection so it can
+        resolve the selected set lazily without loading card payloads.
+        """
+        start_time = time.perf_counter()
+        try:
+            params = self._parse_common_params(request)
+            result = await self._service.get_paginated_data(**params, paths_only=True)
+            paths = result.get("paths", [])
+            self._logger.debug(
+                "Request for %s/list-paths took %.3fs (%d paths)",
+                self._service.model_type,
+                time.perf_counter() - start_time,
+                len(paths),
+            )
+            return web.json_response({"paths": paths, "total": len(paths)})
+        except Exception as exc:
+            self._logger.error(
+                "Error retrieving %s paths: %s",
+                self._service.model_type,
+                exc,
+                exc_info=True,
+            )
+            return web.json_response({"error": str(exc)}, status=500)
+
     async def get_excluded_models(self, request: web.Request) -> web.Response:
         start_time = time.perf_counter()
         try:
@@ -4329,6 +4356,7 @@ class ModelHandlerSet:
         return {
             "handle_models_page": self.page_view.handle,
             "get_models": self.listing.get_models,
+            "get_model_paths": self.listing.get_model_paths,
             "get_excluded_models": self.listing.get_excluded_models,
             "delete_model": self.management.delete_model,
             "exclude_model": self.management.exclude_model,

@@ -305,7 +305,7 @@ describe('LibraryView recipe bulk context menu parity', () => {
     })
   })
 
-  it('runs bulk native re-import for selected recipes and supports clear selection item', async () => {
+  it('runs bulk native re-import for selected recipes and omits clear from the bulk menu', async () => {
     await mountRecipes()
     const sel = useSelectionStore()
     sel.enterBulk()
@@ -321,13 +321,14 @@ describe('LibraryView recipe bulk context menu parity', () => {
     expect(httpMocks.post).toHaveBeenCalledWith('/api/lm/recipe/r2/reimport', { body: {} })
     expect(sel.bulkMode).toBe(false)
 
-    // Re-enter bulk and verify Clear selection item.
+    // Clear lives in the bulk toolbar, not the bulk context menu.
     sel.enterBulk()
     sel.selectIds(['r1'], false)
     await settle(10)
     rightClick(document.body.querySelector('[data-file-path="r1"]')!)
     await settle(10)
-    q('bulk-menu-bulk-clear-selection')!.click()
+    expect(q('bulk-menu-bulk-clear-selection')).toBeNull()
+    q('bulk-clear-selection-top')!.click()
     await settle(10)
     expect(sel.count).toBe(0)
   })

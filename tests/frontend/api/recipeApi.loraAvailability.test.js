@@ -26,7 +26,7 @@ vi.mock('../../../static/js/utils/infiniteScroll.js', () => ({
     recreateVirtualScroll: vi.fn(),
 }));
 
-import { fetchRecipesPage } from '../../../static/js/api/recipeApi.js';
+import { fetchAllRecipePaths, fetchRecipesPage } from '../../../static/js/api/recipeApi.js';
 
 function makePageState(loraAvailability) {
     return {
@@ -96,5 +96,25 @@ describe('fetchRecipesPage lora_availability param', () => {
         const url = global.fetch.mock.calls[0][0];
         const params = new URL(url, 'http://localhost').searchParams;
         expect(params.get('lora_availability')).toBeNull();
+    });
+
+    it('fetchAllRecipePaths queries list-paths with key=file_path and active filters', async () => {
+        getCurrentPageStateMock.mockReturnValue(makePageState(['missing']));
+        global.fetch = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({ paths: ['/recipes/a.webp', '/recipes/b.webp'], total: 2 }),
+        });
+
+        const result = await fetchAllRecipePaths();
+
+        expect(result).toEqual({
+            paths: ['/recipes/a.webp', '/recipes/b.webp'],
+            total: 2,
+        });
+        const url = global.fetch.mock.calls[0][0];
+        expect(url.startsWith('/api/lm/recipes/list-paths?')).toBe(true);
+        const params = new URL(url, 'http://localhost').searchParams;
+        expect(params.get('key')).toBe('file_path');
+        expect(params.get('lora_availability')).toBe('missing');
     });
 });

@@ -49,7 +49,9 @@ export function useFolderDragMove(options: UseFolderDragMoveOptions) {
   const dropTargetRel = ref<string | null>(null)
   const folderMoveBusy = ref(false)
   const dragActive = computed(() => cardDragSession.active)
-  const dragPathCount = computed(() => cardDragSession.paths.length)
+  const dragPathCount = computed(() =>
+    cardDragSession.allMatching ? cardDragSession.count : cardDragSession.paths.length,
+  )
 
   let dragExpandTimer: ReturnType<typeof setTimeout> | null = null
   let dragExpandPath: string | null = null
@@ -136,7 +138,11 @@ export function useFolderDragMove(options: UseFolderDragMoveOptions) {
   }
 
   function isCardDragEvent(event: DragEvent): boolean {
-    return cardDragSession.active && cardDragSession.paths.length > 0 && !folderMoveBusy.value
+    return (
+      cardDragSession.active &&
+      (cardDragSession.paths.length > 0 || cardDragSession.allMatching) &&
+      !folderMoveBusy.value
+    )
   }
 
   function onRailDragEnter(event: DragEvent): void {
@@ -193,7 +199,7 @@ export function useFolderDragMove(options: UseFolderDragMoveOptions) {
   }
 
   function onRailDrop(event: DragEvent): void {
-    if (!cardDragSession.active || !cardDragSession.paths.length) return
+    if (!cardDragSession.active || (!cardDragSession.paths.length && !cardDragSession.allMatching)) return
     const rel = folderRelFromEventTarget(event.target)
     if (rel === null) return
 
@@ -205,10 +211,27 @@ export function useFolderDragMove(options: UseFolderDragMoveOptions) {
     const targetRel = rel
     const pathsSnapshot = [...cardDragSession.paths]
     const fromBulkSnapshot = cardDragSession.fromBulk
+    const allMatchingSnapshot = cardDragSession.allMatching
 
     endCardDragSession()
     resetFolderDragVisuals()
-    void performFolderDrop(targetRel, pathsSnapshot, fromBulkSnapshot)
+    if (allMatchingSnapshot) {
+      void (async () => {
+        let resolvedPaths: string[] = []
+        try {
+          resolvedPaths = await selection.resolvePaths()
+        } catch {
+          resolvedPaths = []
+        }
+        if (!resolvedPaths.length) {
+          toast.error(t('webui.bulk.selectionResolveFailed', {}))
+          return
+        }
+        await performFolderDrop(targetRel, resolvedPaths, fromBulkSnapshot)
+      })()
+    } else {
+      void performFolderDrop(targetRel, pathsSnapshot, fromBulkSnapshot)
+    }
   }
 
   watch(

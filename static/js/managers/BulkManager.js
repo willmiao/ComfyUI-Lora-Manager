@@ -43,6 +43,12 @@ export class BulkManager {
         // toggleCardSelection, cleared in clearSelection.
         this.bulkAnchorFilepath = null;
 
+        // Raw item snapshots for selected paths when an action needs model /
+        // recipe fields that are not on the virtualized cards (Classic Ctrl+A
+        // can select results beyond the loaded pages). Filled lazily.
+        this.selectionItemsCache = new Map();
+        this.selectAllRequestId = 0;
+
         // Bulk base model picker state
         this.bulkBaseModelPicker = null;
         this.bulkBaseModelValue = '';
@@ -437,6 +443,8 @@ export class BulkManager {
             card.classList.remove('selected');
         });
         state.selectedModels.clear();
+        this.selectionItemsCache.clear();
+        this.selectAllRequestId++;
         this.bulkAnchorFilepath = null;
 
         // Update context menu header if visible
@@ -483,13 +491,13 @@ export class BulkManager {
         if (labelElement) labelElement.textContent = label;
     }
 
-    toggleSelectAllVisibleModels() {
+    async toggleSelectAllVisibleModels() {
         if (!state.bulkMode) return;
 
         if (this.areAllVisibleModelsSelected()) {
             this.clearSelection();
         } else {
-            this.selectAllVisibleModels();
+            await this.selectAllVisibleModels();
         }
     }
 
@@ -600,6 +608,156 @@ export class BulkManager {
             }
             return pageState.metadataCache;
         }
+    }
+
+    getSelectionItemsCache() {
+        if (!this.selectionItemsCache) {
+            this.selectionItemsCache = new Map();
+        }
+        return this.selectionItemsCache;
+    }
+
+    cacheMetadataFromItem(item) {
+        if (!item?.file_path) return;
+        const metadataCache = this.getMetadataCache();
+        const existing = metadataCache.get(item.file_path) || {};
+        const modelId = this.parseModelId(
+            item?.civitai?.modelId ?? item?.civitai?.model_id ?? item?.modelId
+        );
+        const updated = {
+            ...existing,
+            fileName: item.file_name || existing.fileName || '',
+            folder: item.folder ?? existing.folder ?? '',
+            usageTips: item.usage_tips ?? existing.usageTips ?? '{}',
+            modelName:
+                item.model_name ||
+                item.name ||
+                item.title ||
+                existing.modelName ||
+                item.file_name ||
+                '',
+            ...(modelId !== null ? { modelId } : {}),
+            ...(item.sha256 ? { sha256: item.sha256 } : {}),
+            ...(typeof item.favorite === 'boolean' ? { favorite: item.favorite } : {}),
+            ...(typeof item.skip_metadata_refresh === 'boolean'
+                ? { skipMetadataRefresh: item.skip_metadata_refresh }
+                : {}),
+            ...(item.preview_nsfw_level !== undefined
+                ? { nsfwLevel: item.preview_nsfw_level }
+                : {}),
+        };
+        metadataCache.set(item.file_path, updated);
+    }
+
+    async fetchAllMatchingPaths() {
+        if (state.currentPageType === 'recipes') {
+            const { fetchAllRecipePaths } = await import('../api/recipeApi.js');
+            return fetchAllRecipePaths();
+        }
+        const apiClient = getModelApiClient();
+        if (typeof apiClient?.fetchAllMatchingPaths !== 'function') {
+            throw new Error('Current model client cannot resolve all matching paths');
+        }
+        return apiClient.fetchAllMatchingPaths();
+    }
+
+    async fetchAllMatchingItems() {
+        const pageSize = 100;
+        const items = [];
+        if (state.currentPageType === 'recipes') {
+            const { fetchRecipesPage } = await import('../api/recipeApi.js');
+            let page = 1;
+            let totalPages = 1;
+            do {
+                const result = await fetchRecipesPage(page, pageSize);
+                items.push(...(result.items || []));
+                totalPages = Number(result.totalPages) || 0;
+                if (!result.hasMore) break;
+                page++;
+            } while (page <= totalPages && page <= 10000);
+            return items;
+        }
+
+        const apiClient = getModelApiClient();
+        let page = 1;
+        let totalPages = 1;
+        do {
+            const result = await apiClient.fetchModelsPage(page, pageSize);
+            items.push(...(result.items || []));
+            totalPages = Number(result.totalPages) || 0;
+            if (!result.hasMore) break;
+            page++;
+        } while (page <= totalPages && page <= 10000);
+        return items;
+    }
+
+    /**
+     * Lazily load raw item metadata for the current selection. Explicit clicks
+     * usually already have metadata cached; selections resolved by Ctrl+A only
+     * have paths until an action needs model fields.
+     */
+    async hydrateSelectionItems() {
+        const selectedPaths = Array.from(state.selectedModels);
+        const itemsCache = this.getSelectionItemsCache();
+        if (!selectedPaths.length) return itemsCache;
+
+        for (const item of state.virtualScroller?.items || []) {
+            if (item?.file_path && state.selectedModels.has(item.file_path)) {
+                itemsCache.set(item.file_path, item);
+            }
+        }
+
+        if (selectedPaths.some((path) => !itemsCache.has(path))) {
+            try {
+                const fetchedItems = await this.fetchAllMatchingItems();
+                for (const item of fetchedItems) {
+                    if (item?.file_path && state.selectedModels.has(item.file_path)) {
+                        itemsCache.set(item.file_path, item);
+                        this.cacheMetadataFromItem(item);
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading selected item metadata:', error);
+                showToast('webui.bulk.selectionResolveFailed', {}, 'error');
+            }
+        }
+
+        for (const path of selectedPaths) {
+            const item = itemsCache.get(path);
+            if (item) this.cacheMetadataFromItem(item);
+        }
+        return itemsCache;
+    }
+
+    async collectSelectedExampleHashes() {
+        const itemsCache = await this.hydrateSelectionItems();
+        const metadataCache = this.getMetadataCache();
+        const hashes = new Set();
+        for (const filePath of state.selectedModels) {
+            const item = itemsCache.get(filePath);
+            const metadata = metadataCache.get(filePath);
+            const escapedPath = this.escapeAttributeValue(filePath);
+            const card = document.querySelector(`.model-card[data-filepath="${escapedPath}"]`);
+            const hash = item?.sha256 || metadata?.sha256 || card?.dataset?.sha256 || '';
+            if (hash) hashes.add(hash);
+        }
+        return [...hashes];
+    }
+
+    async collectSelectedRecipeItems() {
+        const itemsCache = await this.hydrateSelectionItems();
+        const selectedRecipes = [];
+        const seen = new Set();
+        for (const filePath of state.selectedModels) {
+            const escapedPath = this.escapeAttributeValue(filePath);
+            const card = document.querySelector(`.model-card[data-filepath="${escapedPath}"]`);
+            const item = itemsCache.get(filePath) || card?.recipeData || null;
+            if (item && !seen.has(filePath)) {
+                seen.add(filePath);
+                selectedRecipes.push(item);
+            }
+        }
+        return selectedRecipes;
     }
 
     parseModelId(value) {
@@ -713,6 +871,8 @@ export class BulkManager {
             return;
         }
 
+        await this.hydrateSelectionItems();
+
         const loraSyntaxes = [];
         const missingLoras = [];
         const metadataCache = this.getMetadataCache();
@@ -757,6 +917,8 @@ export class BulkManager {
             return;
         }
 
+        await this.hydrateSelectionItems();
+
         const loraSyntaxes = [];
         const missingLoras = [];
         const metadataCache = this.getMetadataCache();
@@ -788,8 +950,17 @@ export class BulkManager {
     }
 
     async _sendAllEmbeddingsToWorkflow() {
+        await this.hydrateSelectionItems();
         const embeddingCodes = [];
+        const metadataCache = this.getMetadataCache();
         for (const filepath of state.selectedModels) {
+            const metadata = metadataCache.get(filepath);
+            if (metadata) {
+                const folder = metadata.folder || '';
+                const name = metadata.fileName || filepath.split('/').pop()?.split('\\').pop() || '';
+                embeddingCodes.push(folder ? `embedding:${folder}/${name}` : `embedding:${name}`);
+                continue;
+            }
             const escapedPath = CSS.escape(filepath);
             const card = document.querySelector(`.model-card[data-filepath="${escapedPath}"]`);
             if (card) {
@@ -994,26 +1165,45 @@ export class BulkManager {
         this.syncSelectAllButton();
     }
 
-    selectAllVisibleModels() {
-        if (!state.virtualScroller || !state.virtualScroller.items) {
-            showToast('toast.bulk.unableToSelectAll', {}, 'error');
-            return;
-        }
-
+    async selectAllVisibleModels() {
+        const requestId = ++this.selectAllRequestId;
         const oldCount = state.selectedModels.size;
         const metadataCache = this.getMetadataCache();
+        const itemsCache = this.getSelectionItemsCache();
+        const loadedItems = new Map();
+        for (const item of state.virtualScroller?.items || []) {
+            if (item?.file_path) loadedItems.set(item.file_path, item);
+        }
 
-        state.virtualScroller.items.forEach(item => {
-            if (item && item.file_path) {
-                state.selectedModels.add(item.file_path);
+        let paths = [];
+        try {
+            const result = await this.fetchAllMatchingPaths();
+            paths = Array.isArray(result?.paths) ? result.paths : [];
+        } catch (error) {
+            console.error('Error resolving all matching items:', error);
+            showToast('toast.bulk.unableToSelectAll', {}, 'error');
+        }
+        if (!paths.length) {
+            // Fallback to the loaded window if the lightweight resolver is
+            // unavailable or fails, so selection still behaves harmlessly.
+            paths = Array.from(loadedItems.keys());
+        }
 
-                if (!metadataCache.has(item.file_path)) {
-                    const modelId = this.parseModelId(item?.civitai?.modelId);
-                    metadataCache.set(item.file_path, {
-                        fileName: item.file_name,
-                        folder: item.folder || '',
-                        usageTips: item.usage_tips || '{}',
-                        modelName: item.name || item.file_name,
+        if (!state.bulkMode || requestId !== this.selectAllRequestId) return;
+
+        paths.forEach((filePath) => {
+            if (!filePath) return;
+            state.selectedModels.add(filePath);
+            const loadedItem = loadedItems.get(filePath);
+            if (loadedItem) {
+                itemsCache.set(filePath, loadedItem);
+                if (!metadataCache.has(filePath)) {
+                    const modelId = this.parseModelId(loadedItem?.civitai?.modelId);
+                    metadataCache.set(filePath, {
+                        fileName: loadedItem.file_name,
+                        folder: loadedItem.folder || '',
+                        usageTips: loadedItem.usage_tips || '{}',
+                        modelName: loadedItem.name || loadedItem.model_name || loadedItem.file_name,
                         ...(modelId !== null ? { modelId } : {})
                     });
                 }
@@ -1050,7 +1240,13 @@ export class BulkManager {
         let completed = 0;
         let failed = 0;
 
+        const itemsCache = await this.hydrateSelectionItems();
         const recipeMap = new Map();
+        for (const [filePath, item] of itemsCache.entries()) {
+            if (state.selectedModels.has(filePath)) {
+                recipeMap.set(filePath, item);
+            }
+        }
         if (state.virtualScroller?.items) {
             for (const item of state.virtualScroller.items) {
                 if (item.file_path && item.id) {
@@ -1123,7 +1319,7 @@ export class BulkManager {
             for (let i = 0; i < nativeFilePaths.length; i++) {
                 const filePath = nativeFilePaths[i];
                 const recipeItem = recipeMap.get(filePath);
-                const recipeId = recipeItem?.id;
+                const recipeId = recipeItem?.id || extractRecipeId(filePath);
                 const recipeName = recipeItem?.title || recipeId || 'Unknown';
                 const processed = processedBeforeNative + i;
 
@@ -1318,6 +1514,7 @@ export class BulkManager {
         const currentConfig = this.getCurrentDisplayConfig();
         const typeLabel = (currentConfig?.displayName || 'Model').toLowerCase();
 
+        await this.hydrateSelectionItems();
         const { ids: modelIds, missingCount } = this.collectSelectedModelIds();
 
         if (modelIds.length === 0) {
@@ -1611,6 +1808,9 @@ export class BulkManager {
             });
 
             const isRecipes = state.currentPageType === 'recipes';
+            if (isRecipes) {
+                await this.hydrateSelectionItems();
+            }
 
             // Add or replace tags for each selected model based on mode
             for (const filePath of filePaths) {
@@ -1668,9 +1868,8 @@ export class BulkManager {
 
         let finalTags = newTags;
         if (mode === 'append') {
-            const recipeItem = state.virtualScroller?.items?.find(
-                item => item.file_path === filePath
-            );
+            const recipeItem = this.getSelectionItemsCache().get(filePath)
+                || state.virtualScroller?.items?.find((item) => item.file_path === filePath);
             const existingTags = recipeItem?.tags || [];
             finalTags = [...new Set([...existingTags, ...newTags])];
         }
