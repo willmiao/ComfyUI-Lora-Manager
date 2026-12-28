@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from py.routes.handlers.model_handlers import ModelManagementHandler
+from py.services.service_registry import ServiceRegistry
 
 
 class FakeRequest:
@@ -135,6 +136,59 @@ async def test_save_metadata_rejects_invalid_creator(tmp_path):
     assert payload["success"] is False
     assert "Creator name is required" in payload["error"]
     handler._metadata_sync.save_metadata_updates.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_save_model_name_syncs_recipe_lora_display_names(tmp_path, monkeypatch):
+    model_path = tmp_path / "model.safetensors"
+    model_path.write_bytes(b"model")
+    cache = SimpleNamespace(resort=AsyncMock())
+    scanner = SimpleNamespace(
+        model_type="lora",
+        update_single_model_cache=AsyncMock(),
+        get_cached_data=AsyncMock(return_value=cache),
+        get_model_roots=lambda: [str(tmp_path)],
+    )
+    metadata_sync = SimpleNamespace(
+        save_metadata_updates=AsyncMock(
+            return_value={"sha256": "abcdef", "model_name": "Corrected Name"}
+        ),
+        load_local_metadata=AsyncMock(return_value={}),
+    )
+    handler = ModelManagementHandler(
+        service=SimpleNamespace(scanner=scanner, model_type="lora"),
+        logger=logging.getLogger(__name__),
+        metadata_sync=metadata_sync,
+        preview_service=None,
+        tag_update_service=SimpleNamespace(add_tags=AsyncMock()),
+        lifecycle_service=None,
+    )
+    recipe_scanner = SimpleNamespace(
+        update_lora_display_name_by_hash=AsyncMock(return_value=(1, 1))
+    )
+
+    async def get_recipe_scanner():
+        return recipe_scanner
+
+    monkeypatch.setattr(
+        ServiceRegistry,
+        "get_recipe_scanner",
+        staticmethod(get_recipe_scanner),
+    )
+
+    response = await handler.save_metadata(
+        FakeRequest(
+            {
+                "file_path": str(model_path),
+                "model_name": "Corrected Name",
+            }
+        )
+    )
+
+    assert response.status == 200
+    recipe_scanner.update_lora_display_name_by_hash.assert_awaited_once_with(
+        "abcdef", "Corrected Name"
+    )
 
 
 @pytest.mark.asyncio

@@ -1458,14 +1458,15 @@ class RecipeScanner:
         if item.get("file_name"):
             entry["file_name"] = item["file_name"]
 
+        item_model_name = item.get("model_name")
+        if item_model_name:
+            entry["name"] = item_model_name
+            entry["modelName"] = item_model_name
+
         civitai = item.get("civitai")
         if isinstance(civitai, dict):
             if civitai.get("id") is not None:
                 entry["modelVersionId"] = civitai["id"]
-            # modelName comes from the item, NOT civitai.model.name — the slim
-            # civitai payload drops model.name entirely.
-            if item.get("model_name"):
-                entry["modelName"] = item["model_name"]
             if civitai.get("name"):
                 entry["modelVersionName"] = civitai["name"]
 
@@ -4196,10 +4197,21 @@ class RecipeScanner:
                     lora_entry["hash"] = sha_value.lower()
 
                 civitai_info = target_lora.get("civitai") or {}
+                civitai_model = (
+                    civitai_info.get("model")
+                    if isinstance(civitai_info, dict)
+                    else None
+                )
+                civitai_model_name = (
+                    civitai_model.get("name")
+                    if isinstance(civitai_model, dict)
+                    else ""
+                )
+                resolved_name = target_lora.get("model_name") or civitai_model_name
+                if resolved_name:
+                    lora_entry["name"] = resolved_name
+                    lora_entry["modelName"] = resolved_name
                 if civitai_info:
-                    lora_entry["modelName"] = civitai_info.get("model", {}).get(
-                        "name", ""
-                    )
                     lora_entry["modelVersionName"] = civitai_info.get("name", "")
                     lora_entry["modelVersionId"] = civitai_info.get("id")
 
@@ -4761,16 +4773,19 @@ class RecipeScanner:
     async def update_lora_filename_by_hash(
         self,
         hash_value: str,
-        new_file_name: str,
+        new_file_name: Optional[str],
         *,
         hash_index: Optional[Dict[str, List[Dict[str, Any]]]] = None,
         defer_maintenance: bool = False,
+        display_name: Optional[str] = None,
     ) -> Tuple[int, int]:
-        """Update file_name in all recipes that contain a LoRA with the specified hash.
+        """Update a LoRA's stored identity in recipes that match the hash.
 
         Args:
             hash_value: The SHA256 hash value of the LoRA
             new_file_name: The new file_name to set
+            display_name: Optional display/model name to sync into ``name`` and
+                ``modelName`` fields carried by recipe entries.
             hash_index: Optional prebuilt index from
                 :meth:`build_lora_hash_index`. When given, the O(recipes)
                 cache scan (and its folder-metadata walk) is skipped and the
@@ -4782,7 +4797,7 @@ class RecipeScanner:
         Returns:
             Tuple[int, int]: (number of recipes updated in files, number of recipes updated in cache)
         """
-        if not hash_value or not new_file_name:
+        if not hash_value or (not new_file_name and not display_name):
             return 0, 0
 
         # Always use lowercase hash for consistency
@@ -4812,9 +4827,16 @@ class RecipeScanner:
                 if not isinstance(lora, dict):
                     continue
                 if (lora.get("hash") or "").lower() == hash_value:
-                    if lora.get("file_name") != new_file_name:
+                    if new_file_name and lora.get("file_name") != new_file_name:
                         lora["file_name"] = new_file_name
                         has_match = True
+                    if display_name:
+                        if lora.get("name") != display_name:
+                            lora["name"] = display_name
+                            has_match = True
+                        if lora.get("modelName") != display_name:
+                            lora["modelName"] = display_name
+                            has_match = True
 
             if has_match:
                 recipes_to_update.append(recipe)
@@ -4853,6 +4875,18 @@ class RecipeScanner:
             self._schedule_resort()
 
         return file_updated_count, cache_updated_count
+
+    async def update_lora_display_name_by_hash(
+        self,
+        hash_value: str,
+        display_name: str,
+    ) -> Tuple[int, int]:
+        """Sync a renamed LoRA display name into every recipe entry by hash."""
+        return await self.update_lora_filename_by_hash(
+            hash_value,
+            "",
+            display_name=display_name,
+        )
 
     async def find_recipes_by_fingerprint(self, fingerprint: str) -> List[Dict[str, Any]]:
         """Find recipes with a matching fingerprint

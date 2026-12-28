@@ -2492,10 +2492,14 @@ async function saveInlineEdit(): Promise<void> {
         throw new Error(String((res as { error?: string }).error || t('webui.metadata.saveFailed', {})))
       }
     }
-    await Promise.allSettled([
+    const refreshes = [
       queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix.value) }),
       queryClient.invalidateQueries({ queryKey: [apiPrefix.value] }),
-    ])
+    ]
+    if (field === 'model' || field === 'file') {
+      refreshes.push(queryClient.invalidateQueries({ queryKey: ['recipes'] }))
+    }
+    await Promise.allSettled(refreshes)
     const returnEl = inlineReturnFocus
     clearInlineEditorState()
     void nextTick(() => restoreInlineTriggerFocus(field, returnEl))

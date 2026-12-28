@@ -325,10 +325,11 @@ class RecordingRecipeScanner:
     async def update_lora_filename_by_hash(
         self,
         hash_value: str,
-        new_file_name: str,
+        new_file_name: Optional[str],
         *,
         hash_index: Optional[Dict[str, List[Dict[str, Any]]]] = None,
         defer_maintenance: bool = False,
+        display_name: Optional[str] = None,
     ) -> tuple[int, int]:
         self.updates.append(
             {
@@ -336,13 +337,18 @@ class RecordingRecipeScanner:
                 "new_file_name": new_file_name,
                 "hash_index": hash_index,
                 "defer_maintenance": defer_maintenance,
+                "display_name": display_name,
             }
         )
         matched = 0
         for recipe in (self._recipes.values() if hash_index is None else hash_index.get(hash_value.lower(), [])):
             for lora in recipe["loras"]:
                 if lora["hash"].lower() == hash_value.lower():
-                    lora["file_name"] = new_file_name
+                    if new_file_name:
+                        lora["file_name"] = new_file_name
+                    if display_name:
+                        lora["name"] = display_name
+                        lora["modelName"] = display_name
                     matched += 1
         return (matched, matched)
 

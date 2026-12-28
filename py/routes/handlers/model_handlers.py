@@ -1178,6 +1178,29 @@ class ModelManagementHandler:
             if "model_name" in metadata_updates:
                 cache = await self._service.scanner.get_cached_data()
                 await cache.resort()
+                new_model_name = str(metadata_updates.get("model_name") or "").strip()
+                scanner = getattr(self._service, "scanner", None)
+                model_type = getattr(scanner, "model_type", "") or getattr(
+                    self._service, "model_type", ""
+                )
+                hash_value = (
+                    updated_metadata.get("sha256")
+                    if isinstance(updated_metadata, dict)
+                    else None
+                )
+                if new_model_name and model_type == "lora" and hash_value:
+                    try:
+                        recipe_scanner = await ServiceRegistry.get_recipe_scanner()
+                        if recipe_scanner:
+                            await recipe_scanner.update_lora_display_name_by_hash(
+                                str(hash_value), new_model_name
+                            )
+                    except Exception as exc:
+                        self._logger.error(
+                            "Error updating recipe LoRA names for %s: %s",
+                            file_path,
+                            exc,
+                        )
 
             from ...services.auto_tag_service import extract_auto_tags
             auto_tags = extract_auto_tags(updated_metadata)
