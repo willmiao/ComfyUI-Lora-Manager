@@ -63,8 +63,8 @@
     "description": "以相容格式儲存內嵌生成中繼資料的圖片"
   },
   "Save Video (LoraManager)": {
-    "display_name": "[TODO: Translate] Save Video (LoraManager)",
-    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+    "display_name": "儲存影片 (LoraManager)",
+    "description": "以相容格式儲存內嵌生成中繼資料的影片"
   },
   "Text (LoraManager)": {
     "display_name": "文字 (LoraManager)",
