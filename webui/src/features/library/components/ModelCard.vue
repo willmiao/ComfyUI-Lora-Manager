@@ -619,7 +619,10 @@ function loadCycleFrames(model: LoraModel, settings: AppSettings): Promise<strin
       remoteUrls.push(im.url)
     }
     regular.forEach((im, index) => {
-      const hasLocal = localNames.some((name) => new RegExp(`^image_${index}\\.`).test(name))
+      const hasLocal =
+        im.localFile
+          ? localNames.some((name) => name === im.localFile)
+          : !im.archivedFromCivitai && localNames.some((name) => new RegExp(`^image_${index}\\.`).test(name))
       pushRemote(im, hasLocal)
     })
     for (const im of custom) {

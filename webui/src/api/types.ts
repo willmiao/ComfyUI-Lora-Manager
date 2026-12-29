@@ -312,6 +312,10 @@ export interface CivitaiImage {
   url: string
   /** Present on custom imports: the short id used by `custom_<id>.<ext>`. */
   id?: string
+  /** Explicit local basename inside the model's example folder (decoupled from index). */
+  localFile?: string
+  /** True for locally retained example images that disappeared from remote `images`. */
+  archivedFromCivitai?: boolean
   nsfwLevel?: number
   width?: number
   height?: number

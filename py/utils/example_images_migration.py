@@ -4,6 +4,7 @@ import os
 import re
 import json
 import shutil
+from typing import Any
 from ..services.settings_manager import get_settings_manager
 from ..services.service_registry import ServiceRegistry
 from ..utils.example_images_paths import (
@@ -18,11 +19,16 @@ from ..utils.example_images_metadata import (
     repair_local_video_dimensions,
     update_cache_from_metadata,
 )
+from .example_local_files import (
+    LOCAL_FILE_KEY,
+    ExampleLocalIndex,
+    is_safe_local_filename,
+)
 from ..utils.constants import SUPPORTED_MEDIA_EXTENSIONS
 
 logger = logging.getLogger(__name__)
 
-CURRENT_NAMING_VERSION = 3  # Increment this when naming conventions change
+CURRENT_NAMING_VERSION = 4  # Increment this when naming conventions change
 
 # Example files worth inspecting during the dimension repair.
 _REPAIRABLE_EXTENSIONS = frozenset(
@@ -190,6 +196,9 @@ class ExampleImagesMigration:
             
             if from_version < 3 and to_version >= 3:
                 await ExampleImagesMigration._migrate_to_v3(example_images_path, model_folders)
+
+            if from_version < 4 and to_version >= 4:
+                await ExampleImagesMigration._migrate_to_v4(example_images_path, model_folders)
             
             # Update version in progress file
             progress_file = os.path.join(example_images_path, '.download_progress.json')
@@ -574,6 +583,140 @@ class ExampleImagesMigration:
             "Migration to v3 complete: repaired %d example entr(ies) across %d model(s) "
             "with %d error(s)",
             repaired_entries,
+            updated_models,
+            migration_errors,
+        )
+
+    @staticmethod
+    async def _migrate_to_v4(example_images_path, model_folders):
+        """Backfill ``localFile`` on ``images`` entries without renaming files.
+
+        Non-destructive and idempotent: only entries without a valid
+        ``localFile`` that resolve to an existing local file are annotated, and
+        only sidecars with at least one new binding are written. Runs in the
+        background with periodic yields so ComfyUI and the web UI stay
+        responsive on large libraries.
+        """
+
+        scanners = []
+        for get_scanner in (
+            ServiceRegistry.get_lora_scanner,
+            ServiceRegistry.get_checkpoint_scanner,
+            ServiceRegistry.get_embedding_scanner,
+        ):
+            try:
+                scanner = await get_scanner()
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.debug("Failed to resolve scanner for v4 migration: %s", exc)
+                continue
+            if scanner is None:
+                continue
+            scanners.append(scanner)
+
+        # Background migration starts during startup; never mark v4 complete
+        # from half-populated scanner caches.
+        for scanner in scanners:
+            checker = getattr(scanner, "is_initializing", None)
+            if callable(checker) and checker():
+                for _ in range(300):
+                    await asyncio.sleep(1)
+                    if not checker():
+                        break
+            if callable(checker) and checker():
+                raise RuntimeError(
+                    "Scanners still initializing; deferring v4 example localFile migration"
+                )
+
+        target_map: dict[str, tuple[Any, str]] = {}
+        for scanner in scanners:
+            try:
+                cache = await scanner.get_cached_data()
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.debug("Failed to read scanner cache for v4 migration: %s", exc)
+                continue
+            for item in getattr(cache, "raw_data", []) or []:
+                if not isinstance(item, dict):
+                    continue
+                sha = str(item.get("sha256") or "").lower()
+                file_path = item.get("file_path")
+                if len(sha) == 64 and isinstance(file_path, str) and file_path:
+                    target_map.setdefault(sha, (scanner, file_path))
+
+        bound_files = 0
+        updated_models = 0
+        migration_errors = 0
+        processed = 0
+
+        logger.info(
+            "Starting v4 migration (example localFile bindings) for %d model folders",
+            len(model_folders),
+        )
+
+        for folder in sorted(model_folders):
+            processed += 1
+            # Yield periodically so multi-ten-thousand folder libraries never
+            # starve the aiohttp event loop during startup background work.
+            await asyncio.sleep(0.01 if processed % 50 == 0 else 0)
+
+            try:
+                model_hash = os.path.basename(folder).lower()
+                target = target_map.get(model_hash)
+                if not target:
+                    continue
+                scanner, file_path = target
+
+                dir_entries = await asyncio.to_thread(
+                    lambda: os.listdir(folder) if os.path.isdir(folder) else []
+                )
+                if not dir_entries:
+                    continue
+
+                payload = await MetadataManager.load_metadata_payload(file_path)
+                if not isinstance(payload, dict):
+                    continue
+                civitai = payload.get("civitai")
+                if not isinstance(civitai, dict):
+                    continue
+                images = civitai.get("images")
+                if not isinstance(images, list) or not images:
+                    continue
+
+                local_index = ExampleLocalIndex(dir_entries, images)
+                added = 0
+                for index, image in enumerate(images):
+                    if not isinstance(image, dict):
+                        continue
+                    if is_safe_local_filename(image.get(LOCAL_FILE_KEY)):
+                        continue
+                    resolved = local_index.find(image, index)
+                    if resolved:
+                        image[LOCAL_FILE_KEY] = resolved
+                        added += 1
+
+                if not added:
+                    continue
+
+                await MetadataManager.save_metadata(file_path, payload)
+                try:
+                    await update_cache_from_metadata(scanner, file_path, payload)
+                except Exception as cache_error:
+                    logger.debug(
+                        "Failed to sync cache after v4 localFile binding for %s: %s",
+                        model_hash,
+                        cache_error,
+                    )
+                bound_files += added
+                updated_models += 1
+            except Exception as exc:
+                logger.warning(
+                    "Failed to bind local example files in %s: %s", folder, exc
+                )
+                migration_errors += 1
+
+        logger.info(
+            "Migration to v4 complete: bound %d local example file(s) across %d "
+            "model(s) with %d error(s)",
+            bound_files,
             updated_models,
             migration_errors,
         )

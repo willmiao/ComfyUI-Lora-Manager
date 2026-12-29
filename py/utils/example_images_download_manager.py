@@ -26,6 +26,7 @@ from .example_images_processor import (
     LocalExampleIndex,
     MediaDownloadLimiter,
 )
+from .example_local_files import is_safe_local_filename
 from .example_images_metadata import (
     MetadataUpdater,
     update_cache_from_metadata,
@@ -1384,6 +1385,7 @@ class DownloadManager:
                     limiter=limiter,
                     retry_failed=bool(force or explicit_targets),
                 )
+                local_file_map: Dict[str, str] = dict(outcome.local_files)
 
                 failed_urls: Set[str] = set(outcome.failed)
                 rate_limited_urls: Set[str] = set(outcome.rate_limited)
@@ -1435,6 +1437,7 @@ class DownloadManager:
                         rate_limited_urls = set(retry_outcome.rate_limited)
                         transient_urls = set(retry_outcome.transient)
                         recovered_urls.update(retry_outcome.recovered)
+                        local_file_map.update(retry_outcome.local_files)
                         final_success = retry_outcome.success
                         skipped_failed = retry_outcome.skipped_failed
                         if retry_outcome.recovered:
@@ -1443,6 +1446,11 @@ class DownloadManager:
                             )
 
                     self._progress["refreshed_models"].add(model_hash)
+
+                if local_file_map:
+                    await self._persist_local_file_bindings(
+                        model_hash, model_name, local_file_map, scanner
+                    )
 
                 # Separate permanent failures from retryable ones
                 permanent_failures = failed_urls - rate_limited_urls
@@ -1947,6 +1955,7 @@ class DownloadManager:
                     limiter=limiter,
                     retry_failed=True,
                 )
+                local_file_map: Dict[str, str] = dict(outcome.local_files)
 
                 failed_urls: Set[str] = set(outcome.failed)
                 rate_limited_urls: Set[str] = set(outcome.rate_limited)
@@ -1997,6 +2006,7 @@ class DownloadManager:
                         rate_limited_urls = set(retry_outcome.rate_limited)
                         transient_urls = set(retry_outcome.transient)
                         recovered_urls.update(retry_outcome.recovered)
+                        local_file_map.update(retry_outcome.local_files)
                         final_success = retry_outcome.success
                         if retry_outcome.recovered:
                             await self._clear_failed_images_from_metadata(
@@ -2004,6 +2014,11 @@ class DownloadManager:
                             )
 
                     self._progress["refreshed_models"].add(model_hash)
+
+                if local_file_map:
+                    await self._persist_local_file_bindings(
+                        model_hash, model_name, local_file_map, scanner
+                    )
 
                 # Separate permanent failures from retryable ones
                 permanent_failures = failed_urls - rate_limited_urls
@@ -2131,6 +2146,61 @@ class DownloadManager:
                 model_name,
                 e,
                 exc_info=True,
+            )
+
+    async def _persist_local_file_bindings(
+        self,
+        model_hash: str,
+        model_name: str,
+        local_files: Dict[str, str],
+        scanner,
+    ) -> None:
+        """Persist ``localFile`` bindings for URLs downloaded or found on disk.
+
+        Re-reads the sidecar so concurrent flag updates or refreshes are not
+        clobbered, and only matches by entry ``url`` (never by array index).
+        """
+
+        clean_map = {
+            url: name
+            for url, name in (local_files or {}).items()
+            if isinstance(url, str) and is_safe_local_filename(name)
+        }
+        if not clean_map:
+            return
+
+        try:
+            model_data = await MetadataUpdater.get_updated_model(model_hash, scanner)
+            if not model_data:
+                return
+            civitai_payload = model_data.get("civitai") or {}
+            current_images = civitai_payload.get("images") or []
+            if not isinstance(current_images, list):
+                return
+
+            updated = False
+            for image in current_images:
+                if not isinstance(image, dict):
+                    continue
+                filename = clean_map.get(image.get("url"))
+                if filename and image.get("localFile") != filename:
+                    image["localFile"] = filename
+                    updated = True
+
+            if not updated:
+                return
+
+            file_path = model_data.get("file_path")
+            if file_path:
+                model_copy = model_data.copy()
+                model_copy.pop("folder", None)
+                await MetadataManager.save_metadata(file_path, model_copy)
+                await update_cache_from_metadata(scanner, file_path, model_copy)
+        except Exception as exc:  # pragma: no cover - defensive logging
+            logger.warning(
+                "Failed to persist local example file bindings for %s: %s",
+                model_name,
+                exc,
             )
 
     async def _remove_failed_images_from_metadata(

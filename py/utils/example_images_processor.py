@@ -26,6 +26,13 @@ from ..utils.example_images_paths import (
     get_model_relative_path,
     mark_example_folder_complete,
 )
+from .example_local_files import (
+    ARCHIVED_FLAG,
+    LOCAL_FILE_KEY,
+    ExampleLocalIndex,
+    is_safe_local_filename,
+    stable_example_filename,
+)
 from .example_images_metadata import MetadataUpdater, update_cache_from_metadata
 from .file_utils import detect_media_extension
 from ..utils.metadata_manager import MetadataManager
@@ -186,6 +193,8 @@ class ImageDownloadOutcome:
     rate_limited: list[str] = field(default_factory=list)
     transient: list[str] = field(default_factory=list)
     recovered: list[str] = field(default_factory=list)
+    # Maps original metadata URL -> local basename on disk (downloaded or already present).
+    local_files: dict[str, str] = field(default_factory=dict)
     skipped_failed: int = 0
     is_stale: bool = False
 
@@ -586,22 +595,18 @@ class ExampleImagesProcessor:
         except OSError:
             listed = []
         existing_names = set(listed)
-        existing_names_lower = {name.lower() for name in listed}
+        local_index = ExampleLocalIndex(existing_names, model_images)
 
         for index, image in enumerate(model_images):
             original_url = image.get("url")
             if not original_url:
                 continue
 
-            # A file already on disk is authoritative; a stale failure flag
-            # must not force a redundant request.
-            if ExampleImagesProcessor._example_image_file_exists(
-                model_dir,
-                index,
-                image.get("type"),
-                existing_names,
-                existing_names_lower,
-            ):
+            # A file already on disk is authoritative; pair it by explicit
+            # localFile (or stable name) rather than bare array position.
+            existing_name = local_index.find(image, index)
+            if existing_name:
+                outcome.local_files[original_url] = existing_name
                 logger.debug("File already exists, skipping download for %s", original_url)
                 if (
                     image.get("downloadFailed")
@@ -735,9 +740,14 @@ class ExampleImagesProcessor:
                         logger.debug("Skipping unsupported file type: %s", media_ext)
                         return
 
-                    save_path = os.path.join(model_dir, f"image_{index}{media_ext}")
+                    save_name = stable_example_filename(original_url, media_ext)
+                    save_path = os.path.join(model_dir, save_name)
                     if os.path.exists(save_path):
                         logger.debug("File already exists: %s", save_path)
+                        outcome.local_files[original_url] = save_name
+                        outcome.downloaded.append(original_url)
+                        if was_flagged:
+                            outcome.recovered.append(original_url)
                         return
 
                     try:
@@ -748,6 +758,7 @@ class ExampleImagesProcessor:
                         return
 
                     outcome.downloaded.append(original_url)
+                    outcome.local_files[original_url] = save_name
                     if was_flagged:
                         outcome.recovered.append(original_url)
                     return
@@ -1014,11 +1025,12 @@ class ExampleImagesProcessor:
     @staticmethod
     async def delete_custom_image(request):
         """
-        Delete a custom example image for a model
-        
+        Delete a custom example image, or a user-requested archived image, for a model.
+
         Accepts:
         - JSON request with model_hash and short_id
-        
+          (custom image), or model_hash and local_file (archived images only)
+
         Returns:
         - Success status and updated image lists
         """
@@ -1027,13 +1039,21 @@ class ExampleImagesProcessor:
             data = await request.json()
             model_hash = data.get('model_hash')
             short_id = data.get('short_id')
-            
-            if not model_hash or not short_id:
+            local_file = data.get('local_file')
+
+            is_archived_delete = not short_id and bool(local_file)
+            if not model_hash or (not short_id and not local_file):
                 return web.json_response({
                     'success': False,
-                    'error': 'Missing required parameters: model_hash and short_id'
+                    'error': 'Missing required parameters: model_hash and short_id or local_file'
                 }, status=400)
-            
+
+            if is_archived_delete and not is_safe_local_filename(local_file):
+                return web.json_response({
+                    'success': False,
+                    'error': 'Invalid local_file parameter'
+                }, status=400)
+
             # Get example images path
             example_images_path = get_settings_manager().get('example_images_path')
             if not example_images_path:
@@ -1067,60 +1087,96 @@ class ExampleImagesProcessor:
             await MetadataManager.hydrate_model_data(model_data)
             civitai_data = model_data.setdefault('civitai', {})
             custom_images = civitai_data.get('customImages')
+            regular_images = civitai_data.get('images')
 
-            if not isinstance(custom_images, list) or not custom_images:
-                return web.json_response({
-                    'success': False,
-                    'error': f"Model has no custom images"
-                }, status=404)
-            
-            # Find the custom image with matching short_id
-            matching_image = None
-            new_custom_images = []
-            
-            for image in custom_images:
-                if image.get('id') == short_id:
-                    matching_image = image
-                else:
-                    new_custom_images.append(image)
-            
-            if not matching_image:
-                return web.json_response({
-                    'success': False,
-                    'error': f"Custom image with id {short_id} not found"
-                }, status=404)
-            
-            # Find and delete the actual file
             model_folder = get_model_folder(model_hash)
             if not model_folder:
                 return web.json_response({
                     'success': False,
                     'error': 'Failed to resolve model folder for example images'
                 }, status=500)
-            file_deleted = False
-            
-            if os.path.exists(model_folder):
-                for filename in os.listdir(model_folder):
-                    if f"custom_{short_id}" in filename:
-                        file_path = os.path.join(model_folder, filename)
-                        try:
-                            os.remove(file_path)
-                            file_deleted = True
-                            logger.info(f"Deleted custom example file: {file_path}")
-                            break
-                        except Exception as e:
-                            return web.json_response({
-                                'success': False,
-                                'error': f"Failed to delete file: {str(e)}"
-                            }, status=500)
-            
-            if not file_deleted:
-                logger.warning(f"File for custom example with id {short_id} not found, but metadata will still be updated")
-            
-            # Update metadata
-            civitai_data['customImages'] = new_custom_images
-            model_data.setdefault('civitai', {})['customImages'] = new_custom_images
-            
+
+            if is_archived_delete:
+                images_list = regular_images if isinstance(regular_images, list) else []
+                target_index = None
+                for idx, image in enumerate(images_list):
+                    if (
+                        isinstance(image, dict)
+                        and image.get(ARCHIVED_FLAG) is True
+                        and image.get(LOCAL_FILE_KEY) == local_file
+                    ):
+                        target_index = idx
+                        break
+
+                if target_index is None:
+                    return web.json_response({
+                        'success': False,
+                        'error': 'Archived image not found'
+                    }, status=404)
+
+                target_path = os.path.join(model_folder, local_file)
+                if os.path.isfile(target_path):
+                    try:
+                        os.remove(target_path)
+                        logger.info("Deleted archived example file: %s", target_path)
+                    except Exception as e:
+                        return web.json_response({
+                            'success': False,
+                            'error': f"Failed to delete file: {str(e)}"
+                        }, status=500)
+
+                new_images = [
+                    image for idx, image in enumerate(images_list) if idx != target_index
+                ]
+                civitai_data['images'] = new_images
+                new_custom_images = custom_images if isinstance(custom_images, list) else []
+            else:
+                if not isinstance(custom_images, list) or not custom_images:
+                    return web.json_response({
+                        'success': False,
+                        'error': f"Model has no custom images"
+                    }, status=404)
+
+                # Find the custom image with matching short_id
+                matching_image = None
+                new_custom_images = []
+
+                for image in custom_images:
+                    if image.get('id') == short_id:
+                        matching_image = image
+                    else:
+                        new_custom_images.append(image)
+
+                if not matching_image:
+                    return web.json_response({
+                        'success': False,
+                        'error': f"Custom image with id {short_id} not found"
+                    }, status=404)
+
+                file_deleted = False
+                if os.path.exists(model_folder):
+                    for filename in os.listdir(model_folder):
+                        if f"custom_{short_id}" in filename:
+                            file_path = os.path.join(model_folder, filename)
+                            try:
+                                os.remove(file_path)
+                                file_deleted = True
+                                logger.info(f"Deleted custom example file: {file_path}")
+                                break
+                            except Exception as e:
+                                return web.json_response({
+                                    'success': False,
+                                    'error': f"Failed to delete file: {str(e)}"
+                                }, status=500)
+
+                if not file_deleted:
+                    logger.warning(f"File for custom example with id {short_id} not found, but metadata will still be updated")
+
+                # Update metadata
+                civitai_data['customImages'] = new_custom_images
+                model_data.setdefault('civitai', {})['customImages'] = new_custom_images
+                new_images = regular_images if isinstance(regular_images, list) else []
+
             # Save updated metadata to file
             file_path = model_data.get('file_path')
             if file_path:
@@ -1139,12 +1195,9 @@ class ExampleImagesProcessor:
                 # Update cache
                 await update_cache_from_metadata(scanner, file_path, model_data)
             
-            # Get regular images array (might be None)
-            regular_images = civitai_data.get('images', [])
-            
             return web.json_response({
                 'success': True,
-                'regular_images': regular_images,
+                'regular_images': new_images,
                 'custom_images': new_custom_images,
                 'model_file_path': model_data.get('file_path', '')
             })

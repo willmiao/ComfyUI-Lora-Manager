@@ -81,6 +81,8 @@ export interface ModelDetailExample {
   localUrl: string
   /** Local file name (`image_0.jpeg` / `custom_<id>.png`). */
   localFileName: string
+  /** True when the entry is a locally retained historical image missing from remote `images`. */
+  archivedFromCivitai?: boolean
   /** 450px CivitAI derivative for grid tiles; local paths stay local. */
   thumbUrl: string
   /** 240px derivative for filmstrip tiles; local paths stay local. */
@@ -305,6 +307,19 @@ function localFileForCustom(files: ExampleImageFile[] | undefined, id: string): 
   return files.find((file) => file.name.startsWith(`custom_${id}`)) ?? null
 }
 
+function localFileForRegular(
+  files: ExampleImageFile[] | undefined,
+  image: CivitaiImage,
+  index: number,
+): ExampleImageFile | null {
+  if (!Array.isArray(files)) return null
+  if (typeof image.localFile === 'string' && image.localFile) {
+    return files.find((file) => file.name === image.localFile) ?? null
+  }
+  if (image.archivedFromCivitai) return null
+  return localFileByName(files, new RegExp(`^image_${index}\\.`))
+}
+
 function isVideoMedia(image: CivitaiImage, local: ExampleImageFile | null, displayUrl: string): boolean {
   if (local?.is_video) return true
   if (String(image.type || '').toLowerCase() === 'video') return true
@@ -357,6 +372,7 @@ function makeExample(
     remoteUrl,
     localUrl,
     localFileName: local?.name || '',
+    archivedFromCivitai: image.archivedFromCivitai === true,
     thumbUrl: baseThumb || url,
     showcaseThumbUrl: showcaseThumb || url,
     isVideo,
@@ -372,7 +388,7 @@ function makeExample(
 /**
  * Merge regular CivitAI images and custom imports into one ordered list.
  * Local files under `example_images_path` win over remote URLs:
- * `image_<index>.<ext>` pairs with `civitai.images[index]`, and
+ * explicit `localFile` (or legacy `image_<index>.<ext>`) pairs with `images`, and
  * `custom_<id>.<ext>` pairs with `civitai.customImages[].id`.
  */
 export function extractExamples(
@@ -386,7 +402,7 @@ export function extractExamples(
   const regular = Array.isArray(civitai.images) ? civitai.images : []
   regular.forEach((image, index) => {
     if (!image || typeof image !== 'object') return
-    const local = localFileByName(files, new RegExp(`^image_${index}\\.`))
+    const local = localFileForRegular(files, image, index)
     const example = makeExample(image, 'civitai', index, local, sourcePlatform)
     if (example) out.push(example)
   })

@@ -303,15 +303,21 @@ export async function setExampleNsfwLevel(
   return assertSuccess(data, 'Could not update the content rating')
 }
 
-/** Delete one custom example (file + sidecar entry) by its short id. */
+/**
+ * Delete one custom example (file + sidecar entry) by its short id, or an
+ * archived historical example by `options.localFile` when `shortId` is null.
+ */
 export async function deleteExampleImage(
   modelHash: string,
-  shortId: string,
+  shortId: string | null,
   client: HttpClient = defaultHttp,
+  options?: { localFile?: string; url?: string },
 ): Promise<ExampleMediaMutationResponse> {
-  const data = await client.post<ExampleMediaMutationResponse>(LORA_ENDPOINTS.deleteExampleImage, {
-    body: { model_hash: modelHash, short_id: shortId },
-  })
+  const body: Record<string, unknown> = { model_hash: modelHash }
+  if (shortId) body.short_id = shortId
+  if (options?.localFile) body.local_file = options.localFile
+  if (options?.url) body.url = options.url
+  const data = await client.post<ExampleMediaMutationResponse>(LORA_ENDPOINTS.deleteExampleImage, { body })
   return assertSuccess(data, 'Could not delete the example')
 }
 

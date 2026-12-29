@@ -23,6 +23,19 @@ describe('exampleMediaResolver', () => {
         expect(findLocalFile({ id: 'a1', url: '' }, 0, LOCAL_FILES)).toBe(LOCAL_FILES[2]);
     });
 
+    it('prefers explicit localFile over array position', () => {
+        const entry = { url: 'https://x/moved.jpeg', localFile: 'image_0.webp' };
+        expect(findLocalFile(entry, 1, LOCAL_FILES)).toBe(LOCAL_FILES[0]);
+    });
+
+    it('never pairs an archived entry without localFile by array position', () => {
+        const entry = { url: 'https://x/removed.jpeg', archivedFromCivitai: true };
+        expect(findLocalFile(entry, 0, LOCAL_FILES)).toBeNull();
+        const resolved = resolveExampleMedia(entry, 0, LOCAL_FILES);
+        expect(resolved.localFile).toBeNull();
+        expect(resolved.url).toBe('https://x/removed.jpeg');
+    });
+
     it('prefers the downloaded local copy over the remote URL', () => {
         const resolved = resolveExampleMedia(
             { url: 'https://image.civitai.com/x/original=true/1.jpeg' },

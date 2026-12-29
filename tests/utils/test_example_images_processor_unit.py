@@ -14,6 +14,7 @@ from py.services.settings_manager import get_settings_manager
 from py.utils import example_images_metadata as metadata_module
 from py.utils import example_images_processor as processor_module
 from py.utils.example_images_paths import get_model_folder
+from py.utils.example_local_files import stable_example_filename
 
 
 @pytest.fixture(autouse=True)
@@ -208,7 +209,12 @@ async def test_download_model_images_with_tracking_skips_existing_files(tmp_path
     # Only the missing image is requested; the existing one is skipped without a network call
     assert len(downloader.calls) == 1
     assert "c/d" in downloader.calls[0]
-    assert Path(tmp_path, "image_1.jpg").exists()
+    expected_name = stable_example_filename("https://image.civitai.com/c/d", ".jpg")
+    assert Path(tmp_path, expected_name).exists()
+    assert outcome.local_files == {
+        "https://image.civitai.com/a/b": "image_0.jpg",
+        "https://image.civitai.com/c/d": expected_name,
+    }
 
 
 class StubScanner:
@@ -576,8 +582,8 @@ async def test_download_model_images_uses_bounded_renditions(
         "transcode=true,width=450,optimized=true/2.mp4" in url
         for url in downloader.calls
     )
-    assert Path(tmp_path, "image_0.jpg").exists()
-    assert Path(tmp_path, "image_1.mp4").exists()
+    assert Path(tmp_path, stable_example_filename(images[0]["url"], ".jpg")).exists()
+    assert Path(tmp_path, stable_example_filename(images[1]["url"], ".mp4")).exists()
 
 
 @pytest.mark.asyncio
@@ -617,7 +623,7 @@ async def test_download_model_images_runs_requests_concurrently(tmp_path) -> Non
     assert outcome.failed == []
     assert outcome.rate_limited == []
     assert 1 < downloader.max_active <= 3
-    assert len(list(Path(tmp_path).glob("image_*.jpg"))) == 6
+    assert len(list(Path(tmp_path).glob("img_*.jpg"))) == 6
 
 
 @pytest.mark.asyncio
@@ -860,7 +866,8 @@ async def test_download_model_images_retries_flagged_genur_image(tmp_path) -> No
     assert downloader.calls == [
         "https://c.genur.art/7220dc0c-97f2-44c1-acdf-4d0a391cfc6d_small.webp"
     ]
-    assert Path(tmp_path, "image_0.webp").exists()
+    assert Path(tmp_path, stable_example_filename(original, ".webp")).exists()
+    assert outcome.local_files[original].endswith(".webp")
 
 
 @pytest.mark.asyncio

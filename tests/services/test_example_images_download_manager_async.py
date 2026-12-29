@@ -14,6 +14,7 @@ import pytest
 from py.services.settings_manager import get_settings_manager
 from py.utils import example_images_download_manager as download_module
 from py.utils.example_images_processor import ImageDownloadOutcome
+from py.utils.example_local_files import stable_example_filename
 
 
 class RecordingWebSocketManager:
@@ -771,13 +772,14 @@ async def test_not_found_example_images_are_cleaned(
     assert manager._progress["failed_models"] == {model_hash}
     assert model_hash in manager._progress["processed_models"]
     assert scanner.sync_calls
-    assert len(scanner.sync_calls) == 1
-    assert scanner.sync_calls[0][0] == str(model_path)
+    # One sync backfills localFile for the existing file, the second flags 404.
+    assert len(scanner.sync_calls) == 2
+    assert all(call[0] == str(model_path) for call in scanner.sync_calls)
 
     remaining_images = model_metadata["civitai"]["images"]
     assert remaining_images == [
         {"url": missing_url, "downloadFailed": True, "downloadError": "not_found"},
-        {"url": valid_url},
+        {"url": valid_url, "localFile": "image_1.png"},
     ]
 
     files = sorted(
@@ -1109,7 +1111,7 @@ async def test_unmarked_partial_folder_is_repaired_then_skipped(
     if targeted._download_task is not None:
         await asyncio.wait_for(targeted._download_task, timeout=1)
     assert downloader.calls == []
-    assert (model_dir / "image_1.png").exists()
+    assert (model_dir / stable_example_filename("https://example.com/second.png", ".png")).exists()
     assert (model_dir / "image_0.png").read_bytes() == b"existing"
 
 

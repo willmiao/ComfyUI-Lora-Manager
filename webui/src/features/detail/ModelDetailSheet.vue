@@ -50,6 +50,7 @@ import {
 } from 'reka-ui'
 import BackToTopButton from '@/components/BackToTopButton.vue'
 import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
+import { http as defaultHttp } from '@/api/http'
 import {
   calculateModelHash,
   deleteExampleImage,
@@ -1245,6 +1246,12 @@ function showcaseItemLabel(item: ShowcaseItem): string {
   return item.example ? exampleAltFor(item.example) : ''
 }
 
+function exampleSourceBadgeLabel(example: ModelDetailExample): string {
+  if (example.archivedFromCivitai) return t('webui.detail.archivedBadge', {})
+  if (example.source === 'custom') return t('modals.model.samplingPresets.custom', {})
+  return examplePlatformLabel(example)
+}
+
 function showcaseItemBlurred(item: ShowcaseItem): boolean {
   if (item.kind === 'preview') return heroBlurActive.value
   return isExampleBlurred(item.example)
@@ -1779,7 +1786,7 @@ function cancelDeleteExample(): void {
 async function confirmDeleteExample(): Promise<void> {
   const target = deleteTarget.value
   if (!target || deleteBusy.value) return
-  if (!target.customId || !modelHash.value) {
+  if (!modelHash.value || (!target.customId && !target.archivedFromCivitai)) {
     deleteError.value = t('webui.detail.deleteNeedsHash', {})
     return
   }
@@ -1788,13 +1795,35 @@ async function confirmDeleteExample(): Promise<void> {
   const capturedFilePath = props.filePath
   const capturedHash = modelHash.value
   try {
-    const result = await deleteExampleImage(capturedHash, target.customId)
+    const result = target.customId
+      ? await deleteExampleImage(capturedHash, target.customId)
+      : await deleteExampleImage(capturedHash, null, defaultHttp, {
+          localFile: target.localFileName,
+          url: target.remoteUrl || undefined,
+        })
     queryClient.setQueryData<LoraDetailsResponse>(modelDetailQueryKey(apiPrefix.value, capturedFilePath), (old) => {
       if (!old?.metadata?.civitai) return old
       const civitai = old.metadata.civitai
-      const sourceCustom = result.custom_images ?? (Array.isArray(civitai.customImages) ? civitai.customImages : [])
-      const customImages = sourceCustom.filter((image) => image.id !== target.customId)
-      return { ...old, metadata: { ...old.metadata, civitai: { ...civitai, customImages } } }
+      const customImages = target.customId
+        ? (result.custom_images ?? (Array.isArray(civitai.customImages) ? civitai.customImages : [])).filter(
+            (image) => image.id !== target.customId,
+          )
+        : civitai.customImages
+      const images =
+        !target.customId && target.archivedFromCivitai
+          ? (result.regular_images ??
+            (Array.isArray(civitai.images)
+              ? civitai.images.filter(
+                  (image) =>
+                    !(
+                      image?.archivedFromCivitai &&
+                      target.localFileName &&
+                      image.localFile === target.localFileName
+                    ),
+                )
+              : civitai.images))
+          : civitai.images
+      return { ...old, metadata: { ...old.metadata, civitai: { ...civitai, images, customImages } } }
     })
     queryClient.setQueryData<ExampleImageFile[]>(['lora', 'example-files', capturedHash], (old) => {
       if (!Array.isArray(old)) return old
@@ -4246,11 +4275,11 @@ onBeforeUnmount(() => {
                     <span
                       class="lm-t-micro inline-flex h-5 items-center rounded-md px-1.5 font-medium"
                       :class="
-                        activeExample.source === 'custom'
+                        activeExample.source === 'custom' && !activeExample.archivedFromCivitai
                           ? 'bg-accent-soft text-accent'
                           : 'bg-surface-2 text-subtle'
                       "
-                    >{{ activeExample.source === 'custom' ? t('modals.model.samplingPresets.custom', {}) : examplePlatformLabel(activeExample) }}</span>
+                    >{{ exampleSourceBadgeLabel(activeExample) }}</span>
                   </div>
 
                   <div v-if="activeExample" class="flex shrink-0 items-center gap-1.5">
@@ -5789,7 +5818,8 @@ onBeforeUnmount(() => {
                         ]"
                         data-testid="detail-example-source-badge"
                         :data-source="example.source"
-                      >{{ examplePlatformLabel(example).toUpperCase() }}</span>
+                        :data-archived="example.archivedFromCivitai ? 'true' : undefined"
+                      >{{ exampleSourceBadgeLabel(example).toUpperCase() }}</span>
 
                       <button
                         type="button"
@@ -5916,6 +5946,7 @@ onBeforeUnmount(() => {
   <ExampleDeleteDialog
     :open="deleteDialogOpen"
     :example-name="deleteExampleName"
+    :archived="Boolean(deleteTarget?.archivedFromCivitai)"
     :busy="deleteBusy"
     :error="deleteError"
     @cancel="cancelDeleteExample"

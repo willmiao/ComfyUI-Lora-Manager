@@ -16,6 +16,7 @@ from ..utils.example_images_paths import (
     clear_example_completion_marker,
     get_model_folder,
 )
+from ..utils.example_local_files import is_safe_local_filename
 from ..utils.metadata_manager import MetadataManager
 from ..utils.video_metadata import get_video_dimensions
 
@@ -182,6 +183,11 @@ def repair_local_video_dimensions(
         return 0
 
     repaired = 0
+    by_basename = {
+        os.path.basename(path): path
+        for path in local_files.values()
+        if isinstance(path, str)
+    }
 
     for key in ("customImages", "images"):
         entries = civitai.get(key)
@@ -195,7 +201,11 @@ def repair_local_video_dimensions(
                 # Remote-backed entry: never rebuilt from local state.
                 continue
 
-            file_path = _resolve_local_file(entry, index, local_files)
+            local_name = entry.get("localFile")
+            if is_safe_local_filename(local_name):
+                file_path = by_basename.get(local_name)
+            else:
+                file_path = _resolve_local_file(entry, index, local_files)
             if not file_path or not os.path.isfile(file_path):
                 continue
 
@@ -369,7 +379,7 @@ class MetadataUpdater:
             # Collect local image paths
             local_images_paths = []
             if os.path.exists(model_dir):
-                for file in os.listdir(model_dir):
+                for file in sorted(os.listdir(model_dir)):
                     file_path = os.path.join(model_dir, file)
                     if os.path.isfile(file_path):
                         file_ext = os.path.splitext(file)[1].lower()
@@ -402,6 +412,7 @@ class MetadataUpdater:
                     # Create image metadata entry
                     image_entry = {
                         "url": "",  # Empty URL as required
+                        "localFile": os.path.basename(path),
                         "nsfwLevel": 0,
                         "width": width,
                         "height": height,
@@ -705,6 +716,7 @@ class MetadataUpdater:
 
         images = civitai.get("images")
         if isinstance(images, list) and images:
+            dir_entry_set = set(dir_entries)
             stale_images: list[int] = []
 
             for idx, img in enumerate(images):
@@ -713,9 +725,14 @@ class MetadataUpdater:
                     # is gone.
                     continue
 
-                prefix = f"image_{idx}."
-                if not any(f.startswith(prefix) for f in dir_entries):
-                    stale_images.append(idx)
+                local_name = img.get("localFile")
+                if is_safe_local_filename(local_name):
+                    if local_name not in dir_entry_set:
+                        stale_images.append(idx)
+                else:
+                    prefix = f"image_{idx}."
+                    if not any(f.startswith(prefix) for f in dir_entries):
+                        stale_images.append(idx)
 
             if stale_images:
                 for idx in reversed(stale_images):
