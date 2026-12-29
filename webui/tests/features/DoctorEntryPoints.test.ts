@@ -71,19 +71,17 @@ afterEach(() => {
 })
 
 describe('Native Doctor entry points', () => {
-  it('exposes Diagnostics (Doctor) in the More actions menu and opens the root store state', async () => {
+  it('keeps Diagnostics (Doctor) out of the global library menu', async () => {
     const ui = await mountView()
     const moreBtn = document.querySelector<HTMLElement>('[aria-label="More actions"]')!
     moreBtn.click()
     await settle(15)
 
+    expect(document.querySelector('[data-testid="global-context-menu"]')).not.toBeNull()
     const item = document.querySelector<HTMLElement>('[data-testid="more-doctor"]')
-    expect(item).not.toBeNull()
-    expect(item!.textContent).toContain('Diagnostics (Doctor)')
-
-    item!.click()
-    await settle(10)
-    expect(ui.doctorDialogOpen).toBe(true)
+    expect(item).toBeNull()
+    expect(document.querySelector('[data-testid="global-context-menu"]')!.textContent).not.toContain('Diagnostics (Doctor)')
+    expect(ui.doctorDialogOpen).toBe(false)
     expect(ui.settingsDialogOpen).toBe(false)
   })
 

@@ -113,7 +113,7 @@ describe('LibraryView S3 integration', () => {
     // More menu -> Group by model toggle.
     document.body.querySelector<HTMLElement>('[aria-label="More actions"]')!.click()
     await settle(10)
-    document.body.querySelector<HTMLElement>('[data-testid="more-group-by-model"]')!.click()
+    document.body.querySelector<HTMLElement>('[data-testid="global-menu-global-group-by-model"]')!.click()
     await settle(15)
     expect(api.saveAppSettings).toHaveBeenCalledWith({ group_by_model: true })
     expect(useUiStore().settings.group_by_model).toBe(true)

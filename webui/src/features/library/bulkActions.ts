@@ -2,17 +2,16 @@ import type { Component } from 'vue'
 import {
   Copy,
   Download,
-  Eye,
-  EyeOff,
-  FileCheck,
+  Ban,
   FileText,
-  Folder,
+  FolderInput,
   FolderTree,
   Images,
   Layers,
   Link2,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   Send,
   Shield,
   Star,
@@ -20,6 +19,7 @@ import {
   Trash2,
   WandSparkles,
   Zap,
+  ZapOff,
 } from '@lucide/vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { t as translateMenu } from '@/i18n'
@@ -74,23 +74,23 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
 
   const items: ContextMenuActionItem[] = [
     // 0. Metadata
-    item('bulk-refresh', 'webui.menu.refreshMetadata', 'Refresh metadata', 0, RefreshCw),
-    item('bulk-check-updates', 'loras.bulkOperations.checkUpdates', 'Check updates for selected', 0, FileCheck),
+    item('bulk-refresh', 'loras.contextMenu.refreshMetadata', 'Refresh CivitAI data', 0, RefreshCw),
+    item('bulk-check-updates', 'loras.contextMenu.checkUpdates', 'Check updates', 0, RotateCw),
   ]
 
   const skipCount = state.skipCount ?? 0
   const known = state.knownSkipCount ?? state.count
   if (known > 0 && skipCount < known) {
-    items.push(item('bulk-skip-refresh', 'webui.bulk.skipRefresh', 'Skip metadata refresh', 0, EyeOff))
+    items.push(item('bulk-skip-refresh', 'webui.bulk.skipRefresh', 'Skip metadata refresh', 0, Ban))
   }
   if (skipCount > 0) {
     items.push(
-      item('bulk-resume-refresh', 'webui.bulk.resumeRefresh', 'Resume metadata refresh', 0, Eye, {
+      item('bulk-resume-refresh', 'webui.bulk.resumeRefresh', 'Resume metadata refresh', 0, RefreshCw, {
         hint: skipCount > 0 && skipCount < known ? String(skipCount) : undefined,
       }),
     )
   }
-  items.push(item('bulk-enrich-ai', 'loras.bulkOperations.enrichHfAgent', 'Enrich Metadata with AI', 0, WandSparkles))
+  items.push(item('bulk-enrich-ai', 'loras.contextMenu.enrichHfAgent', 'Enrich metadata with AI', 0, WandSparkles))
 
   // 1. Workflow
   if (state.wildcardBulk) {
@@ -99,7 +99,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
         label: t('wildcards.actions.activate', undefined),
         testid: 'bulk-menu-wildcard-activate',
       }),
-      item('bulk-wildcard-deactivate', 'wildcards.actions.deactivate', 'Deactivate', 1, Zap, {
+      item('bulk-wildcard-deactivate', 'wildcards.actions.deactivate', 'Deactivate', 1, ZapOff, {
         label: t('wildcards.actions.deactivate', undefined),
         testid: 'bulk-menu-wildcard-deactivate',
       }),
@@ -164,8 +164,8 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       },
       item(
         'bulk-copy-all',
-        state.libraryKind === 'embeddings' ? 'webui.library.copyEmbeddingSyntaxLabel' : 'webui.bulk.copyAllSyntax',
-        'Copy all syntax',
+        state.libraryKind === 'embeddings' ? 'webui.library.copyEmbeddingSyntaxLabel' : 'loras.contextMenu.copySyntax',
+        'Copy LoRA syntax',
         1,
         Copy,
         {
@@ -197,8 +197,8 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
         testid: 'bulk-menu-bulk-favorite',
       }),
       item('bulk-rating', 'loras.contextMenu.setContentRating', 'Set content rating…', 1, Shield),
-      item('bulk-download-missing-loras', 'loras.bulkOperations.downloadMissingLoras', 'Download missing LoRAs', 2, Download),
-      item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 3, Folder),
+      item('bulk-download-missing-loras', 'loras.contextMenu.downloadMissingLoras', 'Download missing LoRAs', 2, Download),
+      item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 3, FolderInput),
       item('bulk-delete', 'webui.bulk.deleteCount', 'Delete…', 5, Trash2, {
         label: deleteLabel,
         danger: true,
@@ -241,8 +241,8 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
     )
   }
   items.push(
-    item('bulk-auto-organize', 'webui.bulk.autoOrganize', 'Auto-organize…', 4, FolderTree),
-    item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 4, Folder),
+    item('bulk-auto-organize', 'webui.autoOrganize.title', 'Auto-organize…', 4, FolderTree),
+    item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 4, FolderInput),
   )
 
   // 5. Destructive

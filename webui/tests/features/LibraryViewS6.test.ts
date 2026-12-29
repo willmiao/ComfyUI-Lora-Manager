@@ -136,7 +136,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
   it('opens native Excluded view with ModelCard fallback & full menu, Back restores prior state', async () => {
     api.fetchExcludedLoras.mockResolvedValue({ items: [{ ...MODEL, preview_url: '' }], total: 1, total_pages: 1, page: 1 })
     await mountLib()
-    await openMoreAndClick('more-excluded-models')
+    await openMoreAndClick('global-menu-global-excluded')
     expect(document.body.querySelector('[data-testid="excluded-view"]')).not.toBeNull()
     expect(document.body.querySelectorAll('[data-testid="excluded-card"]')).toHaveLength(1)
     expect(api.fetchExcludedLoras).toHaveBeenCalled()
@@ -167,7 +167,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
   it('Excluded search and sort pass query params and reset to page 1', async () => {
     api.fetchExcludedLoras.mockResolvedValue({ items: [MODEL], total: 1, total_pages: 1, page: 1 })
     await mountLib()
-    await openMoreAndClick('more-excluded-models')
+    await openMoreAndClick('global-menu-global-excluded')
     api.fetchExcludedLoras.mockClear()
     await mountHeaderAlongside()
 
@@ -195,7 +195,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
       return { success: true }
     })
     await mountLib()
-    await openMoreAndClick('more-excluded-models')
+    await openMoreAndClick('global-menu-global-excluded')
     bodyQ('excluded-restore').click()
     await settle(40)
     expect(api.setModelExcluded).toHaveBeenCalledWith('/m/alpha.safetensors', false)
@@ -218,9 +218,9 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(document.body.querySelector('[data-testid="excluded-view"]')).toBeNull()
   })
 
-  it('More menu has native Find duplicates entry without classic bridge links or classic header icons', async () => {
+  it('Global menu has native Find duplicates entry without classic bridge links or classic header icons', async () => {
     await mountLib()
-    await openMoreAndClick('more-duplicates')
+    await openMoreAndClick('global-menu-global-duplicates')
     await waitForBodyEl('duplicates-workspace')
     expect(router.currentRoute.value.query.view).toBe('duplicates')
     expect(document.body.querySelector('[data-testid="excluded-view"]')).toBeNull()
@@ -245,7 +245,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
       events: [{ kind: 'became_free' }],
     })
     await mountLib()
-    await openMoreAndClick('more-check-updates-all')
+    await openMoreAndClick('global-menu-global-check-updates')
     expect(document.body.querySelector('[data-testid="check-updates-confirm-dialog"]')).not.toBeNull()
     expect(api.refreshLoraUpdates).not.toHaveBeenCalled()
 
@@ -267,7 +267,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
 
   it('More menu Auto-organize opens native preview modal with auto dry-run and Refresh preview', async () => {
     await mountLib()
-    await openMoreAndClick('more-auto-organize')
+    await openMoreAndClick('global-menu-global-auto-organize')
     await waitForBodyEl('auto-organize-dialog')
     expect(api.autoOrganizeLoras).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }))
 
@@ -305,7 +305,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     const moreBtn = document.querySelector<HTMLElement>('[aria-label="More actions"]')!
     moreBtn.click()
     await settle(15)
-    expect(document.querySelector('[data-testid="more-fetch-all-metadata"]')).toBeNull()
+    expect(document.body.querySelectorAll('[data-testid="toolbar-fetch-metadata"]')).toHaveLength(1)
     expect(document.querySelector('[data-testid="more-bulk-toggle"]')).toBeNull()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await settle(15)

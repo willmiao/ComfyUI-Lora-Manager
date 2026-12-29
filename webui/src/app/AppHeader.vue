@@ -13,10 +13,12 @@ import {
   Heart,
   Layers,
   LifeBuoy,
+  Menu,
   Monitor,
   Moon,
   RefreshCw,
   Search,
+  ScrollText,
   Settings,
   Shapes,
   Shuffle,
@@ -522,7 +524,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             </svg>
             <span class="brand-name whitespace-nowrap lm-t-brand font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
             <span v-if="appUpdate.shouldShowUpdateDot" class="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" data-testid="brand-menu-update-dot" />
-            <ChevronDown class="brand-menu-caret -ml-0.5 text-muted" :size="14" :stroke-width="2" aria-hidden="true" />
+            <ChevronDown class="brand-menu-caret -ml-0.5 text-muted" :size="14" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuPortal>
@@ -603,6 +605,14 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               <Stethoscope :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
               <span>{{ t('webui.settings.doctorTitle', {}) }}</span>
             </DropdownMenuItem>
+            <DropdownMenuItem
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-base text-ink outline-none data-[highlighted]:bg-hover"
+              data-testid="brand-menu-logs"
+              @select="ui.openLogs()"
+            >
+              <ScrollText :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
+              <span>{{ t('webui.logs.title', {}) }}</span>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
       </DropdownMenuRoot>
@@ -639,7 +649,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             :title="t('common.actions.menu', {})"
             data-testid="mobile-nav-trigger"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+              <Menu :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuPortal>
@@ -652,7 +662,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               :data-testid="`mobile-nav-${item.key}`"
               @select="onMobileNavSelect(item)"
             >
-              <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
+              <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
               <span>{{ navLabel(item) }}</span>
             </DropdownMenuItem>
             <div class="my-1 h-px bg-[var(--lm-menu-sep)]" role="separator" aria-hidden="true" />
@@ -661,7 +671,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               data-testid="mobile-nav-support"
               @select="ui.openSupport()"
             >
-              <Heart :size="14" :stroke-width="1.7" aria-hidden="true" />
+              <Heart :size="14" :stroke-width="1.8" aria-hidden="true" />
               <span>{{ t('header.actions.support', {}) }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -677,7 +687,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
         class="header-search group flex h-9 items-center gap-2 rounded-[10px] border border-[var(--lm-input-border)] bg-[var(--lm-input)] pl-[11px] pr-1.5 transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:shadow-[0_0_0_3px_var(--lm-accent-softer)]"
         :class="{ 'opacity-55': searchBlockedByStartup }"
       >
-        <Search :size="14" :stroke-width="1.9" class="flex-none text-subtle" aria-hidden="true" />
+        <Search :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
         <input
           ref="searchInput"
           type="search"
@@ -699,7 +709,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           :aria-label="t('settings.search.clear', {})"
           @click="clearSearch"
         >
-          <X :size="13" :stroke-width="1.9" aria-hidden="true" />
+          <X :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <kbd
           v-else
@@ -718,7 +728,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               :aria-label="t('webui.search.optionsTitle', {})"
               :title="t('webui.search.optionsTitle', {})"
             >
-              <SlidersHorizontal :size="14" :stroke-width="1.7" aria-hidden="true" />
+              <SlidersHorizontal :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </PopoverTrigger>
           <PopoverPortal>
@@ -754,7 +764,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                         : 'border-line-strong bg-transparent text-transparent'
                     "
                   >
-                    <Check :size="10" :stroke-width="2.4" aria-hidden="true" />
+                    <Check :size="12" :stroke-width="2" aria-hidden="true" />
                   </span>
                 </button>
               </div>
@@ -796,7 +806,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           data-testid="header-settings-trigger"
           @click="ui.openSettings('general')"
         >
-          <Settings :size="17" :stroke-width="1.6" aria-hidden="true" />
+          <Settings :size="16" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <DropdownMenuRoot>
           <DropdownMenuTrigger as-child>
@@ -809,7 +819,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               :aria-label="t('header.theme.toggle', {})"
               :title="t('header.theme.toggle', {})"
             >
-              <component :is="themeButtonIcon" :size="17" :stroke-width="1.6" aria-hidden="true" />
+              <component :is="themeButtonIcon" :size="16" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuPortal>
@@ -833,7 +843,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   :value="option.value"
                   class="flex h-7 cursor-pointer select-none items-center justify-center gap-1 rounded-[7px] px-1 lm-t-label font-medium outline-none transition-colors data-[state=checked]:bg-accent-soft data-[state=checked]:text-accent data-[state=unchecked]:text-muted data-[highlighted]:bg-[var(--lm-menu-hover)]"
                 >
-                  <component :is="option.icon" :size="12" :stroke-width="1.8" aria-hidden="true" />
+                  <component :is="option.icon" :size="12" :stroke-width="2" aria-hidden="true" />
                   <span>{{ t(option.labelKey, {}, option.fallback) }}</span>
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
@@ -860,7 +870,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             data-testid="header-task-center-trigger"
             @click.stop="taskCenterOpen = !taskCenterOpen"
           >
-            <Bell :size="17" :stroke-width="1.6" aria-hidden="true" />
+            <Bell :size="16" :stroke-width="1.8" aria-hidden="true" />
             <span
               v-if="taskStore.activeCount > 0"
               class="absolute -right-1 -top-1 grid min-w-[18px] place-items-center rounded-full bg-accent px-0.5 font-mono lm-t-micro font-semibold leading-[16px] text-accent-ink"
@@ -881,7 +891,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           data-testid="header-support-trigger"
           @click="taskCenterOpen = false; ui.openSupport()"
         >
-          <Heart :size="17" :stroke-width="1.6" aria-hidden="true" />
+          <Heart :size="16" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
     </div>

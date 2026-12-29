@@ -867,4 +867,30 @@ describe('UI helper DOM utilities', () => {
       'noopener,noreferrer'
     );
   });
+
+  it('falls back visually for unknown new-UI presets without overwriting stored preset ID', async () => {
+    const saved = { theme: 'light', theme_preset: 'phosphor' };
+    getStorageItemMock.mockImplementation((key) => saved[key] ?? null);
+    const previousMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+
+    try {
+      const { initTheme, resolveLegacyPreset, cyclePreset } = await import(UI_HELPERS_MODULE);
+      initTheme();
+      expect(document.documentElement.getAttribute('data-theme-preset')).toBe('default');
+      expect(setStorageItemMock).not.toHaveBeenCalledWith('theme_preset', 'default');
+      expect(resolveLegacyPreset('sakura')).toBe('default');
+      expect(resolveLegacyPreset('nord')).toBe('nord');
+
+      // Cycling presets from a value outside the legacy six still lands on default.
+      expect(cyclePreset()).toBe('default');
+      expect(document.documentElement.getAttribute('data-theme-preset')).toBe('default');
+    } finally {
+      window.matchMedia = previousMatchMedia;
+    }
+  });
 });

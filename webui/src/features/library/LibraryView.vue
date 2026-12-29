@@ -4,6 +4,8 @@ import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowUpDown,
   Check,
   ChevronDown,
@@ -16,6 +18,7 @@ import {
   House,
   LoaderCircle,
   RefreshCw,
+  RotateCw,
   SearchX,
   Star,
   TriangleAlert,
@@ -27,6 +30,7 @@ import {
   Files,
   FileText,
   FolderOpen,
+  FolderX,
   FolderTree,
   Layers,
   Link2,
@@ -727,7 +731,19 @@ const cardMenu = ref<{ filePath: string; x: number; y: number } | null>(null)
 const globalMenu = ref<{ x: number; y: number } | null>(null)
 const filenameDialogScope = ref<string[] | null>(null)
 
+const GLOBAL_MENU_WIDTH = 280
 function closeGlobalMenu(): void { globalMenu.value = null }
+
+function openGlobalMenuFromTrigger(event: MouseEvent): void {
+  const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  const rect = trigger?.getBoundingClientRect()
+  closeCardMenu()
+  closeBulkMenu()
+  globalMenu.value = {
+    x: rect ? rect.right - GLOBAL_MENU_WIDTH : window.innerWidth / 2,
+    y: rect ? rect.bottom + 6 : 120,
+  }
+}
 
 
 const moreItemClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:opacity-50'
@@ -848,15 +864,21 @@ async function onEnableFeature(): Promise<void> {
 
 const globalMenuItems = computed<ContextMenuActionItem[]>(() => {
   if (isRecipeLibrary.value) {
-    return [
-      {
+    const items: ContextMenuActionItem[] = []
+    if (!excludedMode.value && !duplicatesMode.value) {
+      items.push({
         id: 'global-rematch-recipes',
         label: t('globalContextMenu.rematchRecipes.label', {}),
         group: 0,
         icon: Link2,
         disabled: rematchAllBusy.value,
-      },
-    ]
+      })
+    }
+    items.push(
+      { id: 'global-recipe-layout-grid', label: t('webui.recipes.layoutGrid', {}), group: 1, checked: recipeLayout.value === 'grid' },
+      { id: 'global-recipe-layout-masonry', label: t('webui.recipes.layoutMasonry', {}), group: 1, checked: recipeLayout.value === 'masonry' },
+    )
+    return items
   }
   const allItems: ContextMenuActionItem[] = [
     {
@@ -865,21 +887,22 @@ const globalMenuItems = computed<ContextMenuActionItem[]>(() => {
       group: 0,
       icon: Download,
       children: [
-        { id: 'global-examples-missing', label: t('loras.contextMenu.downloadMissingExamples', {}), group: 0, testid: 'global-menu-global-examples-missing' },
-        { id: 'global-examples-force', label: t('loras.contextMenu.reprocessExamples', {}), group: 0, testid: 'global-menu-global-examples-force' },
+          { id: 'global-examples-missing', label: t('loras.contextMenu.downloadMissingExamples', {}), group: 0, icon: Download, testid: 'global-menu-global-examples-missing' },
+          { id: 'global-examples-force', label: t('loras.contextMenu.reprocessExamples', {}), group: 0, icon: RefreshCw, testid: 'global-menu-global-examples-force' },
       ],
     },
-    { id: 'global-check-updates', label: t('webui.updates.checkAll', {}), group: 0, icon: Shield },
-    { id: 'global-apply-template', label: t('globalContextMenu.applyFilenameTemplate', {}), group: 0, icon: FileText },
+      { id: 'global-check-updates', label: t('loras.contextMenu.checkUpdates', {}), group: 0, icon: RotateCw },
+    { id: 'global-apply-template', label: t('webui.bulk.applyFilenameTemplateSelected', {}), group: 0, icon: FileText },
     { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}), group: 0, icon: Shield },
-    { id: 'global-cleanup-folders', label: t('webui.cleanupExamples.menuItem', {}), group: 0, icon: FolderOpen },
-    { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}), group: 0, icon: Download },
+      { id: 'global-cleanup-folders', label: t('webui.cleanupExamples.menuItem', {}), group: 0, icon: FolderX },
+    { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}), group: 0, icon: CloudDownload },
     { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}), group: 1, icon: FolderTree },
     { id: 'global-excluded', label: t('webui.excluded.menuItem', {}), group: 1, icon: EyeOff },
     { id: 'global-duplicates', label: t('loras.controls.duplicates.title', {}), group: 1, icon: Files },
     { id: 'global-group-by-model', label: t('globalContextMenu.groupByModel.label', {}), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
   ]
   return allItems.filter((item) => {
+    if (item.id === 'global-excluded' && excludedMode.value) return false
     if (item.id === 'global-apply-template' && !profile.supportsFilenameTemplate) return false
     if ((item.id === 'global-examples' || item.id === 'global-cleanup-folders') && !profile.supportsExamples) return false
     if (item.id === 'global-excluded' && !profile.supportsExclude) return false
@@ -911,6 +934,8 @@ function onGlobalMenuSelect(id: string): void {
   closeGlobalMenu()
   switch (id) {
     case 'global-rematch-recipes': void onRematchAllRecipes(); break
+    case 'global-recipe-layout-grid': setRecipeLayout('grid'); break
+    case 'global-recipe-layout-masonry': setRecipeLayout('masonry'); break
     case 'global-check-updates': void runCheckUpdatesAll(); break
     case 'global-group-by-model': void toggleGroupByModel(); break
     case 'global-excluded': enterExcludedView(); break
@@ -1016,7 +1041,6 @@ function onGridContextMenu(event: MouseEvent): void {
     if (target?.closest('button, a, [role="dialog"], [role="menu"]')) return
     closeCardMenu()
     closeBulkMenu()
-    if (excludedMode.value || duplicatesMode.value) return
     // Global context menu on blank grid background (Board 16 / F07 M1)
     globalMenu.value = { x: event.clientX, y: event.clientY }
     return
@@ -4101,12 +4125,6 @@ const {
   onCloseAutoFocus: onRefreshMenuCloseAutoFocus,
 } = useTriggerFocusRestore()
 const {
-  triggerEl: moreMenuTriggerEl,
-  onTriggerKeydown: onMoreMenuTriggerKeydown,
-  onTriggerPointerdown: onMoreMenuTriggerPointerdown,
-  onCloseAutoFocus: onMoreMenuCloseAutoFocus,
-} = useTriggerFocusRestore()
-const {
   triggerEl: modelTypeMenuTriggerEl,
   onTriggerKeydown: onModelTypeMenuTriggerKeydown,
   onTriggerPointerdown: onModelTypeMenuTriggerPointerdown,
@@ -4262,7 +4280,7 @@ function clearFilters(): void {
               :title="t('sidebar.showSidebar', {})"
               @click="sidebar.isNarrow ? sidebar.openDrawer() : sidebar.setHidden(false)"
             >
-              <PanelLeft :size="14" :stroke-width="1.7" aria-hidden="true" />
+              <PanelLeft :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
 
             <template v-if="excludedMode">
@@ -4275,7 +4293,7 @@ function clearFilters(): void {
 
             <template v-else>
               <nav class="flex min-w-0 flex-wrap items-center gap-1 leading-tight" :aria-label="t('webui.library.breadcrumbAria', {})">
-              <House :size="15" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
+              <House :size="14" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
               <span class="flex flex-none items-center">
                 <button
                   type="button"
@@ -4293,7 +4311,7 @@ function clearFilters(): void {
                       :aria-label="t('webui.folder.switchFolderAria', {})"
                       data-testid="crumb-menu-root"
                     >
-                      <ChevronDown :size="11" aria-hidden="true" />
+                      <ChevronDown :size="12" :stroke-width="2" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuPortal>
@@ -4306,7 +4324,7 @@ function clearFilters(): void {
                         :data-testid="`crumb-item-${sib.path}`"
                         @select="selectFolder(sib.path)"
                       >
-                        <Check v-if="filters.folder === sib.path" :size="12" class="flex-none text-accent" />
+                        <Check v-if="filters.folder === sib.path" :size="12" :stroke-width="2" class="flex-none text-accent" />
                         <span v-else class="size-3 flex-none" />
                         <span class="min-w-0 flex-1 truncate">{{ sib.name }}</span>
                       </DropdownMenuItem>
@@ -4315,7 +4333,7 @@ function clearFilters(): void {
                 </DropdownMenuRoot>
               </span>
               <template v-for="crumb in breadcrumbs" :key="crumb.path">
-                <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
+                <ChevronRight :size="12" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
                 <span class="flex min-w-0 items-center">
                   <button
                     type="button"
@@ -4334,7 +4352,7 @@ function clearFilters(): void {
                         :aria-label="t('webui.folder.switchFolderAria', {})"
                         :data-testid="`crumb-menu-${crumb.path}`"
                       >
-                        <ChevronDown :size="11" aria-hidden="true" />
+                        <ChevronDown :size="12" :stroke-width="2" aria-hidden="true" />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuPortal>
@@ -4347,7 +4365,7 @@ function clearFilters(): void {
                           :data-testid="`crumb-item-${sib.path}`"
                           @select="selectFolder(sib.path)"
                         >
-                          <Check v-if="sib.path === crumb.path" :size="12" class="flex-none text-accent" />
+                          <Check v-if="sib.path === crumb.path" :size="12" :stroke-width="2" class="flex-none text-accent" />
                           <span v-else class="size-3 flex-none" />
                           <span class="min-w-0 flex-1 truncate">{{ sib.name }}</span>
                         </DropdownMenuItem>
@@ -4383,7 +4401,7 @@ function clearFilters(): void {
                     data-testid="toolbar-model-type"
                   >
                     <span>{{ modelTypeQuickLabel }}</span>
-                    <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="12" :stroke-width="2" class="text-subtle" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuPortal>
@@ -4395,7 +4413,7 @@ function clearFilters(): void {
                       @select="clearQuickModelTypes"
                     >
                       <span>{{ t('loras.controls.modelType.all', {}) }}</span>
-                      <Check v-if="!filters.modelTypes.length" :size="13" class="text-accent" aria-hidden="true" />
+                      <Check v-if="!filters.modelTypes.length" :size="14" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       v-for="option in subtypeQuickOptions"
@@ -4405,7 +4423,7 @@ function clearFilters(): void {
                       @select.prevent="toggleQuickModelType(option.value)"
                     >
                       <span>{{ option.label }}</span>
-                      <Check v-if="filters.modelTypes.includes(option.value)" :size="13" class="text-accent" aria-hidden="true" />
+                      <Check v-if="filters.modelTypes.includes(option.value)" :size="14" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenuPortal>
@@ -4422,9 +4440,9 @@ function clearFilters(): void {
                     :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}) : undefined"
                     :disabled="Boolean(filters.vlmModelId)"
                   >
-                    <ArrowUpDown :size="13" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
+                    <ArrowUpDown :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
                     <span>{{ currentSortLabel }}</span>
-                    <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="12" :stroke-width="2" class="text-subtle" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuPortal>
@@ -4451,7 +4469,7 @@ function clearFilters(): void {
                           class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
                         >
                           <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
-                          <Check v-if="isSortSelected(option.value)" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
+                          <Check v-if="isSortSelected(option.value)" :size="14" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
                         </DropdownMenuRadioItem>
                       </template>
                     </DropdownMenuRadioGroup>
@@ -4474,8 +4492,8 @@ function clearFilters(): void {
                 @click="setFavoritesOnly(!filters.favoritesOnly)"
               >
                 <Star
-                  :size="13"
-                  :stroke-width="1.7"
+                  :size="14"
+                  :stroke-width="1.8"
                   :fill="filters.favoritesOnly ? 'var(--lm-gold)' : 'none'"
                   :class="filters.favoritesOnly ? 'text-gold' : ''"
                   aria-hidden="true"
@@ -4516,7 +4534,7 @@ function clearFilters(): void {
                       :aria-label="t('webui.updates.moreActions', {})"
                       data-testid="updates-menu-trigger"
                     >
-                      <ChevronDown :size="11" :stroke-width="2" aria-hidden="true" />
+                      <ChevronDown :size="12" :stroke-width="2" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuPortal>
@@ -4527,7 +4545,7 @@ function clearFilters(): void {
                         @select="setUpdatesOnly(!filters.updatesOnly)"
                       >
                         <span>{{ t('webui.updates.onlyShow', {}) }}</span>
-                        <Check v-if="filters.updatesOnly" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
+                        <Check v-if="filters.updatesOnly" :size="14" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
@@ -4535,7 +4553,7 @@ function clearFilters(): void {
                         @select="runCheckUpdatesAll()"
                       >
                         <span>{{ t('webui.updates.checkAllShort', {}) }}</span>
-                        <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                        <RotateCw :size="14" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenuPortal>
@@ -4569,7 +4587,7 @@ function clearFilters(): void {
                 data-testid="bulk-select-all"
                 @click="selectAllMatching"
               >
-                <Check :size="12" :stroke-width="1.8" aria-hidden="true" />
+                <Check :size="12" :stroke-width="2" aria-hidden="true" />
                 {{ allMatchingSelected ? t('webui.bulk.allMatchingSelected', { count: selection.count }) : t('webui.bulk.selectAllMatching', { count: total }) }}
               </button>
               <button
@@ -4614,8 +4632,8 @@ function clearFilters(): void {
                   :title="`${t('loras.controls.refresh.title', {})} (R)`"
                   @click="excludedMode ? excludedQuery.refetch() : refresh(false)"
                 >
-                  <LoaderCircle v-if="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
-                  <RefreshCw v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
+                  <LoaderCircle v-if="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                  <RefreshCw v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
                   <span class="max-[1400px]:hidden">{{ t('common.actions.refresh', {}) }}</span>
                   <kbd
                     class="action-kbd rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1 py-px font-mono lm-t-kbd text-subtle max-[1400px]:hidden"
@@ -4651,7 +4669,7 @@ function clearFilters(): void {
                         class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
                         @select="refresh(false)"
                       >
-                        <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                        <RefreshCw :size="14" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                         <span class="flex-1">{{ t('common.actions.refresh', {}) }}</span>
                         <kbd class="font-mono lm-t-kbd text-faint">R</kbd>
                       </DropdownMenuItem>
@@ -4660,7 +4678,7 @@ function clearFilters(): void {
                         :title="t('loras.controls.refresh.fullTooltip', {})"
                         @select="refresh(true)"
                       >
-                        <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                        <RefreshCw :size="14" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                         <span class="flex-1">{{ t('loras.controls.refresh.full', {}) }}</span>
                       </DropdownMenuItem>
                       <template v-if="loraRootOptions.length && !isRecipeLibrary">
@@ -4676,7 +4694,7 @@ function clearFilters(): void {
                           data-testid="refresh-root-option"
                           @select="scanSingleRoot(root)"
                         >
-                          <FolderOpen :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                          <FolderOpen :size="14" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                           <span class="flex-1 truncate">{{ rootMenuLabel(root) }}</span>
                         </DropdownMenuItem>
                       </template>
@@ -4694,8 +4712,8 @@ function clearFilters(): void {
                 data-testid="toolbar-fetch-metadata"
                 @click="onFetchAllMetadata"
               >
-                <LoaderCircle v-if="fetchAllBusy" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
-                <CloudDownload v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
+                <LoaderCircle v-if="fetchAllBusy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                <CloudDownload v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
                 <span class="max-[480px]:hidden">{{ t('loras.controls.fetch.action', {}) }}</span>
               </button>
 
@@ -4707,7 +4725,7 @@ function clearFilters(): void {
                 data-testid="toolbar-import"
                 @click="importWizardState.openWithSource('')"
               >
-                <Upload :size="14" :stroke-width="2" aria-hidden="true" />
+                <Upload :size="14" :stroke-width="1.8" aria-hidden="true" />
                 <span>{{ t('recipes.controls.import.action', {}) }}</span>
               </button>
 
@@ -4719,7 +4737,7 @@ function clearFilters(): void {
                 data-testid="toolbar-download"
                 @click="openDownloadWizard"
               >
-                <Download :size="14" :stroke-width="2" aria-hidden="true" />
+                <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
                 <span>{{ t('loras.controls.download.action', {}) }}</span>
               </button>
 
@@ -4734,151 +4752,21 @@ function clearFilters(): void {
                 data-testid="toolbar-bulk-toggle"
                 @click="selection.toggleBulk()"
               >
-                <SquareCheck :size="15" :stroke-width="1.8" aria-hidden="true" />
+                <SquareCheck :size="14" :stroke-width="1.8" aria-hidden="true" />
               </button>
 
-              <DropdownMenuRoot>
-                <DropdownMenuTrigger as-child>
-                  <button
-                    ref="moreMenuTriggerEl"
-                    type="button"
-                    @keydown="onMoreMenuTriggerKeydown"
-                    @pointerdown="onMoreMenuTriggerPointerdown"
-                    class="grid size-8 place-items-center rounded-lg border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-                    :aria-label="t('webui.library.moreActions', {})"
-                    :title="t('webui.library.moreActions', {})"
-                  >
-                    <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuContent
-                    align="end"
-                    :side-offset="8"
-                    :collision-padding="10"
-                    class="z-[70] min-w-[236px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
-                    @close-auto-focus="onMoreMenuCloseAutoFocus"
-                  >
-                    <template v-if="isRecipeLibrary">
-                      <DropdownMenuItem
-                        v-if="!excludedMode && !duplicatesMode"
-                        :class="moreItemClass"
-                        :disabled="rematchAllBusy"
-                        :title="t('webui.recipes.rematchAllRecipes', {})"
-                        data-testid="more-rematch"
-                        @select="onRematchAllRecipes"
-                      >
-                        <LoaderCircle v-if="rematchAllBusy" :size="14" :stroke-width="1.8" class="flex-none animate-spin text-subtle" aria-hidden="true" />
-                        <RefreshCw v-else :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                        <span class="flex-1">{{ t('webui.recipes.rematchShort', {}) }}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-label font-medium text-subtle">{{ t('webui.recipes.layout', {}) }}</DropdownMenuLabel>
-                      <DropdownMenuRadioGroup :model-value="recipeLayout" @update:model-value="setRecipeLayout">
-                        <DropdownMenuRadioItem value="grid" :class="moreItemClass" data-testid="recipes-layout-grid">
-                          <span class="flex-1">{{ t('webui.recipes.layoutGrid', {}) }}</span>
-                          <Check v-if="recipeLayout === 'grid'" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
-                        </DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="masonry" :class="moreItemClass" data-testid="recipes-layout-masonry">
-                          <span class="flex-1">{{ t('webui.recipes.layoutMasonry', {}) }}</span>
-                          <Check v-if="recipeLayout === 'masonry'" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
-                        </DropdownMenuRadioItem>
-                      </DropdownMenuRadioGroup>
-                    </template>
-                    <template v-if="!isRecipeLibrary">
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      :aria-checked="Boolean(ui.settings.group_by_model)"
-                      data-testid="more-group-by-model"
-                      @select="toggleGroupByModel"
-                    >
-                      <Layers :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('globalContextMenu.groupByModel.label', {}) }}</span>
-                      <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
-                    </DropdownMenuItem>
-
-                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-auto-organize"
-                      @select="openAutoOrganizeModal([])"
-                    >
-                      <FolderTree :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.autoOrganize.title', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      :disabled="cleanupFoldersBusy"
-                      data-testid="more-cleanup-example-folders"
-                      @select="onCleanupExampleFolders"
-                    >
-                      <FolderOpen :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1 truncate">{{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}) : t('webui.cleanupExamples.menuItem', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-examples-missing"
-                      @select="onGlobalExampleSync(false)"
-                    >
-                      <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.examples.downloadMissingAll', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-examples-force"
-                      @select="onGlobalExampleSync(true)"
-                    >
-                      <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.examples.forceRedownload', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-fetch-licenses"
-                      @select="onFetchMissingLicenses"
-                    >
-                      <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('globalContextMenu.fetchMissingLicenses.label', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-check-updates-all"
-                      @select="runCheckUpdatesAll()"
-                    >
-                      <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.updates.checkAll', {}) }}</span>
-                    </DropdownMenuItem>
-
-                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                    <DropdownMenuItem
-                      v-if="!excludedMode"
-                      :class="moreItemClass"
-                      data-testid="more-excluded-models"
-                      @select="enterExcludedView"
-                    >
-                      <EyeOff :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.excluded.menuItem', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-duplicates"
-                      @select="enterDuplicatesMode"
-                    >
-                      <Files :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('loras.controls.duplicates.title', {}) }}</span>
-                    </DropdownMenuItem>
-                    </template>
-                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-doctor"
-                      @select="ui.openDoctor()"
-                    >
-                      <Stethoscope :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.settings.doctorTitle', {}) }}</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenuPortal>
-              </DropdownMenuRoot>
+              <button
+                type="button"
+                class="grid size-8 place-items-center rounded-lg border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                :aria-label="t('webui.library.moreActions', {})"
+                aria-haspopup="menu"
+                :aria-expanded="Boolean(globalMenu)"
+                :title="t('webui.library.moreActions', {})"
+                data-testid="toolbar-more-menu"
+                @click="openGlobalMenuFromTrigger"
+              >
+                <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
@@ -4911,7 +4799,7 @@ function clearFilters(): void {
                 :aria-label="t('webui.library.removeFilterChip', { label: chip.label })"
                 @click="chip.clear()"
               >
-                <X :size="11" :stroke-width="2" aria-hidden="true" />
+                <X :size="12" :stroke-width="2" aria-hidden="true" />
               </button>
             </span>
           </div>
@@ -4940,7 +4828,7 @@ function clearFilters(): void {
             class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-line-strong px-2.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
             @click="onRetry"
           >
-            <RefreshCw :size="11" :stroke-width="1.8" aria-hidden="true" />
+            <RefreshCw :size="12" :stroke-width="2" aria-hidden="true" />
             {{ t('common.actions.retry', {}) }}
           </button>
         </div>
@@ -5006,19 +4894,19 @@ function clearFilters(): void {
             <div v-if="excludedTotalPages > 1" class="mt-6 flex items-center justify-center gap-3 text-xs text-muted" data-testid="excluded-pager">
               <button
                 type="button"
-                class="h-8 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink-soft hover:bg-hover disabled:opacity-40"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink-soft hover:bg-hover disabled:opacity-40"
                 :disabled="excludedPage <= 1 || excludedQuery.isFetching.value"
                 data-testid="excluded-prev"
                 @click="excludedPage = Math.max(1, excludedPage - 1)"
-              >← {{ t('common.actions.previous', {}) }}</button>
+              ><ArrowLeft :size="14" :stroke-width="1.8" aria-hidden="true" />{{ t('common.actions.previous', {}) }}</button>
               <span class="font-mono text-xs tabular-nums">{{ excludedPage }} / {{ excludedTotalPages }}</span>
               <button
                 type="button"
-                class="h-8 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink-soft hover:bg-hover disabled:opacity-40"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink-soft hover:bg-hover disabled:opacity-40"
                 :disabled="excludedPage >= excludedTotalPages || excludedQuery.isFetching.value"
                 data-testid="excluded-next"
                 @click="excludedPage = Math.min(excludedTotalPages, excludedPage + 1)"
-              >{{ t('common.actions.next', {}) }} →</button>
+              >{{ t('common.actions.next', {}) }}<ArrowRight :size="14" :stroke-width="1.8" aria-hidden="true" /></button>
             </div>
           </template>
         </div>
@@ -5031,7 +4919,7 @@ function clearFilters(): void {
           data-testid="feature-onboarding-banner"
         >
           <span class="grid size-11 place-items-center rounded-xl border border-line bg-ground text-accent">
-            <FolderOpen :size="20" :stroke-width="1.7" aria-hidden="true" />
+            <FolderOpen :size="20" :stroke-width="1.8" aria-hidden="true" />
           </span>
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">{{ featureBannerCopy.title }}</h2>
           <p class="mt-2 max-w-[560px] lm-t-label leading-relaxed text-muted">{{ featureBannerCopy.description }}</p>
@@ -5066,7 +4954,7 @@ function clearFilters(): void {
           data-testid="library-load-error"
         >
           <span class="grid size-11 place-items-center rounded-xl border border-line bg-ground text-subtle">
-            <WifiOff :size="20" :stroke-width="1.7" aria-hidden="true" />
+            <WifiOff :size="20" :stroke-width="1.8" aria-hidden="true" />
           </span>
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
             {{ t('webui.library.loadErrorTitle', {}) }}
@@ -5080,7 +4968,7 @@ function clearFilters(): void {
               class="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
               @click="onRetry"
             >
-              <RefreshCw :size="12" :stroke-width="1.9" aria-hidden="true" />
+              <RefreshCw :size="12" :stroke-width="2" aria-hidden="true" />
               {{ t('common.actions.retry', {}) }}
             </button>
             <button
@@ -5089,7 +4977,7 @@ function clearFilters(): void {
               data-testid="library-error-doctor"
               @click="ui.openDoctor()"
             >
-              <Stethoscope :size="13" :stroke-width="1.8" aria-hidden="true" />
+              <Stethoscope :size="14" :stroke-width="1.8" aria-hidden="true" />
               {{ t('webui.settings.doctorTitle', {}) }}
             </button>
           </div>
@@ -5103,7 +4991,7 @@ function clearFilters(): void {
           data-testid="library-empty"
         >
           <span class="grid size-11 place-items-center rounded-xl border border-line bg-ground text-subtle">
-            <SearchX :size="20" :stroke-width="1.7" aria-hidden="true" />
+            <SearchX :size="20" :stroke-width="1.8" aria-hidden="true" />
           </span>
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
             {{ isRecipeLibrary ? (filters.search.trim() ? t('webui.recipes.emptyFilterTitle', {}) : t('webui.recipes.emptyLibraryTitle', {})) : (filters.search.trim() ? t('webui.library.noResultsTitle', {}) : t('webui.library.emptyTitle', {})) }}
@@ -5135,7 +5023,7 @@ function clearFilters(): void {
               class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
               @click="selectFolder('')"
             >
-              <House :size="12" :stroke-width="1.8" aria-hidden="true" />
+              <House :size="12" :stroke-width="2" aria-hidden="true" />
               {{ t('webui.library.backToRoot', {}) }}
             </button>
           </div>
@@ -5235,7 +5123,7 @@ function clearFilters(): void {
           <div ref="sentinelEl" v-show="!excludedMode && !duplicatesMode" class="mt-5 flex h-20 flex-col items-center justify-center gap-2 lm-t-label text-subtle">
             <template v-if="isFetchingNextPage">
               <span class="flex items-center gap-2">
-                <LoaderCircle :size="13" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                <LoaderCircle :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
                 {{ t('webui.library.loadingMore', {}) }}
               </span>
             </template>
@@ -5453,7 +5341,7 @@ function clearFilters(): void {
               @click="onFooterDownloadExamples"
             >
               <span class="grid size-10 flex-none place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
-                <Download :size="18" :stroke-width="1.9" />
+                <Download :size="20" :stroke-width="1.8" />
               </span>
               <span class="min-w-0">
                 <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.downloadOption.title', {}) }}</span>
@@ -5468,7 +5356,7 @@ function clearFilters(): void {
               @click="onFooterImportExamples"
             >
               <span class="grid size-10 flex-none place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
-                <Upload :size="18" :stroke-width="1.9" />
+                <Upload :size="20" :stroke-width="1.8" />
               </span>
               <span class="min-w-0">
                 <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.importOption.title', {}) }}</span>
@@ -5541,7 +5429,7 @@ function clearFilters(): void {
       :items="globalMenuItems"
       menu-test-id="global-context-menu"
       test-id-prefix="global-menu"
-      :width="248"
+      :width="GLOBAL_MENU_WIDTH"
       @select="onGlobalMenuSelect"
       @close="closeGlobalMenu"
     />

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import shutil
@@ -9,7 +10,7 @@ import pytest
 from py.routes import update_routes
 
 
-def _fake_request(body=None, query_params=None):
+def _fake_request(body=None, query_params=None, app=None):
     from multidict import MultiDict
 
     q = MultiDict(query_params or {})
@@ -19,7 +20,7 @@ def _fake_request(body=None, query_params=None):
         "match_info": {},
         "rel_url": type("U", (), {"query": q})(),
         "query": q,
-        "app": {},
+        "app": app if app is not None else {},
     })()
 
     async def _json():
@@ -1007,3 +1008,156 @@ async def test_self_update_guard_ignores_zip_and_placeholder_git_dirs(monkeypatc
     assert update_routes.UpdateRoutes._self_update_block_reason(str(tmp_path)) is None
     (tmp_path / ".git").mkdir()
     assert update_routes.UpdateRoutes._self_update_block_reason(str(tmp_path)) is None
+
+class _ForbiddenGithubDownloader:
+    def __init__(self):
+        self.urls = []
+
+    async def make_request(self, method, url, **kwargs):
+        self.urls.append(url)
+        return False, "Access forbidden"
+
+
+class _ReleaseOnlyForbiddenDownloader:
+    def __init__(self):
+        self.urls = []
+
+    async def make_request(self, method, url, **kwargs):
+        self.urls.append(url)
+        if "/releases" in url:
+            return False, "Access forbidden"
+        if "/compare/" in url:
+            return True, {"status": "identical", "ahead_by": 0}
+        return True, {
+            "sha": "1234567890abcdef",
+            "commit": {
+                "message": "tip commit",
+                "committer": {"date": "2026-12-29T01:00:00Z"},
+            },
+        }
+
+
+def _wire_remote_cache_test(monkeypatch, downloader):
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(downloader))
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_get_local_version", staticmethod(lambda: "v1.0.0"))
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_get_git_info",
+        staticmethod(lambda: {
+            "commit_hash": "abcdef1234567",
+            "short_hash": "abcdef1",
+            "branch": "main",
+            "commit_date": "2026-12-28",
+        }),
+    )
+
+
+@pytest.mark.asyncio
+async def test_check_updates_release_failure_is_cached_and_coalesced(monkeypatch, caplog):
+    downloader = _ForbiddenGithubDownloader()
+    _wire_remote_cache_test(monkeypatch, downloader)
+    app = {}
+    caplog.set_level("WARNING", logger="py.routes.update_routes")
+
+    responses = await asyncio.gather(*[
+        update_routes.UpdateRoutes.check_updates(
+            _fake_request(query_params={"nightly": "false"}, app=app)
+        )
+        for _ in range(8)
+    ])
+    # Even explicit rechecks cannot bypass an active upstream failure cooldown.
+    for _ in range(5):
+        responses.append(await update_routes.UpdateRoutes.check_updates(
+            _fake_request(query_params={"nightly": "false", "force": "true"}, app=app)
+        ))
+
+    payloads = [_raw_body(resp) for resp in responses]
+    assert all(p["success"] is False and "Access forbidden" in p["error"] for p in payloads)
+    assert all("latest_version" not in p for p in payloads)
+    assert len(downloader.urls) == 1
+    assert len([r for r in caplog.records if "Failed to fetch GitHub releases" in r.message]) == 1
+
+    # After the cooldown expires, a later check retries GitHub.
+    cache = app[update_routes._UPDATE_CHECK_CACHE_KEY]
+    cache[False]["checked_at"] -= update_routes._UPDATE_CHECK_FAILURE_COOLDOWN_SECONDS + 1
+    await update_routes.UpdateRoutes.check_updates(
+        _fake_request(query_params={"nightly": "false"}, app=app)
+    )
+    assert len(downloader.urls) == 2
+
+
+@pytest.mark.asyncio
+async def test_check_updates_nightly_failure_dedupes_fetches_and_force_bursts(monkeypatch, caplog):
+    downloader = _ForbiddenGithubDownloader()
+    _wire_remote_cache_test(monkeypatch, downloader)
+    app = {}
+    caplog.set_level("WARNING", logger="py.routes.update_routes")
+
+    for force in (False, False, True, True):
+        resp = await update_routes.UpdateRoutes.check_updates(
+            _fake_request(query_params={"nightly": "true", "force": str(force)}, app=app)
+        )
+        assert _raw_body(resp)["success"] is False
+
+    # One commit request plus one release-list request; nothing after the cooldown starts.
+    assert len(downloader.urls) == 2
+    warnings = [
+        r for r in caplog.records
+        if "Failed to fetch GitHub commit" in r.message or "Failed to fetch GitHub releases" in r.message
+    ]
+    assert len(warnings) == 2
+
+
+@pytest.mark.asyncio
+async def test_check_updates_success_cache_and_force_min_interval(monkeypatch):
+    calls = []
+
+    class _ReleaseDownloader:
+        async def make_request(self, method, url, **kwargs):
+            calls.append(url)
+            return True, [{
+                "tag_name": "v1.2.3",
+                "body": "- fix: thing",
+                "published_at": "2026-12-20T00:00:00Z",
+            }]
+
+    _wire_remote_cache_test(monkeypatch, _ReleaseDownloader())
+    app = {}
+
+    first = _raw_body(await update_routes.UpdateRoutes.check_updates(
+        _fake_request(query_params={"nightly": "false"}, app=app)
+    ))
+    second = _raw_body(await update_routes.UpdateRoutes.check_updates(
+        _fake_request(query_params={"nightly": "false", "force": "true"}, app=app)
+    ))
+    assert first["success"] is True and first["latest_version"] == "v1.2.3"
+    assert second["latest_version"] == "v1.2.3"
+    assert len(calls) == 1
+
+    entry = app[update_routes._UPDATE_CHECK_CACHE_KEY][False]
+    entry["checked_at"] -= update_routes._UPDATE_CHECK_FORCE_MIN_INTERVAL_SECONDS + 1
+    third = _raw_body(await update_routes.UpdateRoutes.check_updates(
+        _fake_request(query_params={"nightly": "false", "force": "true"}, app=app)
+    ))
+    assert third["latest_version"] == "v1.2.3"
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_nightly_check_tolerates_release_notes_failure(monkeypatch, tmp_path):
+    downloader = _ReleaseOnlyForbiddenDownloader()
+    _wire_remote_cache_test(monkeypatch, downloader)
+    routes_file = tmp_path / "py" / "routes" / "update_routes.py"
+    routes_file.parent.mkdir(parents=True)
+    routes_file.write_text("")
+    monkeypatch.setattr(update_routes, "__file__", str(routes_file))
+    (tmp_path / ".git").mkdir()
+
+    data = _raw_body(await update_routes.UpdateRoutes.check_updates(
+        _fake_request(query_params={"nightly": "true"}, app={})
+    ))
+
+    assert data["success"] is True
+    assert data["latest_version"] == "main-1234567"
+    assert data["releases"] == []
+    assert data["update_available"] is False

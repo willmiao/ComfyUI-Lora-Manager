@@ -377,7 +377,7 @@ onBeforeUnmount(() => {
             data-testid="move-close"
             @click="onCancel"
           >
-            <X :size="15" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
 
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
               data-testid="move-new-folder-toggle"
               @click="toggleNewFolder"
             >
-              <FolderPlus :size="12" aria-hidden="true" />
+              <FolderPlus :size="12" :stroke-width="2" aria-hidden="true" />
               {{ t('sidebar.createFolder', {}) }}
             </button>
           </div>
@@ -497,7 +497,7 @@ onBeforeUnmount(() => {
             data-testid="move-submit"
             @click="onSubmit"
           >
-            <LoaderCircle v-if="busy || resolvingTarget" :size="13" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="busy || resolvingTarget" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
             {{ count > 1 ? t('webui.library.moveSubmitMany', { count }) : t('common.actions.move', {}) }}
           </button>
         </div>

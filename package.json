@@ -10,9 +10,7 @@
     "test:watch": "vitest",
     "test:coverage": "node scripts/run_frontend_coverage.js",
     "test:e2e:windows-spelling": "node scripts/e2e/windows_spelling/verify.mjs",
-    "check:webui-build": "node scripts/check_webui_build.mjs --verify",
-    "webui:build-commit": "node scripts/webui_build_commit.mjs",
-    "webui:build-push": "node scripts/webui_build_commit.mjs --push"
+    "check:webui-build": "node scripts/check_webui_build.mjs --verify"
   },
   "devDependencies": {
     "jsdom": "^24.0.0",

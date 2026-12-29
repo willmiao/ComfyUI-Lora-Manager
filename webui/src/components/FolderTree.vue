@@ -238,7 +238,7 @@ watch(
       data-rel=""
       @click="selectRow('')"
     >
-      <Folder :size="13" class="shrink-0" aria-hidden="true" />
+      <Folder :size="14" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
       <span class="truncate">{{ rootLabel }}</span>
     </button>
 
@@ -259,8 +259,8 @@ watch(
           :data-path="entry.node.path"
           @click.stop="toggleExpand(entry.node.path)"
         >
-          <ChevronDown v-if="entry.isExpanded" :size="13" aria-hidden="true" />
-          <ChevronRight v-else :size="13" aria-hidden="true" />
+          <ChevronDown v-if="entry.isExpanded" :size="12" :stroke-width="2" aria-hidden="true" />
+          <ChevronRight v-else :size="12" :stroke-width="2" aria-hidden="true" />
         </button>
         <span v-else class="size-5 shrink-0" aria-hidden="true" />
 
@@ -276,7 +276,7 @@ watch(
           :data-rel="entry.node.path"
           @click="selectRow(entry.node.path)"
         >
-          <Folder :size="13" class="shrink-0" aria-hidden="true" />
+          <Folder :size="14" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
           <span class="truncate">{{ entry.node.name }}</span>
           <span v-if="showCounts && entry.node.count > 0" class="ml-auto shrink-0 font-mono lm-t-micro tabular-nums text-muted">{{ entry.node.count }}</span>
         </button>
@@ -288,7 +288,7 @@ watch(
         :style="{ paddingLeft: `${entry.depth * 16 + 36}px` }"
         data-testid="folder-tree-new-row"
       >
-        <FolderPlus :size="14" class="shrink-0 text-accent" aria-hidden="true" />
+        <FolderPlus :size="14" :stroke-width="1.8" class="shrink-0 text-accent" aria-hidden="true" />
         <input
           :value="newRowValue"
           data-folder-tree-new-input
@@ -308,7 +308,7 @@ watch(
           :data-testid="newRowCreateTestId"
           @click="emit('submit-new-row')"
         >
-          <LoaderCircle v-if="newRowBusy" :size="12" class="animate-spin" aria-hidden="true" />
+          <LoaderCircle v-if="newRowBusy" :size="12" :stroke-width="2" class="animate-spin" aria-hidden="true" />
           {{ t('settings.directoryPicker.create', {}) }}
         </button>
         <button
@@ -318,7 +318,7 @@ watch(
           data-testid="folder-tree-new-cancel"
           @click="emit('cancel-new-row')"
         >
-          <X :size="13" aria-hidden="true" />
+          <X :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
     </template>

@@ -71,6 +71,28 @@ export class BulkContextMenu extends BaseContextMenu {
             copyAllItem.style.display = config.copyAll ? 'flex' : 'none';
         }
 
+        if (deleteAllItem) {
+            const label = deleteAllItem.querySelector('span');
+            if (label) {
+                const count = state.selectedModels.size;
+                const nounKey = {
+                    loras: 'lora',
+                    checkpoints: 'checkpoint',
+                    embeddings: 'embedding',
+                    other: 'other',
+                    workflows: 'workflow',
+                    recipes: 'recipe',
+                    wildcards: 'wildcard',
+                }[currentModelType] || 'model';
+                label.textContent = currentModelType === 'loras'
+                    ? translate(count === 1 ? 'webui.bulk.deleteOne' : 'webui.bulk.deleteCount', { count })
+                    : translate('webui.library.bulkDeleteNounLabel', {
+                        count,
+                        type: translate(`webui.library.nouns.${count === 1 ? 'singular' : 'plural'}.${nounKey}`),
+                    });
+            }
+        }
+
         // Submenu parent - for embeddings, collapse into a direct item (no replace choice)
         const sendToWorkflowSubmenu = this.menu.querySelector('[data-has-submenu="send-to-workflow"]');
         if (sendToWorkflowSubmenu) {
@@ -176,22 +198,22 @@ export class BulkContextMenu extends BaseContextMenu {
                     skipMetadataRefreshItem.style.display = 'flex';
                     resumeMetadataRefreshItem.style.display = 'flex';
                     skipMetadataRefreshItem.querySelector('span').textContent = translate(
-                        'loras.bulkOperations.skipMetadataRefresh'
+                        'webui.bulk.skipRefresh'
                     );
                     resumeMetadataRefreshItem.querySelector('span').textContent = translate(
-                        'loras.bulkOperations.resumeMetadataRefresh'
+                        'webui.bulk.resumeRefresh'
                     );
                 } else if (skipCount === totalCount) {
                     skipMetadataRefreshItem.style.display = 'none';
                     resumeMetadataRefreshItem.style.display = 'flex';
                     resumeMetadataRefreshItem.querySelector('span').textContent = translate(
-                        'loras.bulkOperations.resumeMetadataRefresh'
+                        'webui.bulk.resumeRefresh'
                     );
                 } else if (resumeCount === totalCount) {
                     skipMetadataRefreshItem.style.display = 'flex';
                     resumeMetadataRefreshItem.style.display = 'none';
                     skipMetadataRefreshItem.querySelector('span').textContent = translate(
-                        'loras.bulkOperations.skipMetadataRefresh'
+                        'webui.bulk.skipRefresh'
                     );
                 } else {
                     skipMetadataRefreshItem.style.display = 'flex';

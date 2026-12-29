@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CheckCircle2, LoaderCircle, TriangleAlert, X } from '@lucide/vue'
+import { CircleCheck, LoaderCircle, TriangleAlert, X } from '@lucide/vue'
 import { t } from '@/i18n'
 import { useTaskStore } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
@@ -72,7 +72,7 @@ function openTaskDock(): void {
     <template v-if="isRunning">
       <div class="flex items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2 text-xs font-medium text-ink">
-          <LoaderCircle :size="14" :stroke-width="2" class="flex-none animate-spin text-accent" aria-hidden="true" />
+          <LoaderCircle :size="14" :stroke-width="1.8" class="flex-none animate-spin text-accent" aria-hidden="true" />
           <span v-if="state.phase === 'preparing'" class="truncate">{{ t('recipes.resources.preparingDownload', {}) }}</span>
           <template v-else>
             <span class="truncate">{{ t('webui.recipes.downloadMissingLoRAs', {}) }}</span>
@@ -115,15 +115,17 @@ function openTaskDock(): void {
 
     <!-- Brief finished summary (auto-dismissed by controller) -->
     <div v-else class="flex items-center gap-2 text-xs" data-testid="recipe-batch-download-summary">
-      <CheckCircle2
+      <CircleCheck
         v-if="state.summaryKind === 'success'"
         :size="14"
+        :stroke-width="1.8"
         class="flex-none text-success"
         aria-hidden="true"
       />
       <TriangleAlert
         v-else-if="state.summaryKind === 'warning'"
         :size="14"
+        :stroke-width="1.8"
         class="flex-none text-amber"
         aria-hidden="true"
       />
@@ -143,7 +145,7 @@ function openTaskDock(): void {
         data-testid="recipe-batch-download-dismiss"
         @click="resetRecipeMissingBatchState"
       >
-        <X :size="12" aria-hidden="true" />
+        <X :size="12" :stroke-width="2" aria-hidden="true" />
       </button>
     </div>
   </div>

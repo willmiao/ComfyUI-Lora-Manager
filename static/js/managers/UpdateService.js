@@ -528,7 +528,8 @@ export class UpdateService {
         try {
             // Call backend API to check for updates with nightly flag
             const nightly = (this.channelMode ?? (this.hasGit ? 'nightly' : 'release')) === 'nightly';
-            const response = await fetch(`/api/lm/check-updates?nightly=${nightly}`);
+            const forceParam = force ? '&force=true' : '';
+            const response = await fetch(`/api/lm/check-updates?nightly=${nightly}${forceParam}`);
             const data = await response.json();
             
             if (data.success) {

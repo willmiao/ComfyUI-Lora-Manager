@@ -23,7 +23,7 @@ const text = computed(() => props.label ?? t('modals.model.versions.media.placeh
     <div class="mpf-halo" aria-hidden="true"></div>
     <div class="mpf-content">
       <div class="mpf-tile">
-        <ImageIcon class="mpf-icon" :stroke-width="1.7" aria-hidden="true" />
+        <ImageIcon :size="24" class="mpf-icon" :stroke-width="1.8" aria-hidden="true" />
         <span class="mpf-dot" aria-hidden="true"></span>
       </div>
       <span class="mpf-label">{{ text }}</span>

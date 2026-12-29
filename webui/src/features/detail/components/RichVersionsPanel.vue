@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
-import { Check, Download, Ellipsis, ExternalLink, Image as ImageIcon, RefreshCw, SquareCheck, Trash2 } from '@lucide/vue'
+import { Check, Download, Ellipsis, ExternalLink, Image as ImageIcon, RefreshCw, SquareCheck, Trash2, X } from '@lucide/vue'
 import {
   collectBatchIds,
   undoDeleteBatch,
@@ -25,7 +25,7 @@ import { useTaskStore } from '@/stores/tasks'
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 import { isVideoPreviewUrl } from '@/lib/media'
-import { formatFileSize } from '@/lib/format'
+import { formatFileSize, formatIsoDate as formatDate } from '@/lib/format'
 import { buildCivitaiVersionUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import type { DownloadDestinationChoice } from '@/features/download/downloadWizard'
 
@@ -235,14 +235,6 @@ watch(
 function formatSize(bytes?: number | null): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes <= 0) return ''
   return formatFileSize(bytes)
-}
-
-function formatDate(value?: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function inlineFor(v: UpdateVersionItem): InlineVersionDownloadState | null {
@@ -660,7 +652,7 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="versions-download-selected"
             @click="downloadSelectedVersions"
           >
-            <Download :size="13" aria-hidden="true" />
+            <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span>{{ t('modals.model.versions.actions.download', {}) }} ({{ selectedIds.length }})</span>
           </button>
         </div>
@@ -738,7 +730,7 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="versions-select-toggle"
             @click="toggleSelectMode"
           >
-            <SquareCheck :size="15" aria-hidden="true" />
+            <SquareCheck :size="14" :stroke-width="1.8" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -749,7 +741,7 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="rich-versions-refresh"
             @click="load(true)"
           >
-            <RefreshCw :size="14" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
+            <RefreshCw :size="14" :stroke-width="1.8" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -892,7 +884,7 @@ watch(() => batchSummaryState.summary, (s) => {
               aria-hidden="true"
               data-testid="version-thumb-placeholder"
             >
-              <ImageIcon :size="16" />
+              <ImageIcon :size="16" :stroke-width="1.8" />
             </div>
 
             <div class="min-w-0 flex-1">
@@ -908,7 +900,7 @@ watch(() => batchSummaryState.summary, (s) => {
                   data-testid="version-civitai-link"
                   @click.stop
                 >
-                  <ExternalLink :size="13" aria-hidden="true" />
+                  <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
                 </a>
                 <span
                   v-if="v.versionId === currentVersionId"
@@ -923,7 +915,7 @@ watch(() => batchSummaryState.summary, (s) => {
                   :data-testid="'rich-badge-' + b.kind"
                   :class="badgeClass(b.kind)"
                 >
-                  <Check v-if="b.kind === 'library'" :size="11" :stroke-width="2.6" aria-hidden="true" />
+                  <Check v-if="b.kind === 'library'" :size="12" :stroke-width="2" aria-hidden="true" />
                   <span>{{ b.label }}</span>
                 </span>
               </div>
@@ -985,9 +977,9 @@ watch(() => batchSummaryState.summary, (s) => {
                       :href="inlineErrorFor(v)?.earlyAccessUrl || civitaiVersionUrl(v)"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="inline-flex h-7 items-center rounded-md border border-amber/40 bg-amber/10 px-2.5 text-xs font-medium text-amber hover:underline"
+                      class="inline-flex h-7 items-center gap-1 rounded-md border border-amber/40 bg-amber/10 px-2.5 text-xs font-medium text-amber hover:underline"
                       data-testid="version-download-ea-link"
-                    >{{ t('webui.download.unlockOnCivitai', {}) }} ↗</a>
+                    >{{ t('webui.download.unlockOnCivitai', {}) }}<ExternalLink :size="12" :stroke-width="2" aria-hidden="true" /></a>
                     <button
                       type="button"
                       class="inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover"
@@ -1000,7 +992,7 @@ watch(() => batchSummaryState.summary, (s) => {
                       :aria-label="t('common.actions.close', {})"
                       data-testid="version-download-error-dismiss"
                       @click="dismissInlineVersionDownload(v.versionId)"
-                    >×</button>
+                    ><X :size="14" :stroke-width="1.8" aria-hidden="true" /></button>
                   </div>
                 </div>
 
@@ -1015,7 +1007,7 @@ watch(() => batchSummaryState.summary, (s) => {
                       :title="t('modals.model.versions.actions.downloadNotAllowedTooltip', {})"
                       data-testid="version-download-disabled"
                     >
-                      <Download :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
                       <span>{{ t('modals.model.versions.actions.download', {}) }}</span>
                     </button>
                   </template>
@@ -1031,7 +1023,7 @@ watch(() => batchSummaryState.summary, (s) => {
                       :title="t('modals.model.versions.actions.deleteTooltip', {})"
                       @click="openDelete(v)"
                     >
-                      <Trash2 :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      <Trash2 :size="14" :stroke-width="1.8" aria-hidden="true" />
                       <span>{{ t('modals.model.versions.actions.delete', {}) }}</span>
                     </button>
                     <button
@@ -1056,7 +1048,7 @@ watch(() => batchSummaryState.summary, (s) => {
                       :title="t('modals.model.versions.actions.downloadTooltip', {})"
                       @click="onDirectDownload(v)"
                     >
-                      <Download :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
                       <span>{{ t('modals.model.versions.actions.download', {}) }}</span>
                     </button>
                     <button
@@ -1085,7 +1077,7 @@ watch(() => batchSummaryState.summary, (s) => {
                       :data-version-id="v.versionId"
                       @click="toggleVersionMenu(v.versionId)"
                     >
-                      <Ellipsis :size="15" aria-hidden="true" />
+                      <Ellipsis :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <div
                       v-if="openMenuVersionId === v.versionId"

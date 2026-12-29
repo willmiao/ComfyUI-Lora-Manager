@@ -35,7 +35,7 @@ const icon = computed(() => (props.kind === 'checkpoint' ? BadgeCheck : props.ki
       @error="failed = true"
     />
     <div v-else class="flex size-full items-center justify-center text-muted">
-      <component :is="icon" :size="14" :stroke-width="1.8" />
+      <component :is="icon" :size="16" :stroke-width="1.8" />
     </div>
   </div>
 </template>

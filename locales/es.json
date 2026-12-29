@@ -25,7 +25,8 @@
             "retry": "Reintentar",
             "previous": "Anterior",
             "reset": "Restablecer",
-            "done": "Listo"
+            "done": "Listo",
+            "clear": "Borrar"
         },
         "status": {
             "loading": "Cargando...",
@@ -204,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "Descargar imágenes de ejemplo",
             "missingPath": "Establece una ubicación de descarga antes de descargar imágenes de ejemplo.",
             "unavailable": "Las descargas de imágenes de ejemplo aún no están disponibles. Intenta de nuevo después de que la página termine de cargar."
         },
         "checkModelUpdates": {
-            "label": "Buscar actualizaciones",
             "loading": "Buscando actualizaciones de {type}...",
             "success": "Se encontraron {count} actualización(es) para {type}",
             "none": "Todos los {type} están actualizados",
@@ -219,7 +218,6 @@
                 "newGate": "{count} versión(es) ahora son de pago"
             }
         },
-        "applyFilenameTemplate": "Aplicar la plantilla de nombres de archivo a todos los modelos",
         "cleanupExampleImages": {
             "label": "Limpiar carpetas de imágenes de ejemplo",
             "success": "Se movieron {count} carpeta(s) a la carpeta de eliminados",
@@ -360,7 +358,12 @@
             "dark": "Oscuro",
             "auto": "Auto",
             "showAllPresets": "Mostrar todos ({count})",
-            "showLessPresets": "Mostrar menos"
+            "showLessPresets": "Mostrar menos",
+            "customAccent": "Color de acento personalizado",
+            "customAccentHint": "Reemplaza el color de acento del preajuste de tema activo y ajusta el contraste automáticamente.",
+            "customAccentPicker": "Seleccionar un color de acento personalizado",
+            "customAccentReset": "Restablecer",
+            "customAccentSeed": "Color de acento personalizado {color}"
         },
         "actions": {
             "checkUpdates": "Comprobar actualizaciones",
@@ -1143,33 +1146,13 @@
         },
         "bulkOperations": {
             "selected": "{count} seleccionados",
-            "selectedSuffix": "seleccionados",
-            "viewSelected": "Ver seleccionados",
-            "addTags": "Añadir etiquetas a todos",
-            "setBaseModel": "Establecer modelo base para todos",
-            "setContentRating": "Establecer clasificación de contenido para todos",
-            "copyAll": "Copiar toda la sintaxis",
-            "refreshAll": "Actualizar todos los metadatos",
-            "rematchMetadata": "Reasociar los seleccionados con modelos locales",
-            "reimportMetadata": "Reimportar desde origen",
-            "checkUpdates": "Comprobar actualizaciones para la selección",
-            "moveAll": "Mover todos a carpeta",
-            "autoOrganize": "Auto-organizar seleccionados",
-            "applyFilenameTemplate": "Aplicar la plantilla de nombres de archivo a la selección",
             "filenameTemplateScope": {
                 "selected": "la selección",
                 "folder": "esta carpeta"
             },
-            "skipMetadataRefresh": "Omitir actualización de metadatos para seleccionados",
-            "resumeMetadataRefresh": "Reanudar actualización de metadatos para seleccionados",
             "setFavorite": "Marcar como favorito",
             "setFavoriteCount": "Marcar como favorito ({favorited}/{total})",
             "unfavorite": "Quitar de favoritos",
-            "deleteAll": "Eliminar seleccionados",
-            "downloadMissingLoras": "Descargar LoRAs faltantes",
-            "downloadExamples": "Descargar imágenes de ejemplo",
-            "downloadMissingExamples": "Descargar faltantes",
-            "reprocessExamples": "Reprocesar todo",
             "clear": "Limpiar selección",
             "skipMetadataRefreshCount": "Omitir({count} modelos)",
             "resumeMetadataRefreshCount": "Reanudar({count} modelos)",
@@ -1613,8 +1596,6 @@
         "bulk": {
             "noSelection": "No hay comodines seleccionados",
             "activationSection": "Activación",
-            "activateAll": "Activar seleccionados",
-            "deactivateAll": "Desactivar seleccionados",
             "updating": "Actualizando {count} recursos de comodines...",
             "activated": "Se activaron {count} recursos de comodines.",
             "deactivated": "Se desactivaron {count} recursos de comodines.",
@@ -2207,7 +2188,7 @@
         "checkUpdates": {
             "title": "¿Comprobar actualizaciones para todos los {typePlural}?",
             "message": "Esto comprobará las actualizaciones de todos los {typePlural} de tu biblioteca. En colecciones grandes puede tardar un poco más.",
-            "tip": "¿Quieres hacerlo por partes? Activa el modo por lotes, selecciona los modelos que necesites y usa \"Comprobar actualizaciones para la selección\".",
+            "tip": "¿Quieres hacerlo por partes? Activa el modo por lotes, selecciona los modelos que necesites, haz clic derecho en una tarjeta seleccionada y elige \"Comprobar actualizaciones\".",
             "action": "Comprobar todo"
         },
         "filenameTemplateConfirm": {
@@ -3853,7 +3834,6 @@
             "availReady": "Disponible",
             "hasWorkflowTip": "Contiene un workflow de ComfyUI",
             "ratingTeen": "Adolescente",
-            "rematchShort": "Reasociar",
             "allLoaded": "Todas las recetas cargadas ({count})",
             "menu": {
                 "rematch": "Reasociar metadatos",
@@ -3869,12 +3849,10 @@
                 "delete": "Eliminar receta"
             },
             "searchPlaceholder": "Buscar recetas, etiquetas, prompts",
-            "layout": "Diseño",
             "layoutGrid": "Cuadrícula",
             "layoutMasonry": "Masonry",
             "scanNewRecipes": "Escanear recetas nuevas",
             "rebuildCache": "Reconstruir caché",
-            "rematchAllRecipes": "Reasociar todas las recetas",
             "scanningRecipes": "Escaneando recetas...",
             "scanDone": "Escaneo de recetas completado",
             "scanFailed": "Falló el escaneo: {message}",
@@ -4264,9 +4242,9 @@
             "deletedPartial": "Se eliminaron {deleted} de {total} elementos",
             "selectAllLoaded": "Seleccionar todos los modelos cargados ({count})",
             "allSelected": "Todos los cargados seleccionados",
-            "selectAllMatching": "[TODO: Translate] Select all {count} matching",
-            "allMatchingSelected": "[TODO: Translate] All {count} matching selected",
-            "selectionResolveFailed": "[TODO: Translate] Could not load the selected items",
+            "selectAllMatching": "Seleccionar los {count} elementos coincidentes",
+            "allMatchingSelected": "Los {count} elementos coincidentes están seleccionados",
+            "selectionResolveFailed": "No se pudieron cargar los elementos seleccionados",
             "favoriteDone": "Añadidos a favoritos: {count}",
             "copiedAll": "Sintaxis de LoRA copiada",
             "deletedToastCount": "Modelos eliminados: {count}",
@@ -4286,8 +4264,6 @@
             "unfavoriteDone": "Eliminados de favoritos: {count}",
             "updatesChecked": "Actualizaciones encontradas: {count}",
             "deleteCount": "Eliminar {count} modelos...",
-            "autoOrganize": "Organizar automáticamente...",
-            "copyAllSyntax": "Copiar toda la sintaxis",
             "resumeRefresh": "Reanudar actualización de metadatos",
             "setBaseModel": "Establecer modelo base...",
             "skipRefresh": "Omitir actualización de metadatos",
@@ -4307,7 +4283,6 @@
             "title": "Acciones del modelo",
             "metadataRefreshFailed": "No se pudieron actualizar los metadatos",
             "metadataRefreshed": "Metadatos actualizados desde CivitAI",
-            "refreshMetadata": "Actualizar metadatos",
             "standaloneShort": "Independiente"
         },
         "detail": {
@@ -4326,6 +4301,7 @@
             "copyHash": "Copiar SHA256",
             "copyNegativePrompt": "Copiar prompt negativo",
             "copyPrompt": "Copiar prompt",
+            "createRecipeFromExample": "Crear como receta",
             "currentPreview": "Vista previa actual",
             "customCount": "{count} personalizados",
             "deleteBody": "{name} se eliminará de la galería de este modelo y se borrará de la carpeta de imágenes de ejemplo. Esta acción no se puede deshacer.",
@@ -4400,6 +4376,7 @@
             "pathCopied": "Ruta del archivo copiada al portapapeles.",
             "mainGraph": "Grafo principal",
             "previewBadge": "VISTA PREVIA",
+            "recipeAlreadyImported": "Receta importada",
             "previousExample": "Ejemplo anterior",
             "previousModel": "Modelo anterior",
             "promptCopied": "Prompt copiado al portapapeles.",
@@ -4507,6 +4484,40 @@
             "unavailableStandalone": "No disponible en modo independiente",
             "sendingImage": "Enviando..."
         },
+        "logs": {
+            "title": "Registros",
+            "subtitle": "Registros en tiempo de ejecución de LoRA Manager para la sesión actual del servidor. Útiles para averiguar por qué las operaciones por lotes omiten elementos o fallan.",
+            "levelAll": "Todos",
+            "levelInfo": "Info+",
+            "levelWarning": "Advert.+",
+            "levelError": "Errores",
+            "levelFilterLabel": "Nivel mínimo de registro",
+            "searchPlaceholder": "Filtrar por mensaje, ruta de modelo o fuente…",
+            "searchLabel": "Filtrar registros",
+            "live": "En vivo",
+            "paused": "En pausa",
+            "pausePolling": "Pausar actualización en vivo",
+            "resumePolling": "Reanudar actualización en vivo",
+            "follow": "Auto-desplazar",
+            "followHint": "Mantener el desplazamiento en la entrada más reciente del registro",
+            "refresh": "Actualizar",
+            "clearView": "Limpiar vista",
+            "clearViewHint": "Oculta las entradas actuales en esta vista; el búfer de registros del servidor no cambia",
+            "copy": "Copiar",
+            "copied": "Copiado",
+            "exportLog": "Descargar .log",
+            "exporting": "Exportando…",
+            "showingCount": "Mostrando {shown} entradas",
+            "bufferedCount": "{total} en búfer (capacidad {capacity})",
+            "emptyTitle": "Ninguna entrada de registro coincide",
+            "emptyBody": "Ejecuta una operación como renombrar con plantilla de nombres de archivo, organización automática o descarga de metadatos. Los fallos y los elementos omitidos se registrarán aquí.",
+            "loadError": "No se pudieron cargar los registros",
+            "retry": "Reintentar",
+            "exportEmpty": "No hay entradas de registro para exportar.",
+            "exportFailed": "No se pudieron descargar los registros: {message}",
+            "copyFailed": "No se pudo acceder al portapapeles",
+            "scrollToBottom": "Ir al más reciente"
+        },
         "tasks": {
             "pausedExamples": "Descargas de ejemplos en pausa",
             "resumingExamples": "Reanudando descargas de ejemplos...",
@@ -4573,9 +4584,7 @@
         "examples": {
             "syncStartFailed": "No se pudo iniciar la sincronización de imágenes de ejemplo",
             "forceStarted": "Se inició la sincronización forzada de imágenes de ejemplo",
-            "missingStarted": "Se inició la sincronización de imágenes de ejemplo faltantes",
-            "downloadMissingAll": "Descargar ejemplos faltantes (todos)",
-            "forceRedownload": "Forzar nueva descarga de ejemplos"
+            "missingStarted": "Se inició la sincronización de imágenes de ejemplo faltantes"
         },
         "download": {
             "selectAtLeastOneFile": "Selecciona al menos un archivo",
@@ -4656,7 +4665,6 @@
             "gateNewGate": "Versiones que entraron en acceso anticipado / pago: {count}",
             "gateBecameFree": "Versiones que pasaron a ser gratuitas: {count}",
             "showUpdates": "Mostrar actualizaciones",
-            "checkAll": "Comprobar actualizaciones de todos",
             "moreActions": "Más acciones de actualización",
             "onlyShow": "Mostrar solo actualizaciones",
             "checkAllShort": "Comprobar actualizaciones...",

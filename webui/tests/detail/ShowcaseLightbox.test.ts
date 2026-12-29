@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import ShowcaseLightbox from '@/features/detail/components/ShowcaseLightbox.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 const ITEMS = [
   {
@@ -63,14 +64,14 @@ function q(testId: string): HTMLElement {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(async () => {
   wrapper?.unmount()
   wrapper = null
   document.body.innerHTML = ''
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
 })
 
 describe('ShowcaseLightbox', () => {
@@ -120,5 +121,25 @@ describe('ShowcaseLightbox', () => {
     q('detail-lightbox-stage').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     await nextTick()
     expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('shows Create as Recipe only when enabled and handles busy/imported states', async () => {
+    const w = await mountLightbox('civitai:0')
+    expect(document.body.querySelector('[data-testid="lightbox-create-recipe"]')).toBeNull()
+
+    await w.setProps({ canCreateRecipe: true })
+    const create = q('lightbox-create-recipe') as HTMLButtonElement
+    expect(create.disabled).toBe(false)
+    create.click()
+    await nextTick()
+    expect(w.emitted('create-recipe')).toEqual([['civitai:0']])
+    expect(w.emitted('close')).toBeUndefined()
+
+    await w.setProps({ createRecipeBusy: true })
+    expect((q('lightbox-create-recipe') as HTMLButtonElement).disabled).toBe(true)
+    await w.setProps({ createRecipeBusy: false, createRecipeImported: true })
+    const imported = q('lightbox-create-recipe') as HTMLButtonElement
+    expect(imported.disabled).toBe(true)
+    expect(imported.getAttribute('title')).toBe('Recipe imported')
   })
 })

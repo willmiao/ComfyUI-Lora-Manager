@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -115,6 +116,15 @@ import ExampleActionsMenu from './components/ExampleActionsMenu.vue'
 import ExampleDeleteDialog from './components/ExampleDeleteDialog.vue'
 import ExampleImportDialog from './components/ExampleImportDialog.vue'
 import ShowcaseLightbox from './components/ShowcaseLightbox.vue'
+import {
+  EXAMPLE_RECIPE_STATUS_QUERY_KEY,
+  buildCreateRecipeFromExamplePayload,
+  canExampleCreateRecipe,
+  createRecipeFromExample,
+  exampleCdnImageId,
+  fetchExampleRecipeImageStatuses,
+  type ExampleRecipeImageStatus,
+} from './exampleRecipe'
 import { copyText } from '@/lib/clipboard'
 import { formatCount, formatDate, formatFileSize, formatIsoDate } from '@/lib/format'
 import { FALLBACK_PREVIEW_PATH, civitaiThumbnailUrl, isVideoPreviewUrl } from '@/lib/media'
@@ -791,12 +801,38 @@ const examples = computed(() => detail.value?.examples ?? [])
 const failedExampleImages = reactive(new Set<string>())
 watch(
   () => props.filePath,
-  () => failedExampleImages.clear(),
+  () => {
+    failedExampleImages.clear()
+    createdExampleRecipeKeys.clear()
+    creatingExampleRecipeKey.value = ''
+  },
 )
 function onExampleImageError(key: string): void {
   failedExampleImages.add(key)
 }
 const customExampleCount = computed(() => examples.value.filter((example) => example.source === 'custom').length)
+const createdExampleRecipeKeys = reactive(new Set<string>())
+const creatingExampleRecipeKey = ref('')
+const exampleRecipeCdnIds = computed(() => {
+  if (!modelHash.value) return []
+  const ids = new Set<string>()
+  for (const example of examples.value) {
+    if (!canExampleCreateRecipe(example, modelHash.value)) continue
+    const id = exampleCdnImageId(example)
+    if (id) ids.add(id)
+  }
+  return [...ids].sort()
+})
+const exampleRecipeStatusQuery = useQuery({
+  queryKey: computed(() => [
+    ...EXAMPLE_RECIPE_STATUS_QUERY_KEY,
+    exampleRecipeCdnIds.value.join(','),
+  ] as const),
+  queryFn: ({ signal }) => fetchExampleRecipeImageStatuses(exampleRecipeCdnIds.value, signal),
+  enabled: computed(() => detailsEnabled.value && exampleRecipeCdnIds.value.length > 0),
+  retry: false,
+  staleTime: 30_000,
+})
 const filteredExamples = computed(() => {
   if (exampleFilter.value === 'all') return examples.value
   return examples.value.filter((example) => example.source === exampleFilter.value)
@@ -1322,6 +1358,119 @@ const exampleMenuExample = computed<ModelDetailExample | null>(() => {
 const exampleMenuIsPreviewSource = computed(
   () => Boolean(exampleMenuExample.value && exampleMenuExample.value.key === effectivePreviewSourceKey.value),
 )
+
+function isExampleRecipeImported(example: ModelDetailExample | null | undefined): boolean {
+  if (!example) return false
+  if (createdExampleRecipeKeys.has(example.key)) return true
+  const cdnId = exampleCdnImageId(example)
+  const statuses = exampleRecipeStatusQuery.data.value as
+    | Record<string, ExampleRecipeImageStatus>
+    | undefined
+  return Boolean(cdnId && statuses?.[cdnId]?.in_library)
+}
+
+function isCreatingExampleRecipe(example: ModelDetailExample | null | undefined): boolean {
+  return Boolean(example && creatingExampleRecipeKey.value === example.key)
+}
+
+function resolveShowcaseExample(key: string): ModelDetailExample | null {
+  if (key === 'preview') return previewSourceExample.value
+  return examples.value.find((example) => example.key === key) ?? null
+}
+
+const stageCanCreateRecipe = computed(() =>
+  canExampleCreateRecipe(contextExample.value, modelHash.value),
+)
+const stageExampleRecipeImported = computed(() =>
+  isExampleRecipeImported(contextExample.value),
+)
+const stageCreateRecipeBusy = computed(() =>
+  isCreatingExampleRecipe(contextExample.value),
+)
+const lightboxCreateExample = computed(() =>
+  resolveShowcaseExample(lightboxKey.value),
+)
+const lightboxCanCreateRecipe = computed(() =>
+  canExampleCreateRecipe(lightboxCreateExample.value, modelHash.value),
+)
+const lightboxExampleRecipeImported = computed(() =>
+  isExampleRecipeImported(lightboxCreateExample.value),
+)
+const lightboxCreateRecipeBusy = computed(() =>
+  isCreatingExampleRecipe(lightboxCreateExample.value),
+)
+const exampleMenuCanCreateRecipe = computed(() =>
+  canExampleCreateRecipe(exampleMenuExample.value, modelHash.value),
+)
+const exampleMenuRecipeImported = computed(() =>
+  isExampleRecipeImported(exampleMenuExample.value),
+)
+const exampleMenuCreateRecipeBusy = computed(() =>
+  isCreatingExampleRecipe(exampleMenuExample.value),
+)
+
+async function createRecipeFromExampleTarget(
+  example: ModelDetailExample | null | undefined,
+): Promise<void> {
+  if (!example || creatingExampleRecipeKey.value) return
+  if (!canExampleCreateRecipe(example, modelHash.value)) {
+    toast.error(t('toast.recipes.createMissingData', {}))
+    return
+  }
+  if (isExampleRecipeImported(example)) return
+
+  const capturedKey = example.key
+  const capturedCdnId = exampleCdnImageId(example)
+  creatingExampleRecipeKey.value = capturedKey
+  try {
+    const result = await createRecipeFromExample(
+      buildCreateRecipeFromExamplePayload(example, {
+        modelHash: modelHash.value,
+        modelName: detail.value?.fileName || detail.value?.modelName || modelHash.value,
+        modelType: apiPrefix.value,
+      }),
+    )
+    if (result?.success && result.recipe_id) {
+      createdExampleRecipeKeys.add(capturedKey)
+      if (capturedCdnId) {
+        queryClient.setQueryData<Record<string, ExampleRecipeImageStatus>>(
+          [
+            ...EXAMPLE_RECIPE_STATUS_QUERY_KEY,
+            exampleRecipeCdnIds.value.join(','),
+          ],
+          (old) => ({
+            ...(old || {}),
+            [capturedCdnId]: { in_library: true, recipe_id: result.recipe_id },
+          }),
+        )
+      }
+      void queryClient.invalidateQueries({ queryKey: ['recipes'] })
+      toast.success(t('toast.recipes.created', {}))
+    } else {
+      toast.error(t('toast.recipes.createFailed', { error: result?.error || 'Unknown error' }))
+    }
+  } catch (error) {
+    toast.error(
+      t('toast.recipes.createError', {
+        message: (error as Error)?.message || String(error),
+      }),
+    )
+  } finally {
+    if (creatingExampleRecipeKey.value === capturedKey) {
+      creatingExampleRecipeKey.value = ''
+    }
+  }
+}
+
+function onExampleMenuCreateRecipe(key: string): void {
+  const example = examples.value.find((entry) => entry.key === key) ?? null
+  closeExampleMenu()
+  void createRecipeFromExampleTarget(example)
+}
+
+function onLightboxCreateRecipe(key: string): void {
+  void createRecipeFromExampleTarget(resolveShowcaseExample(key))
+}
 const deleteTarget = computed<ModelDetailExample | null>(() => {
   if (!deleteTargetKey.value) return null
   return examples.value.find((example) => example.key === deleteTargetKey.value) ?? null
@@ -3762,7 +3911,7 @@ onBeforeUnmount(() => {
                 class="mt-4 flex h-[260px] items-center justify-center rounded-[14px] border border-line bg-surface-2 sm:h-[38vh] sm:max-h-[320px] lg:h-auto lg:max-h-[58%] lg:min-h-0 lg:flex-1"
                 data-testid="detail-showcase-empty"
               >
-                <ImageOff :size="28" :stroke-width="1.3" class="text-faint" aria-hidden="true" />
+                <ImageOff :size="24" :stroke-width="1.8" class="text-faint" aria-hidden="true" />
               </div>
             </template>
 
@@ -3835,7 +3984,7 @@ onBeforeUnmount(() => {
                   </div>
                   <div class="flex h-full w-full items-center justify-center">
                     <div class="flex items-center gap-2 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3.5 py-2 lm-t-micro font-medium text-[var(--lm-on-art)] shadow-lg backdrop-blur-md">
-                      <LoaderCircle :size="14" :stroke-width="2" class="animate-spin text-accent" aria-hidden="true" />
+                      <LoaderCircle :size="14" :stroke-width="1.8" class="animate-spin text-accent" aria-hidden="true" />
                       <span>{{ t('webui.detail.stageLoading', {}) }}</span>
                     </div>
                   </div>
@@ -3871,8 +4020,29 @@ onBeforeUnmount(() => {
                     data-testid="detail-stage-send-image"
                     @click.stop="onLightboxSendImage(selectedKey)"
                   >
-                    <LoaderCircle v-if="imageSendBusy" :size="15" class="animate-spin" aria-hidden="true" />
-                    <Send v-else :size="15" :stroke-width="1.8" aria-hidden="true" />
+                    <LoaderCircle v-if="imageSendBusy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                    <Send v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
+                  </button>
+                  <button
+                    v-if="stageCanCreateRecipe"
+                    type="button"
+                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-9 lg:w-9"
+                    :aria-label="
+                      stageExampleRecipeImported
+                        ? t('webui.detail.recipeAlreadyImported', {})
+                        : t('webui.detail.createRecipeFromExample', {})
+                    "
+                    :title="
+                      stageExampleRecipeImported
+                        ? t('webui.detail.recipeAlreadyImported', {})
+                        : t('webui.detail.createRecipeFromExample', {})
+                    "
+                    :disabled="stageExampleRecipeImported || stageCreateRecipeBusy"
+                    data-testid="detail-stage-create-recipe"
+                    @click.stop="createRecipeFromExampleTarget(contextExample)"
+                  >
+                    <LoaderCircle v-if="stageCreateRecipeBusy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                    <BookOpen v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -3882,7 +4052,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-stage-expand"
                     @click="openLightbox"
                   >
-                    <Maximize2 :size="15" :stroke-width="1.8" aria-hidden="true" />
+                    <Maximize2 :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -3896,7 +4066,7 @@ onBeforeUnmount(() => {
                   <span
                     class="lm-t-label inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-sans font-medium leading-none text-[var(--lm-on-art)] backdrop-blur-md"
                   >
-                    <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    <EyeOff :size="12" :stroke-width="2" aria-hidden="true" />
                     <span class="truncate">{{ stageNsfwLabel }}</span>
                   </span>
                   <button
@@ -3906,7 +4076,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-nsfw-show"
                     @click="revealStage"
                   >
-                    <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
+                    <Eye :size="14" :stroke-width="1.8" aria-hidden="true" />
                     <span>{{ t('modelCard.actions.show', {}) }}</span>
                   </button>
                 </div>
@@ -3921,7 +4091,7 @@ onBeforeUnmount(() => {
                   data-testid="detail-stage-prev"
                   @click="stepShowcase(-1)"
                 >
-                  <ChevronLeft :size="16" :stroke-width="1.9" aria-hidden="true" />
+                  <ChevronLeft :size="16" :stroke-width="1.8" aria-hidden="true" />
                 </button>
                 <button
                   v-if="showcaseItems.length > 1"
@@ -3933,7 +4103,7 @@ onBeforeUnmount(() => {
                   data-testid="detail-stage-next"
                   @click="stepShowcase(1)"
                 >
-                  <ChevronRight :size="16" :stroke-width="1.9" aria-hidden="true" />
+                  <ChevronRight :size="16" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
 
@@ -3990,7 +4160,7 @@ onBeforeUnmount(() => {
                         draggable="false"
                       />
                       <span class="pointer-events-none absolute left-1 top-1 z-20 grid h-4 w-4 place-items-center rounded-full bg-accent text-accent-ink shadow-sm">
-                        <Star :size="9" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+                        <Star :size="12" :stroke-width="2" fill="currentColor" aria-hidden="true" />
                       </span>
                     </template>
                     <template v-else>
@@ -4043,7 +4213,7 @@ onBeforeUnmount(() => {
                   data-testid="detail-showcase-add"
                   @click="openImportDialog"
                 >
-                  <Plus :size="18" :stroke-width="1.8" aria-hidden="true" />
+                  <Plus :size="20" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
 
@@ -4096,17 +4266,17 @@ onBeforeUnmount(() => {
                       <LoaderCircle
                         v-if="previewBusy"
                         :size="12"
-                        :stroke-width="1.9"
+                        :stroke-width="2"
                         class="animate-spin"
                         aria-hidden="true"
                       />
                       <Check
                         v-else-if="activeExampleIsPreviewSource"
-                        :size="11"
+                        :size="12"
                         :stroke-width="2"
                         aria-hidden="true"
                       />
-                      <Star v-else :size="11" :stroke-width="1.9" aria-hidden="true" />
+                      <Star v-else :size="12" :stroke-width="2" aria-hidden="true" />
                       <span>{{
                         previewBusy
                           ? t('webui.quantization.setting', {})
@@ -4123,7 +4293,7 @@ onBeforeUnmount(() => {
                       data-testid="detail-example-more"
                       @click="activeExample && openExampleActions(activeExample, $event, 'actions')"
                     >
-                      <Ellipsis :size="14" :stroke-width="1.7" aria-hidden="true" />
+                      <Ellipsis :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -4161,7 +4331,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-send-gen-params"
                     @click="onSendGenParamsToWorkflow"
                   >
-                    <Send :size="12.5" :stroke-width="1.8" aria-hidden="true" />
+                    <Send :size="12" :stroke-width="2" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -4180,7 +4350,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-send-prompt-workflow"
                         @click="onSendPromptToWorkflow(false, $event)"
                       >
-                        <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                        <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -4190,7 +4360,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-copy-prompt"
                         @click="contextExample && copyExamplePrompt(contextExample)"
                       >
-                        <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                        <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -4225,7 +4395,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-send-negative-workflow"
                         @click="onSendPromptToWorkflow(true, $event)"
                       >
-                        <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                        <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -4235,7 +4405,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-copy-negative"
                         @click="contextExample && copyExampleNegative(contextExample)"
                       >
-                        <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                        <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -4276,13 +4446,13 @@ onBeforeUnmount(() => {
                     data-testid="detail-rating"
                     @click="activeExample && openExampleActions(activeExample, $event, 'rating', 'left')"
                   >
-                    <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+                    <Shield :size="12" :stroke-width="2" class="shrink-0 text-subtle" aria-hidden="true" />
                     <span class="lm-t-label font-sans font-medium text-subtle">
                       {{ t('webui.detail.contentRating', {}) }}
                     </span>
                     {{ ' ' }}
                     <span class="lm-t-label font-mono font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
-                    <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
+                    <ChevronDown :size="12" :stroke-width="2" class="text-faint" aria-hidden="true" />
                   </button>
                   <button
                     v-else
@@ -4294,10 +4464,10 @@ onBeforeUnmount(() => {
                     aria-haspopup="menu"
                     @click="openPreviewRatingMenu"
                   >
-                    <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+                    <Shield :size="12" :stroke-width="2" class="shrink-0 text-subtle" aria-hidden="true" />
                     <span class="lm-t-label font-sans font-medium text-subtle">{{ t('webui.detail.contentRating', {}) }}</span>
                     <span class="lm-t-label font-mono font-semibold text-ink">{{ contextRatingLabel }}</span>
-                    <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
+                    <ChevronDown :size="12" :stroke-width="2" class="text-faint" aria-hidden="true" />
                   </button>
                   <a
                     v-if="contextLink"
@@ -4308,7 +4478,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-example-source"
                   >
                     {{ contextLink.label }}
-                    <ExternalLink :size="11" :stroke-width="1.7" aria-hidden="true" />
+                    <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
                   </a>
                 </div>
               </div>
@@ -4322,7 +4492,7 @@ onBeforeUnmount(() => {
                   data-testid="detail-gallery-open"
                   @click="openExamples"
                 >
-                  <Images :size="13" :stroke-width="1.7" aria-hidden="true" />
+                  <Images :size="14" :stroke-width="1.8" aria-hidden="true" />
                   {{
                     activeTab === 'examples'
                       ? t('webui.detail.backToOverview', {})
@@ -4395,7 +4565,7 @@ onBeforeUnmount(() => {
               <div v-if="activeInlineField !== 'model'" class="lm-lowfreq-row flex min-w-0 items-center gap-1.5">
                 <DialogTitle as="h1" class="lm-t-detail min-w-0 truncate font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong" :title="headingModelName" data-testid="detail-title">{{ headingModelName }}</DialogTitle>
                 <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('modals.model.actions.editModelName', {})" :title="t('modals.model.actions.editModelName', {})" data-testid="detail-edit-model-name" @click="startInlineEdit('model', $event.currentTarget)">
-                  <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />
+                  <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
               <template v-else>
@@ -4455,7 +4625,7 @@ onBeforeUnmount(() => {
                     class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-ground text-danger"
                     aria-hidden="true"
                   >
-                    <TriangleAlert :size="16" :stroke-width="1.7" />
+                    <TriangleAlert :size="16" :stroke-width="1.8" />
                   </span>
                   <div class="min-w-0 flex-1">
                     <h2 class="lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
@@ -4482,11 +4652,11 @@ onBeforeUnmount(() => {
                         <LoaderCircle
                           v-if="detailsRetrying"
                           :size="12"
-                          :stroke-width="1.9"
+                          :stroke-width="2"
                           class="animate-spin"
                           aria-hidden="true"
                         />
-                        <RefreshCw v-else :size="12" :stroke-width="1.9" aria-hidden="true" />
+                        <RefreshCw v-else :size="12" :stroke-width="2" aria-hidden="true" />
                         {{ t('common.actions.retry', {}) }}
                       </button>
                     </div>
@@ -4504,7 +4674,7 @@ onBeforeUnmount(() => {
                 role="status"
                 data-testid="detail-warning"
               >
-                <TriangleAlert :size="13" :stroke-width="1.8" class="shrink-0 text-amber" aria-hidden="true" />
+                <TriangleAlert :size="14" :stroke-width="1.8" class="shrink-0 text-amber" aria-hidden="true" />
                 <span class="min-w-0 flex-1">
                   {{ t('webui.detail.loadWarning', {}) }}
                 </span>
@@ -4516,8 +4686,8 @@ onBeforeUnmount(() => {
                   @click="retryDetails"
                 >
                   <RefreshCw
-                    :size="11"
-                    :stroke-width="1.8"
+                    :size="12"
+                    :stroke-width="2"
                     :class="{ 'animate-spin': detailsRetrying }"
                     aria-hidden="true"
                   />
@@ -4538,7 +4708,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-edit-version-name"
                     @click="startInlineEdit('version', $event.currentTarget)"
                   >
-                    <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
 
                   <div v-if="hasCreatorRow" class="ml-auto flex min-w-0 flex-wrap items-center gap-1.5" data-testid="detail-creator-row">
@@ -4581,7 +4751,7 @@ onBeforeUnmount(() => {
                           data-testid="detail-edit-creator"
                           @click="toggleCreatorPicker"
                         >
-                          <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                          <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                         </button>
                       </template>
                       <button
@@ -4594,7 +4764,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-add-creator"
                         @click="toggleCreatorPicker"
                       >
-                        <Plus :size="11" :stroke-width="2" aria-hidden="true" />
+                        <Plus :size="12" :stroke-width="2" aria-hidden="true" />
                         {{ t('modals.model.metadata.creatorAdd', {}) }}
                       </button>
                       <CreatorPickerPopover
@@ -4645,7 +4815,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-add-tag"
                     @click="startInlineEdit('tags', $event.currentTarget)"
                   >
-                    <Plus :size="11" :stroke-width="2" aria-hidden="true" />
+                    <Plus :size="12" :stroke-width="2" aria-hidden="true" />
                     <span>{{ t('webui.detail.addTag', {}) }}</span>
                   </button>
                 </div>
@@ -4674,11 +4844,11 @@ onBeforeUnmount(() => {
                             data-testid="detail-tag-drag-handle"
                             @pointerdown.stop="onTagHandlePointerDown(slot.sourceIndex, $event)"
                           >
-                            <GripVertical :size="11" :stroke-width="1.7" aria-hidden="true" />
+                            <GripVertical :size="12" :stroke-width="2" aria-hidden="true" />
                           </span>
                           <span class="max-w-[180px] truncate" data-testid="detail-tag-draft-chip">{{ tagDrafts[slot.sourceIndex] }}</span>
                           <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tagDrafts[slot.sourceIndex] })" data-testid="detail-tag-draft-remove" :data-tag="tagDrafts[slot.sourceIndex]" @click="removeTagDraft(tagDrafts[slot.sourceIndex]!)">
-                            <X :size="12" aria-hidden="true" />
+                            <X :size="12" :stroke-width="2" aria-hidden="true" />
                           </button>
                         </div>
                       </template>
@@ -4707,7 +4877,7 @@ onBeforeUnmount(() => {
                       data-testid="detail-tag-suggestion"
                       @click="applyTagSuggestion(tag)"
                     >
-                      <Check v-if="tagDraftLowerSet.has(tag.toLowerCase())" :size="10" aria-hidden="true" />
+                      <Check v-if="tagDraftLowerSet.has(tag.toLowerCase())" :size="12" :stroke-width="2" aria-hidden="true" />
                       <span>{{ tag }}</span>
                     </button>
                   </div>
@@ -4731,8 +4901,8 @@ onBeforeUnmount(() => {
                       data-testid="detail-wildcard-toggle"
                       @click="onToggleWildcardFromDetail"
                     >
-                      <LoaderCircle v-if="wildcardActionBusy" :size="14" class="animate-spin" aria-hidden="true" />
-                      <Zap v-else :size="14" :fill="wildcardActiveState ? 'currentColor' : 'none'" aria-hidden="true" />
+                      <LoaderCircle v-if="wildcardActionBusy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                      <Zap v-else :size="14" :stroke-width="1.8" :fill="wildcardActiveState ? 'currentColor' : 'none'" aria-hidden="true" />
                       {{ wildcardActiveState ? t('wildcards.actions.deactivate', {}) : t('wildcards.actions.activate', {}) }}
                     </button>
                     <button
@@ -4743,7 +4913,7 @@ onBeforeUnmount(() => {
                       data-testid="detail-wildcard-settings"
                       @click="wildcardSettingsOpen = true"
                     >
-                      <SlidersHorizontal :size="15" :stroke-width="1.8" aria-hidden="true" />
+                      <SlidersHorizontal :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </template>
                   <div
@@ -4759,7 +4929,7 @@ onBeforeUnmount(() => {
                       data-testid="detail-send-workflow"
                       @click="onSendModelToWorkflow($event)"
                     >
-                      <Send :size="14" :stroke-width="1.9" aria-hidden="true" />
+                      <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                       {{ sendToWorkflowLabel }}
                     </button>
                     <DropdownMenuRoot v-model:open="sendMenuOpen">
@@ -4772,7 +4942,7 @@ onBeforeUnmount(() => {
                           :title="sendToWorkflowLabel"
                           data-testid="detail-send-caret"
                         >
-                          <ChevronDown :size="14" aria-hidden="true" />
+                          <ChevronDown :size="14" :stroke-width="1.8" aria-hidden="true" />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuPortal>
@@ -4804,7 +4974,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-send-workflow"
                     @click="onSendModelToWorkflow($event)"
                   >
-                    <Send :size="14" :stroke-width="1.9" aria-hidden="true" />
+                    <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                     {{ sendToWorkflowLabel }}
                   </button>
 
@@ -4817,7 +4987,7 @@ onBeforeUnmount(() => {
                     :title="civitaiHeaderLink.label"
                     data-testid="detail-source-link"
                   >
-                    <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
+                    <Globe :size="14" :stroke-width="1.8" aria-hidden="true" />
                     {{ civitaiHeaderLink.label }}
                   </a>
                   <a
@@ -4829,7 +4999,7 @@ onBeforeUnmount(() => {
                     :title="sourceHeaderLink.label"
                     :data-testid="civitaiHeaderLink ? 'detail-external-source-link' : 'detail-source-link'"
                   >
-                    <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
+                    <Globe :size="14" :stroke-width="1.8" aria-hidden="true" />
                     {{ sourceHeaderLink.label }}
                   </a>
 
@@ -4845,8 +5015,8 @@ onBeforeUnmount(() => {
                     data-testid="detail-favorite"
                     @click="onToggleFavorite"
                   >
-                    <LoaderCircle v-if="favoritePending" :size="15" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
-                    <Star v-else :size="15" :stroke-width="1.7" :fill="effectiveFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+                    <LoaderCircle v-if="favoritePending" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                    <Star v-else :size="14" :stroke-width="1.8" :fill="effectiveFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -4881,7 +5051,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-delete-model"
                     @click="openModelDeleteDialog"
                   >
-                    <Trash2 :size="15" :stroke-width="1.6" aria-hidden="true" />
+                    <Trash2 :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -4943,7 +5113,7 @@ onBeforeUnmount(() => {
                     <span class="lm-ov-mono-val truncate font-mono text-xs font-medium text-ink" :title="actualDiskFileName" data-testid="detail-meta-file">{{ displayFileStem || '—' }}</span>
                     <span class="lm-num-unit shrink-0 font-mono text-xs tabular-nums text-muted" data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
                     <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.renameFile', {})" :title="t('webui.detail.renameFile', {})" data-testid="detail-edit-file-name" @click="startInlineEdit('file', $event.currentTarget)">
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                      <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                   <div v-else class="py-1.5">
@@ -4961,10 +5131,10 @@ onBeforeUnmount(() => {
                     <span class="lm-context-label">{{ t('modals.model.metadata.location', {}) }}</span>
                     <button type="button" class="truncate text-left font-mono text-xs text-ink-soft transition-colors hover:text-accent" :title="detail.location" data-testid="detail-meta-location" @click="onOpenLocation">{{ compactLocationLabel }}</button>
                     <button v-if="isCentralizedSidecar" type="button" class="lm-field-edit-btn" :disabled="sidecarLocationBusy" :aria-label="t('modals.model.actions.openSidecarLocation', {})" :title="t('modals.model.actions.openSidecarLocation', {})" data-testid="detail-open-sidecar-location" @click="onOpenSidecarLocation">
-                      <FileText :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <FileText :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <button type="button" class="lm-field-edit-btn" :disabled="locationBusy" :aria-label="t('modals.model.actions.openFileLocation', {})" :title="t('modals.model.actions.openFileLocation', {})" data-testid="detail-open-location" @click="onOpenLocation">
-                      <FolderOpen :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <FolderOpen :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -4981,7 +5151,7 @@ onBeforeUnmount(() => {
                       </span>
                     </div>
                     <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.changeBaseModel', {})" :title="t('webui.detail.changeBaseModel', {})" data-testid="detail-edit-base-model" @click="startInlineEdit('base', $event.currentTarget)">
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                      <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                   <div v-else class="py-1">
@@ -5021,7 +5191,7 @@ onBeforeUnmount(() => {
                       </div>
                       <div class="ml-auto flex items-center gap-0.5">
                         <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editUsageTips', {})" :title="t('webui.detail.editUsageTips', {})" data-testid="detail-usage-tips-add" @click="startInlineEdit('usage', $event.currentTarget)">
-                          <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                          <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -5087,7 +5257,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-edit-triggers"
                         @click="startInlineEdit('triggers', $event.currentTarget)"
                       >
-                        <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                        <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -5115,11 +5285,11 @@ onBeforeUnmount(() => {
                           data-testid="detail-trigger-drag-handle"
                           @pointerdown.stop="onTriggerHandlePointerDown(slot.sourceIndex, $event)"
                         >
-                          <GripVertical :size="12" :stroke-width="1.7" aria-hidden="true" />
+                          <GripVertical :size="12" :stroke-width="2" aria-hidden="true" />
                         </span>
                         <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="lm-t-label h-7 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {})} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
                         <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {})" data-testid="detail-trigger-remove" :data-index="slot.sourceIndex" @click="removeTriggerAt(slot.sourceIndex)">
-                          <X :size="12" aria-hidden="true" />
+                          <X :size="12" :stroke-width="2" aria-hidden="true" />
                         </button>
                       </div>
                       </template>
@@ -5130,7 +5300,7 @@ onBeforeUnmount(() => {
                     </div>
                     <div class="lm-t-label mt-2" data-testid="detail-trigger-suggestions">
                       <div v-if="triggerSuggestionsLoading" class="flex items-center gap-1.5 text-subtle" data-testid="detail-trigger-suggestions-loading">
-                        <LoaderCircle :size="12" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                        <LoaderCircle :size="12" :stroke-width="2" class="animate-spin" aria-hidden="true" />
                         <span>{{ t('modals.model.triggerWords.suggestions.loading', {}) }}</span>
                       </div>
                       <p v-else-if="triggerSuggestionsError" class="text-danger" data-testid="detail-trigger-suggestions-error">
@@ -5173,7 +5343,7 @@ onBeforeUnmount(() => {
                             data-testid="detail-trigger-suggestion"
                             @click="applyTriggerSuggestion(item.word)"
                           >
-                            <Check v-if="usedTriggerWordSet.has(item.word)" :size="10" aria-hidden="true" />
+                            <Check v-if="usedTriggerWordSet.has(item.word)" :size="12" :stroke-width="2" aria-hidden="true" />
                             <span v-if="item.isClassToken" class="lm-t-micro rounded bg-accent/15 px-1 font-sans font-semibold text-accent">
                               {{ t('webui.detail.classTokenLabel') }}
                             </span>
@@ -5221,7 +5391,7 @@ onBeforeUnmount(() => {
                     <button v-for="word in detail.triggerWords" :key="word" type="button" class="lm-trig-chip" style="height:24px" :title="word" data-testid="detail-trigger-word" @click="onCopyTriggerWord(word)"><span class="truncate">{{ word }}</span></button>
                   </div>
                   <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('modals.model.triggerWords.edit', {})" :title="t('modals.model.triggerWords.edit', {})" data-testid="detail-edit-triggers" @click="startInlineEdit('triggers', $event.currentTarget)">
-                    <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -5251,7 +5421,7 @@ onBeforeUnmount(() => {
                   <div class="flex min-h-7 items-center justify-between gap-2">
                     <h2 class="lm-t-base font-sans font-semibold text-ink">{{ t('webui.detail.notes', {}) }}</h2>
                     <button v-if="!notesEditing" type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editNotes', {})" :title="t('webui.detail.editNotes', {})" data-testid="detail-notes-edit" @click="startNotesEdit($event)">
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                      <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                   <template v-if="notesEditing">
@@ -5300,13 +5470,13 @@ onBeforeUnmount(() => {
                   <summary class="lm-t-base flex cursor-pointer list-none items-center justify-between font-medium text-ink-soft hover:text-ink" @click="activeInlineField === 'modelDescription' && $event.preventDefault()">
                     <span>{{ t('modals.model.tabs.description', {}) }}</span>
                     <span class="inline-flex items-center gap-1">
-                      <ChevronDown :size="13" :stroke-width="1.8" class="lm-desc-chevron text-subtle" aria-hidden="true" />
+                      <ChevronDown :size="14" :stroke-width="1.8" class="lm-desc-chevron text-subtle" aria-hidden="true" />
                     </span>
                   </summary>
                   <div v-if="activeInlineField !== 'modelDescription'" class="mt-2 flex items-start justify-between gap-2">
                     <div class="lm-detail-description min-w-0 flex-1 py-0.5" data-testid="detail-model-description" v-html="detail.modelDescriptionHtml" />
                     <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn shrink-0" :aria-label="t('modals.model.description.editTitle', {})" :title="t('modals.model.description.editTitle', {})" data-testid="detail-model-description-edit" @click="startInlineEdit('modelDescription', $event.currentTarget)">
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                      <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                   <div v-else class="mt-2" data-testid="detail-model-description-editor">
@@ -5341,7 +5511,7 @@ onBeforeUnmount(() => {
                           <span class="lm-hash-kind">SHA256</span>
                           <span class="lm-hash-value" :title="effectiveSha" data-testid="detail-meta-sha">{{ effectiveShaShort }}</span>
                           <Check v-if="copiedKey === 'sha'" :size="12" :stroke-width="2" aria-hidden="true" />
-                          <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
+                          <Copy v-else :size="12" :stroke-width="2" aria-hidden="true" />
                         </button>
                         <template v-else-if="isLazyHashPending">
                           <span class="lm-hash-pending" data-testid="detail-hash-status">{{ hashBusy || detail.hashStatus === 'calculating' ? t('modals.model.metadata.hashCalculating', {}) : detail.hashStatus === 'failed' ? t('modals.model.metadata.hashFailed', {}) : t('modals.model.metadata.hashPending', {}) }}</span>
@@ -5362,7 +5532,7 @@ onBeforeUnmount(() => {
                         <span class="lm-hash-kind">AutoV3</span>
                         <span class="lm-hash-value" :title="detail.autov3" data-testid="detail-meta-autov3">{{ detail.autov3 }}</span>
                         <Check v-if="copiedKey === 'auto'" :size="12" :stroke-width="2" aria-hidden="true" />
-                        <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
+                        <Copy v-else :size="12" :stroke-width="2" aria-hidden="true" />
                       </button>
                     </div>
 
@@ -5380,7 +5550,7 @@ onBeforeUnmount(() => {
                         <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiModelId', {}) }}</span>
                         <span class="lm-hash-value" data-testid="detail-meta-model-id">{{ detail.modelId }}</span>
                         <Check v-if="copiedKey === 'mid'" :size="12" :stroke-width="2" aria-hidden="true" />
-                        <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
+                        <Copy v-else :size="12" :stroke-width="2" aria-hidden="true" />
                       </button>
                       <button
                         v-if="validVersionId"
@@ -5395,7 +5565,7 @@ onBeforeUnmount(() => {
                         <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiVersionId', {}) }}</span>
                         <span class="lm-hash-value" data-testid="detail-meta-version-id">{{ detail.versionId }}</span>
                         <Check v-if="copiedKey === 'vid'" :size="12" :stroke-width="2" aria-hidden="true" />
-                        <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
+                        <Copy v-else :size="12" :stroke-width="2" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -5417,7 +5587,7 @@ onBeforeUnmount(() => {
                   class="mb-2.5 flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-muted"
                   data-testid="detail-sfw-hidden-notice"
                 >
-                  <EyeOff :size="12" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                  <EyeOff :size="12" :stroke-width="2" class="shrink-0 text-subtle" aria-hidden="true" />
                   <span>{{ t('modals.model.showcase.hiddenBySfw', { count: detail.hiddenExampleCount }) }}</span>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -5474,7 +5644,7 @@ onBeforeUnmount(() => {
                     data-testid="detail-import-open"
                     @click="openImportDialog"
                   >
-                    <Upload :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    <Upload :size="12" :stroke-width="2" aria-hidden="true" />
                     {{ t('webui.detail.importExamples', {}) }}
                   </button>
                 </div>
@@ -5506,7 +5676,7 @@ onBeforeUnmount(() => {
                   data-testid="detail-examples-empty"
                 >
                   <span class="grid h-11 w-11 place-items-center rounded-xl border border-line bg-ground text-subtle" aria-hidden="true">
-                    <Images :size="19" :stroke-width="1.5" />
+                    <Images :size="20" :stroke-width="1.8" />
                   </span>
                   <h3 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
                     {{
@@ -5522,7 +5692,7 @@ onBeforeUnmount(() => {
                       data-testid="detail-empty-import"
                       @click="openImportDialog"
                     >
-                      <Upload :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <Upload :size="14" :stroke-width="1.8" aria-hidden="true" />
                       {{ t('webui.detail.importExamples', {}) }}
                     </button>
                     <a
@@ -5534,7 +5704,7 @@ onBeforeUnmount(() => {
                       data-testid="detail-empty-civitai"
                     >
                       {{ t('webui.detail.openOnCivitai', {}) }}
-                      <ExternalLink :size="12" :stroke-width="1.7" aria-hidden="true" />
+                      <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
                     </a>
                   </div>
                 </div>
@@ -5598,7 +5768,7 @@ onBeforeUnmount(() => {
                           class="pointer-events-none absolute inset-0 grid place-items-center text-subtle"
                           aria-hidden="true"
                         >
-                          <ImageOff :size="22" :stroke-width="1.5" />
+                          <ImageOff :size="24" :stroke-width="1.8" />
                         </span>
                       </button>
 
@@ -5607,7 +5777,7 @@ onBeforeUnmount(() => {
                         class="pointer-events-none absolute left-2 top-2 z-20 inline-flex h-5 items-center gap-1 rounded bg-accent px-1.5 font-mono lm-t-micro font-semibold uppercase tracking-[0.04em] text-accent-ink"
                         data-testid="detail-example-preview-badge"
                       >
-                        <Star :size="10" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+                        <Star :size="12" :stroke-width="2" fill="currentColor" aria-hidden="true" />
                         {{ t('webui.detail.previewBadge', {}) }}
                       </span>
                       <span
@@ -5639,7 +5809,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-example-active"
                         aria-hidden="true"
                       >
-                        <Check :size="13" :stroke-width="2.4" />
+                        <Check :size="14" :stroke-width="1.8" />
                       </span>
 
                       <div
@@ -5652,7 +5822,7 @@ onBeforeUnmount(() => {
                         <span
                           class="inline-flex max-w-[92%] items-center gap-1 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2 py-1 font-sans text-xs font-medium leading-none text-[var(--lm-on-art)]"
                         >
-                          <EyeOff :size="11" :stroke-width="1.8" aria-hidden="true" />
+                          <EyeOff :size="12" :stroke-width="2" aria-hidden="true" />
                           <span class="truncate">{{ nsfwLabelFor(example.nsfwLevel) }}</span>
                         </span>
                         <button
@@ -5662,7 +5832,7 @@ onBeforeUnmount(() => {
                           data-testid="detail-example-nsfw-show"
                           @click.stop="revealExample(example.key)"
                         >
-                          <Eye :size="12" :stroke-width="1.8" aria-hidden="true" />
+                          <Eye :size="12" :stroke-width="2" aria-hidden="true" />
                           {{ t('modelCard.actions.show', {}) }}
                         </button>
                       </div>
@@ -5690,7 +5860,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-filter-import"
                         @click="openImportDialog"
                       >
-                        <Upload :size="12" :stroke-width="1.8" aria-hidden="true" />
+                        <Upload :size="12" :stroke-width="2" aria-hidden="true" />
                         {{ t('webui.detail.importExamples', {}) }}
                       </button>
                     </div>
@@ -5760,6 +5930,9 @@ onBeforeUnmount(() => {
     :can-manage="exampleMenu.ratingOnly ? Boolean(targetFilePath) : canManageExamples"
     :initial-view="exampleMenu.initialView"
     :can-send-image="!props.settings.standalone_mode && !ui.settings.standalone_mode"
+    :can-create-recipe="exampleMenuCanCreateRecipe"
+    :create-recipe-imported="exampleMenuRecipeImported"
+    :create-recipe-busy="exampleMenuCreateRecipeBusy"
     :rating-only="exampleMenu.ratingOnly"
     :target-key="exampleMenu.key"
     :rating-level="exampleMenu.ratingOnly ? detail?.previewNsfwLevel ?? null : null"
@@ -5768,6 +5941,7 @@ onBeforeUnmount(() => {
     @set-preview="onExampleMenuSetPreview"
     @copy-prompt="onExampleMenuCopyPrompt"
     @send-image="onLightboxSendImage"
+    @create-recipe="onExampleMenuCreateRecipe"
     @set-rating="onExampleMenuSetRating"
     @open-original="onExampleMenuOpenOriginal"
     @delete="onExampleMenuDelete"
@@ -5778,10 +5952,14 @@ onBeforeUnmount(() => {
     :active-key="lightboxKey"
     :can-send-to-workflow="!props.settings.standalone_mode && !ui.settings.standalone_mode"
     :send-image-busy="imageSendBusy"
+    :can-create-recipe="lightboxCanCreateRecipe"
+    :create-recipe-imported="lightboxExampleRecipeImported"
+    :create-recipe-busy="lightboxCreateRecipeBusy"
     @close="lightboxOpen = false"
     @select="onLightboxSelect"
     @reveal="revealByKey"
     @send-image="onLightboxSendImage"
+    @create-recipe="onLightboxCreateRecipe"
   />
   <NodeSelectorPopover
     :open="imageSendSelector.open"
@@ -5854,7 +6032,7 @@ onBeforeUnmount(() => {
       data-testid="detail-trigger-drag-ghost"
       aria-hidden="true"
     >
-      <GripVertical :size="12" :stroke-width="1.8" class="shrink-0 text-accent" />
+      <GripVertical :size="12" :stroke-width="2" class="shrink-0 text-accent" />
       <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink">{{ triggerSortDrag.word }}</span>
     </div>
     <div
@@ -5869,7 +6047,7 @@ onBeforeUnmount(() => {
       data-testid="detail-tag-drag-ghost"
       aria-hidden="true"
     >
-      <GripVertical :size="12" :stroke-width="1.8" class="shrink-0 text-accent" />
+      <GripVertical :size="12" :stroke-width="2" class="shrink-0 text-accent" />
       <span class="min-w-0 flex-1 truncate text-xs text-ink">{{ tagSortDrag.word }}</span>
     </div>
   </Teleport>

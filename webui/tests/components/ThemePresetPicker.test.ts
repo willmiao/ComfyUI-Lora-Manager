@@ -104,7 +104,7 @@ describe('ThemePresetPicker and preset tokens', () => {
     expect(localStorage.getItem('lora_manager_theme_preset')).toBe('default')
   })
 
-  it('renders compact mode as 28px accent-dot chips without a collapse toggle', async () => {
+  it('renders compact mode as 28px multi-color preview chips without a collapse toggle', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const w = mount(ThemePresetPicker, {
@@ -118,6 +118,14 @@ describe('ThemePresetPicker and preset tokens', () => {
     const chips = group.findAll('button')
     expect(chips).toHaveLength(15)
     expect(chips.every((b) => b.classes().includes('h-7'))).toBe(true)
+    expect(w.find('[data-testid="custom-accent-control"]').exists()).toBe(false)
+    const nordPalette = THEME_PRESETS.find((p) => p.id === 'nord')!.light
+    const nordSwatch = w.get('[data-testid="theme-preset-nord"]').find('span[aria-hidden="true"]')
+    const toRgb = (hex: string) =>
+      `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+    expect(nordSwatch.attributes('style')).toContain(toRgb(nordPalette.ground))
+    expect(nordSwatch.attributes('style')).toContain(toRgb(nordPalette.surface))
+    expect(nordSwatch.attributes('style')).toContain(toRgb(nordPalette.accent))
 
     await w.get('[data-testid="theme-preset-nord"]').trigger('click')
     expect(document.documentElement.getAttribute('data-theme-preset')).toBe('nord')
@@ -129,6 +137,7 @@ describe('ThemePresetPicker and preset tokens', () => {
     setActivePinia(pinia)
     const w = mount(ThemePresetPicker, { global: { plugins: [pinia] } })
     const ui = useUiStore(pinia)
+    expect(w.find('[data-testid="custom-accent-control"]').exists()).toBe(true)
 
     const chipIds = () =>
       w.get('[data-testid="theme-preset-picker"]').findAll('button[aria-pressed]').map((b) => b.attributes('data-testid'))

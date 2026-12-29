@@ -1259,7 +1259,7 @@ const rowTextBtnClass =
           class="flex flex-1 items-center justify-center gap-2 text-xs text-muted"
           data-testid="recipe-detail-loading"
         >
-          <LoaderCircle :size="16" class="animate-spin text-accent" aria-hidden="true" />
+          <LoaderCircle :size="16" :stroke-width="1.8" class="animate-spin text-accent" aria-hidden="true" />
           <span>{{ t('common.status.loading', {}) }}</span>
         </div>
 
@@ -1272,7 +1272,7 @@ const rowTextBtnClass =
               class="lm-t-label mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
               @click="detailQuery.refetch()"
             >
-              <RefreshCw :size="12" aria-hidden="true" />
+              <RefreshCw :size="12" :stroke-width="2" aria-hidden="true" />
               {{ t('common.actions.retry', {}) }}
             </button>
           </div>
@@ -1353,7 +1353,7 @@ const rowTextBtnClass =
                   data-testid="recipe-stage-send-image"
                   @click.stop="actions.sendImage(recipe)"
                 >
-                  <Send :size="15" :stroke-width="1.8" aria-hidden="true" />
+                  <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                 </button>
                 <button
                   v-if="hasPreviewImage || isVideo"
@@ -1364,7 +1364,7 @@ const rowTextBtnClass =
                   data-testid="recipe-stage-expand"
                   @click.stop="lightboxOpen = true"
                 >
-                  <Maximize2 :size="15" :stroke-width="1.8" aria-hidden="true" />
+                  <Maximize2 :size="14" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
 
@@ -1379,7 +1379,7 @@ const rowTextBtnClass =
                 <span
                   class="lm-t-label inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-sans font-medium leading-none text-[var(--lm-on-art)] backdrop-blur-md"
                 >
-                  <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
+                  <EyeOff :size="12" :stroke-width="2" aria-hidden="true" />
                   <span class="truncate">{{ stageNsfwLabel }}</span>
                 </span>
                 <button
@@ -1389,7 +1389,7 @@ const rowTextBtnClass =
                   data-testid="recipe-nsfw-show"
                   @click="blurRevealed = true"
                 >
-                  <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
+                  <Eye :size="14" :stroke-width="1.8" aria-hidden="true" />
                   <span>{{ t('modelCard.actions.show', {}) }}</span>
                 </button>
               </div>
@@ -1409,7 +1409,7 @@ const rowTextBtnClass =
                   data-testid="recipe-load-workflow"
                   @click="onLoadWorkflow"
                 >
-                  <Workflow :size="13" :stroke-width="1.8" aria-hidden="true" />
+                  <Workflow :size="14" :stroke-width="1.8" aria-hidden="true" />
                   {{ t('webui.recipes.loadToComfyUI', {}) }}
                 </button>
               </div>
@@ -1425,10 +1425,10 @@ const rowTextBtnClass =
                       aria-haspopup="menu"
                       data-testid="recipe-rating-select"
                     >
-                      <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+                      <Shield :size="12" :stroke-width="2" class="shrink-0 text-subtle" aria-hidden="true" />
                       <span class="lm-t-label font-sans font-medium text-subtle">{{ t('webui.detail.contentRating', {}) }}</span>
                       <span class="lm-t-label font-mono font-semibold text-ink">{{ ratingShortLabel }}</span>
-                      <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
+                      <ChevronDown :size="12" :stroke-width="2" class="text-faint" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuPortal>
@@ -1443,7 +1443,7 @@ const rowTextBtnClass =
                           :data-level="opt.value"
                         >
                           <span class="flex-1">{{ opt.label }}</span>
-                          <Check v-if="ratingSelectValue === String(opt.value)" :size="14" class="text-accent" aria-hidden="true" />
+                          <Check v-if="ratingSelectValue === String(opt.value)" :size="14" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
                         </DropdownMenuRadioItem>
                       </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
@@ -1461,7 +1461,7 @@ const rowTextBtnClass =
                   @click="openSource"
                 >
                   <span class="truncate">{{ sourceHostLabel }}</span>
-                  <ExternalLink :size="11" :stroke-width="1.7" class="shrink-0" aria-hidden="true" />
+                  <ExternalLink :size="12" :stroke-width="2" class="shrink-0" aria-hidden="true" />
                 </a>
               </div>
             </div>
@@ -1537,7 +1537,7 @@ const rowTextBtnClass =
                   data-testid="recipe-edit-title-btn"
                   @click="startEdit('title')"
                 >
-                  <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />
+                  <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
               <template v-else>
@@ -1585,7 +1585,7 @@ const rowTextBtnClass =
                   data-testid="recipe-edit-tags-btn"
                   @click="startEdit('tags')"
                 >
-                  <Plus :size="11" :stroke-width="2" aria-hidden="true" />
+                  <Plus :size="12" :stroke-width="2" aria-hidden="true" />
                   <span>{{ t('webui.detail.addTag', {}) }}</span>
                 </button>
               </div>
@@ -1600,7 +1600,7 @@ const rowTextBtnClass =
                       :aria-label="t('webui.library.removeTagAria', { tag })"
                       @click="tagDrafts = tagDrafts.filter((item) => item !== tag)"
                     >
-                      <X :size="12" aria-hidden="true" />
+                      <X :size="12" :stroke-width="2" aria-hidden="true" />
                     </button>
                   </span>
                   <input
@@ -1646,7 +1646,7 @@ const rowTextBtnClass =
                     data-testid="recipe-detail-send-primary"
                     @click="(e) => actions.sendRecipeSyntax(props.recipeId, 'append', e)"
                   >
-                    <Send :size="14" :stroke-width="1.9" aria-hidden="true" />
+                    <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                     <span>{{ t('webui.recipes.sendRecipe', {}) }}</span>
                   </button>
                   <DropdownMenuRoot v-model:open="sendMenuOpen">
@@ -1659,7 +1659,7 @@ const rowTextBtnClass =
                         :title="t('webui.recipes.sendRecipe', {})"
                         data-testid="recipe-detail-send-caret"
                       >
-                        <ChevronDown :size="14" aria-hidden="true" />
+                        <ChevronDown :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuPortal>
@@ -1684,7 +1684,7 @@ const rowTextBtnClass =
                     data-testid="recipe-detail-copy-syntax"
                     @click="actions.copySyntax(props.recipeId)"
                   >
-                    <Copy :size="14" :stroke-width="1.6" aria-hidden="true" />
+                    <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
                     <span>{{ t('settings.about.copy', {}) }}</span>
                   </button>
                   <DropdownMenuRoot v-model:open="copyMenuOpen">
@@ -1697,17 +1697,17 @@ const rowTextBtnClass =
                         aria-haspopup="menu"
                         data-testid="recipe-detail-copy-menu"
                       >
-                        <ChevronDown :size="14" aria-hidden="true" />
+                        <ChevronDown :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuPortal>
                       <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" :class="menuContentClass">
                         <DropdownMenuItem :class="menuItemClass" :disabled="!promptCopyText.trim()" data-testid="recipe-copy-menu-prompt" @select="copyText(promptCopyText, 'prompt')">
-                          <Copy :size="14" :class="menuIconClass" aria-hidden="true" />
+                          <Copy :size="14" :stroke-width="1.8" :class="menuIconClass" aria-hidden="true" />
                           <span class="flex-1">{{ t('webui.detail.copyPrompt', {}) }}</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem :class="menuItemClass" :disabled="!negativeCopyText.trim()" data-testid="recipe-copy-menu-negative" @select="copyText(negativeCopyText, 'negative')">
-                          <Copy :size="14" :class="menuIconClass" aria-hidden="true" />
+                          <Copy :size="14" :stroke-width="1.8" :class="menuIconClass" aria-hidden="true" />
                           <span class="flex-1">{{ t('webui.detail.copyNegativePrompt', {}) }}</span>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator class="my-1 h-px bg-[var(--lm-menu-sep)]" />
@@ -1719,7 +1719,7 @@ const rowTextBtnClass =
                           @update:model-value="setStripLoraOnCopy"
                         >
                           <span class="w-3.5 flex-none" aria-hidden="true">
-                            <Check v-if="stripLoraOnCopy" :size="13" :stroke-width="2.2" class="text-accent" />
+                            <Check v-if="stripLoraOnCopy" :size="14" :stroke-width="1.8" class="text-accent" />
                           </span>
                           <span class="flex-1">{{ t('webui.recipes.stripLoraLabel', {}) }}</span>
                         </DropdownMenuCheckboxItem>
@@ -1738,7 +1738,7 @@ const rowTextBtnClass =
                   data-testid="recipe-detail-favorite"
                   @click="actions.toggleFavorite(recipe)"
                 >
-                  <Star :size="15" :stroke-width="1.7" :fill="recipe.favorite ? 'currentColor' : 'none'" aria-hidden="true" />
+                  <Star :size="14" :stroke-width="1.8" :fill="recipe.favorite ? 'currentColor' : 'none'" aria-hidden="true" />
                 </button>
               </div>
 
@@ -1751,7 +1751,7 @@ const rowTextBtnClass =
                 data-testid="recipe-detail-delete"
                 @click="actions.openDelete([props.recipeId])"
               >
-                <Trash2 :size="15" :stroke-width="1.6" aria-hidden="true" />
+                <Trash2 :size="14" :stroke-width="1.8" aria-hidden="true" />
               </button>
             </div>
 
@@ -1788,7 +1788,7 @@ const rowTextBtnClass =
                     data-testid="recipe-edit-base-btn"
                     @click="startEdit('base')"
                   >
-                    <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
                 <div v-else class="py-1.5" data-testid="recipe-inline-base">
@@ -1834,7 +1834,7 @@ const rowTextBtnClass =
                     data-testid="recipe-params-send"
                     @click="(e) => actions.sendGenParams(recipe?.gen_params, e)"
                   >
-                    <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                    <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
                 <div class="mt-1.5 flex flex-wrap items-baseline gap-x-3.5 gap-y-1.5">
@@ -1862,7 +1862,7 @@ const rowTextBtnClass =
                       data-testid="recipe-prompt-send"
                       @click="(e) => actions.sendPromptText(promptCopyText, false, e)"
                     >
-                      <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -1873,7 +1873,7 @@ const rowTextBtnClass =
                       data-testid="recipe-prompt-copy"
                       @click="copyText(promptCopyText, 'prompt')"
                     >
-                      <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <button
                       v-if="editingField !== 'prompt'"
@@ -1884,7 +1884,7 @@ const rowTextBtnClass =
                       data-testid="recipe-edit-prompt-btn"
                       @click="startEdit('prompt')"
                     >
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                      <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -1948,7 +1948,7 @@ const rowTextBtnClass =
                       data-testid="recipe-negative-send"
                       @click="(e) => actions.sendPromptText(negativeCopyText, true, e)"
                     >
-                      <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -1959,7 +1959,7 @@ const rowTextBtnClass =
                       data-testid="recipe-negative-copy"
                       @click="copyText(negativeCopyText, 'negative')"
                     >
-                      <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <button
                       v-if="editingField !== 'negative'"
@@ -1970,7 +1970,7 @@ const rowTextBtnClass =
                       data-testid="recipe-edit-negative-btn"
                       @click="startEdit('negative')"
                     >
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                      <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -2038,8 +2038,8 @@ const rowTextBtnClass =
                       data-testid="recipe-download-missing"
                       @click="actions.openDownloadMissingForRecipe(recipe)"
                     >
-                      <LoaderCircle v-if="isRecipeMissingBatchActiveFor(recipe.id)" :size="11" class="animate-spin" aria-hidden="true" />
-                      <Download v-else :size="11" aria-hidden="true" />
+                      <LoaderCircle v-if="isRecipeMissingBatchActiveFor(recipe.id)" :size="12" :stroke-width="2" class="animate-spin" aria-hidden="true" />
+                      <Download v-else :size="12" :stroke-width="2" aria-hidden="true" />
                       {{ isRecipeMissingBatchActiveFor(recipe.id) ? t('webui.detail.versions.downloading', {}) : t('recipes.status.missingCount', { count: stats.downloadableMissingCount }) }}
                     </button>
                     <span
@@ -2070,7 +2070,7 @@ const rowTextBtnClass =
                       @keydown="onLocalRowKeydown('checkpoints', recipe.checkpoint, $event)"
                     >
                       <span class="grid size-8 flex-none place-items-center rounded-md bg-surface-2 text-muted">
-                        <Workflow :size="15" :stroke-width="1.8" aria-hidden="true" />
+                        <Workflow :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </span>
                       <div class="flex min-w-0 flex-1 items-center gap-1.5">
                         <span class="lm-t-label truncate font-medium text-ink" :title="checkpointDisplayName(recipe.checkpoint)">
@@ -2087,7 +2087,7 @@ const rowTextBtnClass =
                           data-testid="recipe-checkpoint-civitai-link"
                           @click.stop
                         >
-                          <ExternalLink :size="12" :stroke-width="1.8" aria-hidden="true" />
+                          <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
                         </a>
                       </div>
                       <span
@@ -2107,7 +2107,7 @@ const rowTextBtnClass =
                           data-testid="recipe-checkpoint-undo-inline"
                           @click.stop="undoCheckpointReconnect"
                         >
-                          <Undo2 :size="12" aria-hidden="true" />
+                          <Undo2 :size="12" :stroke-width="2" aria-hidden="true" />
                           {{ t('recipes.resources.undoReconnect', {}) }}
                         </button>
                         <button
@@ -2119,7 +2119,7 @@ const rowTextBtnClass =
                           data-testid="recipe-checkpoint-send"
                           @click.stop="actions.sendCheckpointToWorkflow(recipe.checkpoint, $event)"
                         >
-                          <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                          <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                         </button>
                         <button
                           v-if="isRecipeResourceDownloadable(recipe.checkpoint)"
@@ -2248,7 +2248,7 @@ const rowTextBtnClass =
                         />
                       </template>
                       <span v-else class="grid size-8 flex-none place-items-center rounded-md bg-surface-2 text-muted">
-                        <Layers :size="15" :stroke-width="1.8" aria-hidden="true" />
+                        <Layers :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </span>
                       <div class="flex min-w-0 flex-1 items-center gap-1.5">
                         <span class="lm-t-label truncate text-ink" :title="loraDisplayName(lora)">{{ loraDisplayName(lora) }}</span>
@@ -2264,7 +2264,7 @@ const rowTextBtnClass =
                           data-testid="recipe-lora-civitai-link"
                           @click.stop
                         >
-                          <ExternalLink :size="12" :stroke-width="1.8" aria-hidden="true" />
+                          <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
                         </a>
                       </div>
 
@@ -2290,7 +2290,7 @@ const rowTextBtnClass =
                           data-testid="recipe-lora-undo-inline"
                           @click.stop="undoLoraReconnect(idx)"
                         >
-                          <Undo2 :size="12" aria-hidden="true" />
+                          <Undo2 :size="12" :stroke-width="2" aria-hidden="true" />
                           {{ t('recipes.resources.undoReconnect', {}) }}
                         </button>
 
@@ -2303,7 +2303,7 @@ const rowTextBtnClass =
                             data-testid="recipe-lora-row-send"
                             @click.stop="actions.sendSingleLoraToken(props.recipeId, idx)"
                           >
-                            <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                            <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
@@ -2313,7 +2313,7 @@ const rowTextBtnClass =
                             data-testid="recipe-lora-row-copy"
                             @click.stop="actions.copySyntax(props.recipeId, idx)"
                           >
-                            <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                            <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
                           </button>
                         </template>
 
@@ -2433,7 +2433,7 @@ const rowTextBtnClass =
                     data-testid="recipe-open-location"
                     @click="onOpenLocation"
                   >
-                    <FolderOpen :size="13" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
+                    <FolderOpen :size="14" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
                     <span class="truncate">{{ folderLocationLabel }}</span>
                   </button>
                   <div class="ml-auto flex shrink-0 items-center gap-2">
@@ -2451,7 +2451,7 @@ const rowTextBtnClass =
                       @click="copyRecipeId"
                     >
                       <Check v-if="idCopied" :size="12" :stroke-width="2" aria-hidden="true" />
-                      <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
+                      <Copy v-else :size="12" :stroke-width="2" aria-hidden="true" />
                     </button>
                   </div>
                 </div>

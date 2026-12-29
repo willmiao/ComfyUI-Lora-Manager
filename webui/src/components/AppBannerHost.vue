@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
-  AlertTriangle,
+  TriangleAlert,
   ChevronLeft,
   ChevronRight,
-  Loader2,
+  LoaderCircle,
   RefreshCw,
   Sparkles,
   X,
@@ -16,7 +16,7 @@ import type { BannerIconKind } from '@/lib/bannerRules'
 const store = useBannersStore()
 
 const ICONS = {
-  alert: AlertTriangle,
+  alert: TriangleAlert,
   refresh: RefreshCw,
   sparkles: Sparkles,
 } as const
@@ -83,7 +83,7 @@ const positionLabel = computed(() => t('banners.pager.position', positionParams.
     <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-1.5">
       <component
         :is="iconComponent"
-        :size="15"
+        :size="16"
         :stroke-width="1.8"
         class="shrink-0"
         :class="iconToneClass"
@@ -107,9 +107,10 @@ const positionLabel = computed(() => t('banners.pager.position', positionParams.
           :data-testid="`app-banner-action-${action.kind}`"
           @click="action.run()"
         >
-          <Loader2
+          <LoaderCircle
             v-if="store.busyBannerId === current.id"
             :size="12"
+            :stroke-width="2"
             class="animate-spin"
             aria-hidden="true"
           />
@@ -126,7 +127,7 @@ const positionLabel = computed(() => t('banners.pager.position', positionParams.
           data-testid="app-banner-pager-prev"
           @click="store.showAdjacent(-1)"
         >
-          <ChevronLeft :size="14" aria-hidden="true" />
+          <ChevronLeft :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <span class="min-w-[2.8em] text-center font-mono lm-t-label tabular-nums" :aria-label="positionLabel">
           {{ store.displayPosition }} / {{ store.activeBanners.length }}
@@ -139,7 +140,7 @@ const positionLabel = computed(() => t('banners.pager.position', positionParams.
           data-testid="app-banner-pager-next"
           @click="store.showAdjacent(1)"
         >
-          <ChevronRight :size="14" aria-hidden="true" />
+          <ChevronRight :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
 
@@ -152,7 +153,7 @@ const positionLabel = computed(() => t('banners.pager.position', positionParams.
         data-testid="app-banner-dismiss"
         @click="store.dismissCurrent()"
       >
-        <X :size="14" aria-hidden="true" />
+        <X :size="14" :stroke-width="1.8" aria-hidden="true" />
       </button>
     </div>
 

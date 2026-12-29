@@ -201,4 +201,120 @@ describe('useVirtualRows DOM windowing', () => {
       host.remove()
     }
   })
+
+  function mountDelayedItemsGrid() {
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.classList.contains('real-card')) return 294
+        return 0
+      },
+    })
+    const total = ref(0)
+    const loaded = ref(false)
+    const showSpacer = ref(true)
+    let api!: ReturnType<typeof useVirtualRows>
+    const Comp = defineComponent({
+      setup() {
+        const scrollEl = ref<HTMLElement | null>(null)
+        const spacerEl = ref<HTMLElement | null>(null)
+        const columns = ref(5)
+        api = useVirtualRows({
+          scrollEl,
+          spacerEl,
+          total,
+          columns,
+          getItemAt: (i) => (loaded.value && i < 955 ? makeModel(i) : undefined),
+        })
+        return () =>
+          h('div', { ref: scrollEl, class: 'test-scroller', style: 'height:900px;overflow-y:auto' }, [
+            showSpacer.value
+              ? h(
+                  'div',
+                  {
+                    ref: spacerEl,
+                    class: 'test-spacer',
+                    style: {
+                      height: `${api.spacerHeightPx.value}px`,
+                      position: 'relative',
+                      rowGap: '18px',
+                      columnGap: '16px',
+                    },
+                  },
+                  api.rows.value.map((row) =>
+                    h(
+                      'div',
+                      {
+                        key: row.rowIndex,
+                        style: { position: 'absolute', transform: `translateY(${row.translateYPx}px)`, height: '294px' },
+                      },
+                      row.cells.map((c) =>
+                        c.model
+                          ? h('div', {
+                              class: 'real-card',
+                              'data-testid': 'model-card',
+                              key: c.index,
+                            })
+                          : h('div', { key: `s-${c.index}`, class: 'skeleton-card' }),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          ])
+      },
+    })
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(Comp)
+    app.mount(host)
+    return { host, app, api, total, loaded, showSpacer }
+  }
+
+  async function flushMeasure(): Promise<void> {
+    await nextTick()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await nextTick()
+    await nextTick()
+  }
+
+  it('remeasures once items replace skeletons when total is already non-zero (out-of-order page responses)', async () => {
+    const { host, app, api, total, loaded } = mountDelayedItemsGrid()
+    try {
+      await flushMeasure()
+      expect(api.rowPitchPx.value).toBe(390)
+
+      // Prefetch page 2 resolves before page 1: total is known, but visible
+      // cells are still skeletons (no model-card elements in the grid).
+      total.value = 955
+      await flushMeasure()
+      expect(api.rowPitchPx.value).toBe(390)
+
+      // Page 1 resolves: items mount without changing total or columns.
+      loaded.value = true
+      await flushMeasure()
+      expect(api.rowPitchPx.value).toBe(312)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('remeasures when the spacer mounts after initial load with total unchanged', async () => {
+    const { host, app, api, total, loaded, showSpacer } = mountDelayedItemsGrid()
+    try {
+      total.value = 955
+      loaded.value = true
+      showSpacer.value = false
+      await flushMeasure()
+      expect(api.rowPitchPx.value).toBe(390)
+
+      showSpacer.value = true
+      await flushMeasure()
+      expect(api.rowPitchPx.value).toBe(312)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

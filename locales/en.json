@@ -25,7 +25,8 @@
       "retry": "Retry",
       "previous": "Previous",
       "reset": "Reset",
-      "done": "Done"
+      "done": "Done",
+      "clear": "Clear"
     },
     "status": {
       "loading": "Loading...",
@@ -204,12 +205,10 @@
   },
   "globalContextMenu": {
     "downloadExampleImages": {
-      "label": "Download example images",
       "missingPath": "Set a download location before downloading example images.",
       "unavailable": "Example image downloads aren't available yet. Try again after the page finishes loading."
     },
     "checkModelUpdates": {
-      "label": "Check for updates",
       "loading": "Checking for {type} updates...",
       "success": "Found {count} update(s) for {type}s",
       "none": "All {type}s are up to date",
@@ -219,7 +218,6 @@
         "newGate": "{count} version(s) are now paid"
       }
     },
-    "applyFilenameTemplate": "Apply filename template to all",
     "cleanupExampleImages": {
       "label": "Clean up example image folders",
       "success": "Moved {count} folder(s) to the deleted folder",
@@ -360,7 +358,12 @@
       "dark": "Dark",
       "auto": "Auto",
       "showAllPresets": "Show all {count}",
-      "showLessPresets": "Show less"
+      "showLessPresets": "Show less",
+      "customAccent": "Custom accent",
+      "customAccentHint": "Overrides the accent color on the active preset and adjusts contrast automatically.",
+      "customAccentPicker": "Choose a custom accent color",
+      "customAccentReset": "Reset",
+      "customAccentSeed": "Custom accent {color}"
     },
     "actions": {
       "checkUpdates": "Check Updates",
@@ -1143,33 +1146,13 @@
     },
     "bulkOperations": {
       "selected": "{count} selected",
-      "selectedSuffix": "selected",
-      "viewSelected": "View selected",
-      "addTags": "Add tags to selected",
-      "setBaseModel": "Set base model for selected",
-      "setContentRating": "Set content rating for selected",
-      "copyAll": "Copy selected syntax",
-      "refreshAll": "Refresh selected metadata",
-      "rematchMetadata": "Rematch selected to local models",
-      "reimportMetadata": "Re-import from Source",
-      "checkUpdates": "Check updates for selected",
-      "moveAll": "Move selected to folder",
-      "autoOrganize": "Auto-organize selected",
-      "applyFilenameTemplate": "Apply filename template to selected",
       "filenameTemplateScope": {
         "selected": "the selection",
         "folder": "this folder"
       },
-      "skipMetadataRefresh": "Skip metadata refresh for selected",
-      "resumeMetadataRefresh": "Resume metadata refresh for selected",
       "setFavorite": "Set as favorite",
       "setFavoriteCount": "Set as favorite ({favorited}/{total})",
       "unfavorite": "Remove from favorites",
-      "deleteAll": "Delete selected",
-      "downloadMissingLoras": "Download missing LoRAs",
-      "downloadExamples": "Download example images",
-      "downloadMissingExamples": "Download missing",
-      "reprocessExamples": "Re-process all",
       "clear": "Clear",
       "skipMetadataRefreshCount": "Skip ({count} models)",
       "resumeMetadataRefreshCount": "Resume ({count} models)",
@@ -1613,8 +1596,6 @@
     "bulk": {
       "noSelection": "No wildcards selected",
       "activationSection": "Activation",
-      "activateAll": "Activate selected",
-      "deactivateAll": "Deactivate selected",
       "updating": "Updating {count} wildcard resources...",
       "activated": "Activated {count} wildcard resources.",
       "deactivated": "Deactivated {count} wildcard resources.",
@@ -2207,7 +2188,7 @@
     "checkUpdates": {
       "title": "Check updates for all {typePlural}?",
       "message": "This checks every {typePlural} in your library for updates. Large collections may take a little longer.",
-      "tip": "To work in smaller batches, switch to bulk mode, choose the ones you need, then use \"Check Updates for Selected\".",
+      "tip": "To work in smaller batches, switch to bulk mode, pick the ones you need, then right-click a selected card and choose \"Check updates\".",
       "action": "Check All"
     },
     "filenameTemplateConfirm": {
@@ -3853,7 +3834,6 @@
       "availReady": "Ready",
       "hasWorkflowTip": "Contains a ComfyUI workflow",
       "ratingTeen": "Teen",
-      "rematchShort": "Rematch",
       "allLoaded": "All {count} recipes loaded",
       "menu": {
         "rematch": "Rematch metadata",
@@ -3869,12 +3849,10 @@
         "delete": "Delete recipe"
       },
       "searchPlaceholder": "Search recipes, tags, prompts",
-      "layout": "Layout",
       "layoutGrid": "Grid",
       "layoutMasonry": "Masonry",
       "scanNewRecipes": "Scan new recipes",
       "rebuildCache": "Rebuild cache",
-      "rematchAllRecipes": "Rematch all recipes",
       "scanningRecipes": "Scanning recipes…",
       "scanDone": "Recipe scan complete",
       "scanFailed": "Scan failed: {message}",
@@ -4286,8 +4264,6 @@
       "unfavoriteDone": "Removed from favorites: {count}",
       "updatesChecked": "Updates found: {count}",
       "deleteCount": "Delete {count} models…",
-      "autoOrganize": "Auto-organize…",
-      "copyAllSyntax": "Copy all syntax",
       "resumeRefresh": "Resume metadata refresh",
       "setBaseModel": "Set base model…",
       "skipRefresh": "Skip metadata refresh",
@@ -4307,7 +4283,6 @@
       "title": "Model actions",
       "metadataRefreshFailed": "Could not refresh metadata",
       "metadataRefreshed": "Metadata refreshed from CivitAI",
-      "refreshMetadata": "Refresh metadata",
       "standaloneShort": "Standalone"
     },
     "detail": {
@@ -4326,6 +4301,7 @@
       "copyHash": "Copy SHA256",
       "copyNegativePrompt": "Copy negative prompt",
       "copyPrompt": "Copy prompt",
+      "createRecipeFromExample": "Create as Recipe",
       "currentPreview": "Current preview",
       "customCount": "{count} custom",
       "deleteBody": "{name} will be removed from this model's gallery and deleted from the example images folder. This can't be undone.",
@@ -4400,6 +4376,7 @@
       "pathCopied": "File path copied to clipboard.",
       "mainGraph": "Main graph",
       "previewBadge": "PREVIEW",
+      "recipeAlreadyImported": "Recipe imported",
       "previousExample": "Previous example",
       "previousModel": "Previous model",
       "promptCopied": "Prompt copied to clipboard.",
@@ -4507,6 +4484,40 @@
       "unavailableStandalone": "Unavailable in standalone mode",
       "sendingImage": "Sending…"
     },
+    "logs": {
+      "title": "Logs",
+      "subtitle": "Runtime logs from LoRA Manager for the current server session. Useful for tracking down why bulk operations skip or fail items.",
+      "levelAll": "All",
+      "levelInfo": "Info+",
+      "levelWarning": "Warn+",
+      "levelError": "Errors",
+      "levelFilterLabel": "Minimum log level",
+      "searchPlaceholder": "Filter by message, model path, or source…",
+      "searchLabel": "Filter logs",
+      "live": "Live",
+      "paused": "Paused",
+      "pausePolling": "Pause live updates",
+      "resumePolling": "Resume live updates",
+      "follow": "Auto-scroll",
+      "followHint": "Keep scrolled to the newest log entry",
+      "refresh": "Refresh",
+      "clearView": "Clear view",
+      "clearViewHint": "Hide current entries in this view; server log buffer is unchanged",
+      "copy": "Copy",
+      "copied": "Copied",
+      "exportLog": "Download .log",
+      "exporting": "Exporting…",
+      "showingCount": "Showing {shown} entries",
+      "bufferedCount": "{total} buffered (capacity {capacity})",
+      "emptyTitle": "No log entries match",
+      "emptyBody": "Run an operation such as a filename template rename, auto-organize, or metadata fetch. Failures and skipped items will be recorded here.",
+      "loadError": "Could not load logs",
+      "retry": "Retry",
+      "exportEmpty": "There are no log entries to export.",
+      "exportFailed": "Could not download logs: {message}",
+      "copyFailed": "Could not access the clipboard",
+      "scrollToBottom": "Scroll to latest"
+    },
     "tasks": {
       "pausedExamples": "Paused example downloads",
       "resumingExamples": "Resuming example downloads…",
@@ -4573,9 +4584,7 @@
     "examples": {
       "syncStartFailed": "Could not start example images sync",
       "forceStarted": "Forced example images sync started",
-      "missingStarted": "Missing example images sync started",
-      "downloadMissingAll": "Download missing examples (all)",
-      "forceRedownload": "Force re-download examples"
+      "missingStarted": "Missing example images sync started"
     },
     "download": {
       "selectAtLeastOneFile": "Select at least one file",
@@ -4656,7 +4665,6 @@
       "gateNewGate": "Versions entered early access / paid gating: {count}",
       "gateBecameFree": "Versions became free: {count}",
       "showUpdates": "Show updates",
-      "checkAll": "Check updates for all",
       "moreActions": "More update actions",
       "onlyShow": "Only show updates",
       "checkAllShort": "Check for updates…",

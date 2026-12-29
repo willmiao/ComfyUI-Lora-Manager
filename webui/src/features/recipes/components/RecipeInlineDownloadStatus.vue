@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ExternalLink, X } from '@lucide/vue'
 import { useTaskStore } from '@/stores/tasks'
 import { t } from '@/i18n'
 import { dismissInlineVersionDownload, type InlineVersionDownloadState } from '@/features/download/inlineVersionDownloads'
@@ -101,10 +102,10 @@ function onDismiss(): void {
         :href="errorState.earlyAccessUrl || fallbackUrl || undefined"
         target="_blank"
         rel="noopener noreferrer"
-        class="inline-flex h-7 items-center rounded-md border border-amber/40 bg-amber/10 px-2.5 text-xs font-medium text-amber hover:underline"
+        class="inline-flex h-7 items-center gap-1 rounded-md border border-amber/40 bg-amber/10 px-2.5 text-xs font-medium text-amber hover:underline"
         data-testid="recipe-inline-download-ea-link"
         @click.stop
-      >{{ t('webui.download.unlockOnCivitai', {}) }} ↗</a>
+      >{{ t('webui.download.unlockOnCivitai', {}) }}<ExternalLink :size="12" :stroke-width="2" aria-hidden="true" /></a>
       <button
         type="button"
         class="inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover"
@@ -117,7 +118,7 @@ function onDismiss(): void {
         :aria-label="t('common.actions.close', {})"
         data-testid="recipe-inline-download-dismiss"
         @click.stop="onDismiss"
-      >×</button>
+      ><X :size="14" :stroke-width="1.8" aria-hidden="true" /></button>
     </div>
   </div>
 </template>

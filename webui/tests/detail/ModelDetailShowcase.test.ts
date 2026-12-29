@@ -39,9 +39,21 @@ const api = vi.hoisted(() => ({
   undoDeleteBatch: vi.fn().mockResolvedValue({ success: true }),
 }))
 const clipboard = vi.hoisted(() => ({ copyText: vi.fn() }))
+const exampleRecipes = vi.hoisted(() => ({
+  createRecipeFromExample: vi.fn(),
+  fetchExampleRecipeImageStatuses: vi.fn(),
+}))
 
 vi.mock('@/api/lora', () => api)
 vi.mock('@/lib/clipboard', () => clipboard)
+vi.mock('@/features/detail/exampleRecipe', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/detail/exampleRecipe')>()
+  return {
+    ...actual,
+    createRecipeFromExample: exampleRecipes.createRecipeFromExample,
+    fetchExampleRecipeImageStatuses: exampleRecipes.fetchExampleRecipeImageStatuses,
+  }
+})
 
 const HASH = 'c660c4c5530123456789abcdef8024f9'
 const LOCAL_BASE = `/example_images_static/models/${HASH}`
@@ -268,6 +280,10 @@ beforeEach(() => {
   api.importExampleImages.mockResolvedValue({ success: true, files: [], errors: [] })
   clipboard.copyText.mockReset()
   clipboard.copyText.mockResolvedValue(undefined)
+  exampleRecipes.createRecipeFromExample.mockReset()
+  exampleRecipes.createRecipeFromExample.mockResolvedValue({ success: true, recipe_id: 'recipe-new' })
+  exampleRecipes.fetchExampleRecipeImageStatuses.mockReset()
+  exampleRecipes.fetchExampleRecipeImageStatuses.mockResolvedValue({})
 })
 
 afterEach(() => {
@@ -1340,5 +1356,83 @@ describe('ModelDetailSheet — Preview rating and SFW-only example filtering', (
     expect(thumbKeys).toEqual(['preview'])
     await click(q('detail-tab-examples'))
     expect(textOf(q('detail-sfw-hidden-notice'))).toBe('2 hidden by SFW-only setting')
+  })
+})
+
+describe('ModelDetailSheet — Create Recipe from example', () => {
+  const IMAGE_20: CivitaiImage = {
+    ...META_IMAGE,
+    url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
+  }
+  const IMAGE_30: CivitaiImage = {
+    ...META_IMAGE,
+    url: 'https://image.civitai.com/x/30/original=true/30.jpeg',
+  }
+
+  it('creates from the stage, disables duplicates on stage/menu/lightbox, and honours existing recipe status', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue([
+      ...LOCAL_FILES,
+      {
+        name: 'image_1.png',
+        path: `${LOCAL_BASE}/image_1.png`,
+        extension: '.png',
+        is_video: false,
+      },
+    ])
+    exampleRecipes.fetchExampleRecipeImageStatuses.mockResolvedValue({
+      '30': { in_library: true, recipe_id: 'recipe-existing' },
+    })
+    const { toast } = await mountReady(
+      buildMetadata({ images: [META_IMAGE, IMAGE_20, IMAGE_30], customImages: [] }),
+      { settings: LOCAL_SETTINGS },
+    )
+
+    await click(qAExampleThumb('civitai:1'))
+    const createButton = q<HTMLButtonElement>('detail-stage-create-recipe')
+    expect(createButton.disabled).toBe(false)
+    expect(createButton.getAttribute('title')).toBe('Create as Recipe')
+    await click(createButton)
+
+    expect(exampleRecipes.createRecipeFromExample).toHaveBeenCalledTimes(1)
+    const payload = exampleRecipes.createRecipeFromExample.mock.calls[0]?.[0]
+    expect(payload).toMatchObject({
+      model_hash: HASH,
+      model_name: 'elden_style.safetensors',
+      model_type: 'loras',
+      local_image_path: `${LOCAL_BASE}/image_1.png`,
+      image_data: {
+        url: IMAGE_20.url,
+        nsfwLevel: 1,
+        meta: IMAGE_20.meta,
+      },
+    })
+    expect(toastMessages(toast)).toContain('Recipe created successfully')
+    expect(q<HTMLButtonElement>('detail-stage-create-recipe').disabled).toBe(true)
+    expect(q('detail-stage-create-recipe').getAttribute('title')).toBe('Recipe imported')
+
+    await click(q('detail-example-more'))
+    const menuCreate = q<HTMLButtonElement>('example-menu-create-recipe')
+    expect(menuCreate.disabled).toBe(true)
+    expect(textOf(menuCreate)).toBe('Recipe imported')
+    await click(q('example-actions-backdrop'))
+
+    await click(qAExampleThumb('civitai:2'))
+    expect(q<HTMLButtonElement>('detail-stage-create-recipe').disabled).toBe(true)
+    await click(q('detail-stage-expand'))
+    const lightboxCreate = q<HTMLButtonElement>('lightbox-create-recipe')
+    expect(lightboxCreate.disabled).toBe(true)
+    expect(lightboxCreate.getAttribute('title')).toBe('Recipe imported')
+  })
+
+  it('keeps the button available and reports a toast when creation fails', async () => {
+    exampleRecipes.createRecipeFromExample.mockRejectedValueOnce(new Error('network down'))
+    const { toast } = await mountReady(
+      buildMetadata({ images: [META_IMAGE, IMAGE_20], customImages: [] }),
+    )
+
+    await click(qAExampleThumb('civitai:1'))
+    await click(q('detail-stage-create-recipe'))
+    expect(toastMessages(toast).some((message) => message.includes('network down'))).toBe(true)
+    expect(q<HTMLButtonElement>('detail-stage-create-recipe').disabled).toBe(false)
   })
 })

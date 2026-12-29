@@ -398,7 +398,7 @@ describe('FilterInspector', () => {
     expect(allByTestId('filter-preset-chip')).toHaveLength(1)
 
     const deleteBtn = findByData('filter-preset-delete', 'name', 'DelMe')
-    expect(deleteBtn.textContent?.trim()).toBe('×')
+    expect(deleteBtn.querySelector('svg.lucide-x')).not.toBeNull()
     expect(deleteBtn.getAttribute('aria-label')).toBe('Delete preset')
 
     await click(deleteBtn)
@@ -819,14 +819,14 @@ describe('FilterInspector', () => {
     const animeOff = findByData('filter-tag-chip', 'tag', 'anime')
     expect(animeOff.getAttribute('data-state')).toBe('off')
     expect(animeOff.getAttribute('aria-pressed')).toBe('false')
-    expect(animeOff.textContent).not.toContain('✓')
+    expect(animeOff.querySelector('svg.lucide-check')).toBeNull()
     expect(animeOff.getAttribute('title')).toContain('Include (✓) → Exclude (−) → Off')
     expect(byTestId('filter-tag-no-tags').className).toContain('border-dashed')
 
     await click(animeOff)
     const animeInc = findByData('filter-tag-chip', 'tag', 'anime')
     expect(animeInc.getAttribute('aria-pressed')).toBe('true')
-    expect(animeInc.textContent).toContain('✓')
+    expect(animeInc.querySelector('svg.lucide-check')).not.toBeNull()
     expect(animeInc.className).toContain('text-ink-strong')
     expect(animeInc.className).toContain('bg-accent-soft')
     expect(animeInc.querySelector('.font-mono')?.textContent?.trim()).toBe('20')
@@ -836,7 +836,7 @@ describe('FilterInspector', () => {
     await click(findByData('filter-tag-chip', 'tag', 'style'))
     const styleExc = findByData('filter-tag-chip', 'tag', 'style')
     expect(styleExc.getAttribute('data-state')).toBe('exclude')
-    expect(styleExc.textContent).toContain('−')
+    expect(styleExc.querySelector('svg.lucide-minus')).not.toBeNull()
     expect(styleExc.className).toContain('text-danger')
     expect(styleExc.getAttribute('aria-label')).toContain('Exclude')
 
@@ -860,7 +860,7 @@ describe('FilterInspector', () => {
     await click(autoChip)
     await click(findByData('filter-auto-chip', 'auto', 'Turbo'))
     const autoExc = findByData('filter-auto-chip', 'auto', 'Turbo')
-    expect(autoExc.textContent).toContain('−')
+    expect(autoExc.querySelector('svg.lucide-minus')).not.toBeNull()
     expect(autoExc.getAttribute('data-state')).toBe('exclude')
   })
 
@@ -954,7 +954,7 @@ describe('FilterInspector', () => {
     await click(findByData('filter-preset-chip', 'name', 'P1'))
     const presetChip = findByData('filter-preset-chip', 'name', 'P1')
     expect(presetChip.getAttribute('data-active')).toBe('true')
-    expect(presetChip.textContent).toContain('✓')
+    expect(presetChip.querySelector('svg.lucide-check')).not.toBeNull()
     expect(presetChip.className).toContain('text-ink-strong')
     expect(byTestId<HTMLButtonElement>('filter-preset-save-open').disabled).toBe(true)
     expect(byTestId('filter-preset-save-open').parentElement?.getAttribute('title')).toBe('Preset active reason')

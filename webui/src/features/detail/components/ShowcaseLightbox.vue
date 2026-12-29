@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, Send, X } from '@lucide/vue'
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, LoaderCircle, Send, X } from '@lucide/vue'
 import { t } from '@/i18n'
 
 interface LightboxItem {
@@ -23,8 +23,17 @@ const props = withDefaults(
     activeKey: string
     canSendToWorkflow?: boolean
     sendImageBusy?: boolean
+    canCreateRecipe?: boolean
+    createRecipeImported?: boolean
+    createRecipeBusy?: boolean
   }>(),
-  { canSendToWorkflow: false, sendImageBusy: false },
+  {
+    canSendToWorkflow: false,
+    sendImageBusy: false,
+    canCreateRecipe: false,
+    createRecipeImported: false,
+    createRecipeBusy: false,
+  },
 )
 
 const emit = defineEmits<{
@@ -32,6 +41,7 @@ const emit = defineEmits<{
   select: [key: string]
   reveal: [key: string]
   'send-image': [key: string]
+  'create-recipe': [key: string]
 }>()
 
 const closeButton = ref<HTMLButtonElement | null>(null)
@@ -44,6 +54,11 @@ const activeIndex = computed(() => {
   return index >= 0 ? index : 0
 })
 const activeItem = computed<LightboxItem | null>(() => props.items[activeIndex.value] ?? null)
+const createRecipeLabel = computed(() =>
+  props.createRecipeImported
+    ? t('webui.detail.recipeAlreadyImported', {})
+    : t('webui.detail.createRecipeFromExample', {}),
+)
 const positionLabel = computed(() => {
   if (!props.items.length) return '00 / 00'
   return `${String(activeIndex.value + 1).padStart(2, '0')} / ${String(props.items.length).padStart(2, '0')}`
@@ -191,8 +206,22 @@ onBeforeUnmount(() => {
             :disabled="sendImageBusy"
             @click.stop="emit('send-image', activeItem.key)"
           >
-            <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+            <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span class="hidden sm:inline">{{ sendImageBusy ? t('webui.workflow.sendingImage', {}) : t('loras.bulkOperations.sendToWorkflow', {}) }}</span>
+          </button>
+          <button
+            v-if="canCreateRecipe && activeItem"
+            type="button"
+            class="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 px-3 lm-t-micro text-white/85 transition-colors hover:bg-white/10 disabled:opacity-50"
+            :title="createRecipeLabel"
+            :aria-label="createRecipeLabel"
+            data-testid="lightbox-create-recipe"
+            :disabled="createRecipeImported || createRecipeBusy"
+            @click.stop="emit('create-recipe', activeItem.key)"
+          >
+            <LoaderCircle v-if="createRecipeBusy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+            <BookOpen v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
+            <span class="hidden sm:inline">{{ createRecipeLabel }}</span>
           </button>
           <a
             v-if="activeItem?.originalHref"
@@ -203,7 +232,7 @@ onBeforeUnmount(() => {
             data-testid="detail-lightbox-original"
           >
             <span class="hidden sm:inline">{{ t('webui.detail.openOriginal', {}) }}</span>
-            <ExternalLink :size="13" :stroke-width="1.8" aria-hidden="true" />
+            <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
           </a>
           <button
             ref="closeButton"
@@ -213,7 +242,7 @@ onBeforeUnmount(() => {
             data-testid="detail-lightbox-close"
             @click="emit('close')"
           >
-            <X :size="18" :stroke-width="1.8" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -255,7 +284,7 @@ onBeforeUnmount(() => {
           :aria-label="activeItem.nsfwLabel"
         >
           <span class="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3 py-1 font-mono lm-t-micro uppercase tracking-[0.08em]">
-            <EyeOff :size="12" aria-hidden="true" />
+            <EyeOff :size="12" :stroke-width="2" aria-hidden="true" />
             {{ activeItem.nsfwLabel }}
           </span>
           <button

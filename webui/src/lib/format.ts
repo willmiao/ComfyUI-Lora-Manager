@@ -1,4 +1,4 @@
-import { t } from '@/i18n'
+import { i18nState, t } from '@/i18n'
 
 const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
@@ -70,7 +70,7 @@ export function formatDate(timestamp: number | null | undefined): string {
   if (!timestamp || !Number.isFinite(timestamp)) return ''
   const date = new Date(timestamp * 1000)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return date.toLocaleDateString(i18nState.locale, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 export function clampText(value: string, max = 120): string {
@@ -78,10 +78,10 @@ export function clampText(value: string, max = 120): string {
   return `${value.slice(0, max - 1).trimEnd()}…`
 }
 
-/** Format an ISO-8601 CivitAI timestamp as a short date (e.g. "Nov 10, 2026"). */
+/** Format an ISO-8601 CivitAI timestamp as a short date in the active UI locale (e.g. "Nov 10, 2026"). */
 export function formatIsoDate(value: string | null | undefined): string {
   if (!value || typeof value !== 'string') return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return date.toLocaleDateString(i18nState.locale, { year: 'numeric', month: 'short', day: 'numeric' })
 }

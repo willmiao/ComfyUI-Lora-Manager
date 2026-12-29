@@ -25,7 +25,8 @@
             "retry": "다시 시도",
             "previous": "이전",
             "reset": "초기화",
-            "done": "완료"
+            "done": "완료",
+            "clear": "지우기"
         },
         "status": {
             "loading": "로딩 중...",
@@ -204,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "예시 이미지 다운로드",
             "missingPath": "예시 이미지를 다운로드하기 전에 다운로드 위치를 설정하세요.",
             "unavailable": "예시 이미지 다운로드는 아직 사용할 수 없습니다. 페이지 로딩이 완료된 후 다시 시도하세요."
         },
         "checkModelUpdates": {
-            "label": "업데이트 확인",
             "loading": "{type} 업데이트를 확인 중...",
             "success": "{type} 업데이트 {count}개를 찾았습니다",
             "none": "모든 {type}가 최신 상태입니다",
@@ -219,7 +218,6 @@
                 "newGate": "버전 {count}개가 유료로 전환되었습니다"
             }
         },
-        "applyFilenameTemplate": "모든 모델에 파일명 템플릿 적용",
         "cleanupExampleImages": {
             "label": "예시 이미지 폴더 정리",
             "success": "{count}개의 폴더가 삭제 폴더로 이동되었습니다",
@@ -360,7 +358,12 @@
             "dark": "다크",
             "auto": "자동",
             "showAllPresets": "모두 보기 ({count})",
-            "showLessPresets": "간단히 보기"
+            "showLessPresets": "간단히 보기",
+            "customAccent": "사용자 지정 강조 색상",
+            "customAccentHint": "현재 테마 프리셋의 강조 색상을 재정의하고 대비를 자동으로 조정합니다.",
+            "customAccentPicker": "사용자 지정 강조 색상 선택",
+            "customAccentReset": "초기화",
+            "customAccentSeed": "사용자 지정 강조 색상 {color}"
         },
         "actions": {
             "checkUpdates": "업데이트 확인",
@@ -1143,33 +1146,13 @@
         },
         "bulkOperations": {
             "selected": "{count}개 선택됨",
-            "selectedSuffix": "개 선택됨",
-            "viewSelected": "선택 항목 보기",
-            "addTags": "모두에 태그 추가",
-            "setBaseModel": "모두에 베이스 모델 설정",
-            "setContentRating": "모든 모델에 콘텐츠 등급 설정",
-            "copyAll": "모든 문법 복사",
-            "refreshAll": "모든 메타데이터 새로고침",
-            "rematchMetadata": "선택 항목을 로컬 모델에 다시 매칭",
-            "reimportMetadata": "소스에서 다시 가져오기",
-            "checkUpdates": "선택 항목 업데이트 확인",
-            "moveAll": "모두 폴더로 이동",
-            "autoOrganize": "자동 정리 선택",
-            "applyFilenameTemplate": "선택한 모델에 파일명 템플릿 적용",
             "filenameTemplateScope": {
                 "selected": "선택한 모델",
                 "folder": "이 폴더"
             },
-            "skipMetadataRefresh": "선택한 모델의 메타데이터 새로고침 건너뛰기",
-            "resumeMetadataRefresh": "선택한 모델의 메타데이터 새로고침 재개",
             "setFavorite": "즐겨찾기로 설정",
             "setFavoriteCount": "즐겨찾기로 설정 ({favorited}/{total})",
             "unfavorite": "즐겨찾기 해제",
-            "deleteAll": "선택된 항목 삭제",
-            "downloadMissingLoras": "누락된 LoRA 다운로드",
-            "downloadExamples": "예시 이미지 다운로드",
-            "downloadMissingExamples": "누락된 것만 다운로드",
-            "reprocessExamples": "모두 다시 처리",
             "clear": "선택 지우기",
             "skipMetadataRefreshCount": "건너뛰기（{count}개 모델）",
             "resumeMetadataRefreshCount": "재개（{count}개 모델）",
@@ -1613,8 +1596,6 @@
         "bulk": {
             "noSelection": "선택된 와일드카드가 없습니다",
             "activationSection": "활성화",
-            "activateAll": "선택 항목 활성화",
-            "deactivateAll": "선택 항목 비활성화",
             "updating": "와일드카드 리소스 {count}개를 업데이트하는 중...",
             "activated": "와일드카드 리소스 {count}개를 활성화했습니다.",
             "deactivated": "와일드카드 리소스 {count}개를 비활성화했습니다.",
@@ -2207,7 +2188,7 @@
         "checkUpdates": {
             "title": "{typePlural} 전체 업데이트를 확인할까요?",
             "message": "라이브러리에 있는 모든 {typePlural}의 업데이트를 확인합니다. 컬렉션이 클수록 시간이 조금 더 걸릴 수 있습니다.",
-            "tip": "나눠서 진행하고 싶다면 일괄 모드로 전환해 필요한 모델만 선택한 뒤 \"선택 항목 업데이트 확인\"을 사용하세요.",
+            "tip": "나눠서 진행하고 싶다면 일괄 모드로 전환해 필요한 모델만 선택한 뒤 선택한 카드를 오른쪽 클릭하여 \"업데이트 확인\"을 선택하세요.",
             "action": "전체 확인"
         },
         "filenameTemplateConfirm": {
@@ -3853,7 +3834,6 @@
             "availReady": "사용 가능",
             "hasWorkflowTip": "ComfyUI 워크플로 포함",
             "ratingTeen": "청소년",
-            "rematchShort": "재매칭",
             "allLoaded": "레시피 {count}개를 모두 불러왔습니다",
             "menu": {
                 "rematch": "메타데이터 재매칭",
@@ -3869,12 +3849,10 @@
                 "delete": "레시피 삭제"
             },
             "searchPlaceholder": "레시피, 태그, 프롬프트 검색",
-            "layout": "레이아웃",
             "layoutGrid": "그리드",
             "layoutMasonry": "메이슨리",
             "scanNewRecipes": "새 레시피 스캔",
             "rebuildCache": "캐시 재구성",
-            "rematchAllRecipes": "모든 레시피 재매칭",
             "scanningRecipes": "레시피 스캔 중...",
             "scanDone": "레시피 스캔 완료",
             "scanFailed": "스캔 실패: {message}",
@@ -4264,9 +4242,9 @@
             "deletedPartial": "전체 {total}개 중 {deleted}개 항목 삭제됨",
             "selectAllLoaded": "불러온 {count}개 모두 선택",
             "allSelected": "불러온 항목 모두 선택됨",
-            "selectAllMatching": "[TODO: Translate] Select all {count} matching",
-            "allMatchingSelected": "[TODO: Translate] All {count} matching selected",
-            "selectionResolveFailed": "[TODO: Translate] Could not load the selected items",
+            "selectAllMatching": "일치하는 {count}개 모두 선택",
+            "allMatchingSelected": "일치하는 {count}개가 모두 선택됨",
+            "selectionResolveFailed": "선택한 항목을 불러올 수 없습니다",
             "favoriteDone": "즐겨찾기에 추가됨: {count}",
             "copiedAll": "LoRA 문법이 복사되었습니다",
             "deletedToastCount": "모델 삭제됨: {count}",
@@ -4286,8 +4264,6 @@
             "unfavoriteDone": "즐겨찾기에서 제거됨: {count}",
             "updatesChecked": "업데이트 발견: {count}",
             "deleteCount": "모델 {count}개 삭제...",
-            "autoOrganize": "자동 정리...",
-            "copyAllSyntax": "모든 문법 복사",
             "resumeRefresh": "메타데이터 새로고침 재개",
             "setBaseModel": "베이스 모델 설정...",
             "skipRefresh": "메타데이터 새로고침 건너뛰기",
@@ -4307,7 +4283,6 @@
             "title": "모델 작업",
             "metadataRefreshFailed": "메타데이터를 새로고침하지 못했습니다",
             "metadataRefreshed": "CivitAI에서 메타데이터를 새로고침했습니다",
-            "refreshMetadata": "메타데이터 새로고침",
             "standaloneShort": "독립 실행"
         },
         "detail": {
@@ -4326,6 +4301,7 @@
             "copyHash": "SHA256 복사",
             "copyNegativePrompt": "네거티브 프롬프트 복사",
             "copyPrompt": "프롬프트 복사",
+            "createRecipeFromExample": "레시피로 만들기",
             "currentPreview": "현재 미리보기",
             "customCount": "사용자 지정 {count}개",
             "deleteBody": "{name}이(가) 이 모델의 갤러리에서 제거되고 예시 이미지 폴더에서 삭제됩니다. 이 작업은 실행 취소할 수 없습니다.",
@@ -4400,6 +4376,7 @@
             "pathCopied": "파일 경로가 클립보드에 복사되었습니다.",
             "mainGraph": "메인 그래프",
             "previewBadge": "미리보기",
+            "recipeAlreadyImported": "레시피로 추가됨",
             "previousExample": "이전 예시",
             "previousModel": "이전 모델",
             "promptCopied": "프롬프트가 클립보드에 복사되었습니다.",
@@ -4507,6 +4484,40 @@
             "unavailableStandalone": "독립 실행 모드에서는 사용할 수 없습니다",
             "sendingImage": "보내는 중..."
         },
+        "logs": {
+            "title": "로그",
+            "subtitle": "현재 서버 세션의 LoRA Manager 실행 로그입니다. 일괄 작업에서 항목이 제외되거나 실패한 이유를 추적하는 데 유용합니다.",
+            "levelAll": "전체",
+            "levelInfo": "정보+",
+            "levelWarning": "경고+",
+            "levelError": "오류",
+            "levelFilterLabel": "최소 로그 레벨",
+            "searchPlaceholder": "메시지, 모델 경로 또는 소스로 필터링…",
+            "searchLabel": "로그 필터링",
+            "live": "실시간",
+            "paused": "일시 중지됨",
+            "pausePolling": "실시간 업데이트 일시 중지",
+            "resumePolling": "실시간 업데이트 재개",
+            "follow": "자동 스크롤",
+            "followHint": "최신 로그 항목으로 계속 스크롤합니다",
+            "refresh": "새로고침",
+            "clearView": "목록 비우기",
+            "clearViewHint": "이 보기에서 현재 항목만 숨깁니다. 서버 로그 버퍼는 변경되지 않습니다",
+            "copy": "복사",
+            "copied": "복사됨",
+            "exportLog": ".log 내보내기",
+            "exporting": "내보내는 중…",
+            "showingCount": "{shown}개 로그 표시",
+            "bufferedCount": "버퍼에 {total}개 (용량 {capacity})",
+            "emptyTitle": "일치하는 로그 항목이 없습니다",
+            "emptyBody": "파일명 템플릿 이름 변경, 자동 정리 또는 메타데이터 가져오기 같은 작업을 실행하면 실패 및 제외된 항목의 이유가 여기에 기록됩니다.",
+            "loadError": "로그를 불러올 수 없습니다",
+            "retry": "다시 시도",
+            "exportEmpty": "내보내기 할 수 있는 로그 항목이 없습니다.",
+            "exportFailed": "로그를 다운로드하지 못했습니다: {message}",
+            "copyFailed": "클립보드에 액세스할 수 없습니다",
+            "scrollToBottom": "최신 항목으로 스크롤"
+        },
         "tasks": {
             "pausedExamples": "일시 중지된 예시 다운로드",
             "resumingExamples": "예시 다운로드 재개 중...",
@@ -4573,9 +4584,7 @@
         "examples": {
             "syncStartFailed": "예시 이미지 동기화를 시작하지 못했습니다",
             "forceStarted": "예시 이미지 강제 동기화 시작됨",
-            "missingStarted": "누락된 예시 이미지 동기화 시작됨",
-            "downloadMissingAll": "누락된 예시 이미지 다운로드(전체)",
-            "forceRedownload": "예시 이미지 강제 재다운로드"
+            "missingStarted": "누락된 예시 이미지 동기화 시작됨"
         },
         "download": {
             "selectAtLeastOneFile": "파일을 하나 이상 선택하세요",
@@ -4656,7 +4665,6 @@
             "gateNewGate": "얼리 액세스 / 유료 전환된 버전: {count}",
             "gateBecameFree": "무료가 된 버전: {count}",
             "showUpdates": "업데이트 표시",
-            "checkAll": "전체 업데이트 확인",
             "moreActions": "추가 업데이트 작업",
             "onlyShow": "업데이트만 표시",
             "checkAllShort": "업데이트 확인...",

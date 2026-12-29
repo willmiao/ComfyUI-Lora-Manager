@@ -260,7 +260,7 @@ onBeforeUnmount(() => {
               :title="excludeLabelFor(node)"
               @click.stop="onExclude(node)"
             >
-              <EyeOff :size="13" :stroke-width="1.7" aria-hidden="true" />
+              <EyeOff :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
 
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
             :disabled="!canSendAll"
             @click="sendToAll"
           >
-            <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+            <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span>{{ nodes.length === 1 ? t('webui.nodeSelector.sendToSingle', {}) : t('webui.nodeSelector.sendToAllCount', { count: nodes.length }) }}</span>
           </button>
         </div>

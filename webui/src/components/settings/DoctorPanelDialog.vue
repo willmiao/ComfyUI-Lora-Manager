@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { CheckCircle2, RefreshCw, TriangleAlert, X, XCircle } from '@lucide/vue'
+import { CircleCheck, RefreshCw, TriangleAlert, X, CircleX } from '@lucide/vue'
 import { t } from '@/i18n'
 import {
   exportDoctorBundleZip,
@@ -337,7 +337,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             data-testid="doctor-close"
             @click="close"
           >
-            <X :size="16" />
+            <X :size="16" :stroke-width="1.8" />
           </button>
         </div>
 
@@ -349,9 +349,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             data-testid="doctor-summary"
           >
             <div class="flex min-w-0 items-start gap-2.5">
-              <CheckCircle2 v-if="summaryStatus === 'ok'" :size="16" class="mt-0.5 shrink-0 text-success" />
-              <TriangleAlert v-else-if="summaryStatus === 'warning'" :size="16" class="mt-0.5 shrink-0 text-amber" />
-              <XCircle v-else :size="16" class="mt-0.5 shrink-0 text-danger" />
+              <CircleCheck v-if="summaryStatus === 'ok'" :size="16" :stroke-width="1.8" class="mt-0.5 shrink-0 text-success" />
+              <TriangleAlert v-else-if="summaryStatus === 'warning'" :size="16" :stroke-width="1.8" class="mt-0.5 shrink-0 text-amber" />
+              <CircleX v-else :size="16" :stroke-width="1.8" class="mt-0.5 shrink-0 text-danger" />
               <p class="lm-t-label leading-relaxed text-ink-soft">{{ summaryText }}</p>
             </div>
             <span
@@ -367,9 +367,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           <template v-else>
             <div v-for="view in diagnosticViews" :key="view.item.id" class="rounded-[12px] border border-line bg-surface px-4 py-3" :data-testid="`doctor-item-${view.item.id}`">
               <div class="flex items-start gap-2.5">
-                <CheckCircle2 v-if="view.item.status === 'ok'" :size="16" class="mt-0.5 shrink-0 text-success" />
-                <TriangleAlert v-else-if="view.item.status === 'warning'" :size="16" class="mt-0.5 shrink-0 text-amber" />
-                <XCircle v-else :size="16" class="mt-0.5 shrink-0 text-danger" />
+                <CircleCheck v-if="view.item.status === 'ok'" :size="16" :stroke-width="1.8" class="mt-0.5 shrink-0 text-success" />
+                <TriangleAlert v-else-if="view.item.status === 'warning'" :size="16" :stroke-width="1.8" class="mt-0.5 shrink-0 text-amber" />
+                <CircleX v-else :size="16" :stroke-width="1.8" class="mt-0.5 shrink-0 text-danger" />
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="lm-t-base font-semibold text-ink">{{ view.title }}</span>
@@ -438,7 +438,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               data-testid="doctor-refresh"
               @click="loadAll()"
             >
-              <RefreshCw :size="13" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
+              <RefreshCw :size="14" :stroke-width="1.8" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
               <span>{{ t('doctor.actions.runAgain', {}) }}</span>
             </button>
             <button

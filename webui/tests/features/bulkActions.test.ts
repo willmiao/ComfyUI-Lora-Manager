@@ -75,7 +75,7 @@ describe('bulk menu Copy all syntax fallback', () => {
     expect(send.children?.map((c) => c.id)).toEqual(['bulk-send-append', 'bulk-send-replace'])
 
     const copyAll = items[sendIdx + 1]!
-    expect(copyAll.label).toBe('Copy all syntax')
+    expect(copyAll.label).toBe('Copy LoRA syntax')
     expect(copyAll.testid).toBe('bulk-menu-copy-all')
     expect(copyAll.group).toBe(send.group)
     expect(copyAll.disabled).toBe(false)
@@ -101,6 +101,21 @@ describe('bulk menu Copy all syntax fallback', () => {
     const ckptCopy = buildBulkMenuItems({ count: 2, standalone: false, libraryKind: 'checkpoints', sendKind: 'model-widget' })
       .find((i) => i.id === 'bulk-copy-all')!
     expect(ckptCopy.label).toBe('Copy model filename')
+  })
+})
+
+describe('bulk menu reuses scope-free action labels', () => {
+  it('matches single-card labels for shared actions without repeating scope words', () => {
+    setI18nMessagesForTests('en', withLibraryKeys())
+    const byId = (id: string) => buildBulkMenuItems({ count: 5, standalone: false }).find((i) => i.id === id)!
+    expect(byId('bulk-refresh').label).toBe('Refresh CivitAI data')
+    expect(byId('bulk-check-updates').label).toBe('Check updates')
+    expect(byId('bulk-rating').label).toBe('Set content rating')
+    expect(byId('bulk-move').label).toBe('Move to folder')
+    expect(byId('bulk-tags').label).toBe('Add tags…')
+    expect(byId('bulk-base-model').label).toBe('Set base model…')
+    expect(byId('bulk-apply-template').label).toBe('Apply filename template…')
+    expect(byId('bulk-auto-organize').label).toBe('Auto-organize…')
   })
 })
 

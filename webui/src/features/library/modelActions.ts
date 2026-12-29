@@ -48,12 +48,10 @@ export type CardMenuIcon =
   | 'hash'
   | 'edit'
   | 'external'
-  | 'folder'
   | 'folderInput'
   | 'send'
   | 'image'
   | 'shield'
-  | 'tag'
   | 'refresh'
   | 'download'
   | 'updates'
@@ -64,6 +62,7 @@ export type CardMenuIcon =
   | 'link'
   | 'wand'
   | 'zap'
+  | 'zapOff'
   | 'restore'
   | 'share'
   | 'upload'
@@ -237,7 +236,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
         id: 'set-rating',
         group: 4,
         labelKey: 'webui.recipes.menu.contentRating',
-        icon: 'tag',
+        icon: 'shield',
         testid: 'recipe-menu-rating',
       }),
       leaf({
@@ -394,7 +393,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'move-model',
       group: 4,
       labelKey: 'loras.contextMenu.moveToFolder',
-      icon: 'folder',
+      icon: 'folderInput',
     }),
   ]
 
@@ -404,7 +403,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       group: 4,
       labelKey: 'checkpoints.contextMenu.moveToOtherTypeFolder',
       params: { otherType: ctx.moveOtherLabel },
-      icon: 'folder',
+      icon: 'folderInput',
       testid: 'card-menu-move-other',
     })
   }
@@ -534,7 +533,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
               id: 'wildcard-toggle-active',
               group: 1,
               labelKey: ctx.wildcardActive ? 'wildcards.actions.deactivate' : 'wildcards.actions.activateWithOptions',
-              icon: 'zap',
+              icon: ctx.wildcardActive ? 'zapOff' : 'zap',
               testid: 'card-menu-wildcard-toggle',
             }),
           ]

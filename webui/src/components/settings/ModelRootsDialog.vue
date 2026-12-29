@@ -26,7 +26,6 @@ const busy = ref(false)
 const validating = ref(false)
 const savedNotice = ref(false)
 const errorText = ref('')
-const fieldFeedback = ref('')
 
 const targetKey = computed(() => (props.standalone ? 'folder_paths' : 'extra_folder_paths'))
 
@@ -68,7 +67,6 @@ function initDraft(): void {
   cloneGroupLists(raw as Record<string, unknown>)
   addPathText.value = ''
   errorText.value = ''
-  fieldFeedback.value = ''
   savedNotice.value = false
 }
 
@@ -84,7 +82,6 @@ function normPath(p: string): string {
 async function addValidatedFolder(): Promise<void> {
   const path = addPathText.value.trim()
   errorText.value = ''
-  fieldFeedback.value = ''
   if (!path) return
   const existing = draft[activeGroup.value].map(normPath)
   if (existing.includes(normPath(path))) {
@@ -101,7 +98,6 @@ async function addValidatedFolder(): Promise<void> {
     draft[activeGroup.value] = [...draft[activeGroup.value], path]
     addPathText.value = ''
     savedNotice.value = false
-    fieldFeedback.value = '✓'
   } catch (e) {
     errorText.value = (e as Error)?.message || t('webui.settings.rootManagerInvalidDir', {})
   } finally {
@@ -161,7 +157,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             <h3 class="lm-t-dialog font-semibold text-ink-strong">{{ t('webui.settings.rootManagerTitle', {}) }}</h3>
           </div>
           <button type="button" class="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink" :aria-label="t('common.actions.close', {})" data-testid="root-manager-close" @click="close">
-            <X :size="16" />
+            <X :size="16" :stroke-width="1.8" />
           </button>
         </div>
 
@@ -186,7 +182,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             <div v-for="(p, idx) in draft[activeGroup]" :key="p" class="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0">
               <span class="min-w-0 flex-1 truncate font-mono lm-t-label text-ink" :title="p" :data-testid="`root-manager-item-${idx}`">{{ p }}</span>
               <button type="button" class="grid size-7 shrink-0 place-items-center rounded-md text-subtle hover:text-danger" :aria-label="t('settings.downloadRootRules.removeRule', {})" :data-testid="`root-manager-remove-${idx}`" @click="removeFolder(idx)">
-                <X :size="14" />
+                <X :size="14" :stroke-width="1.8" />
               </button>
             </div>
           </div>

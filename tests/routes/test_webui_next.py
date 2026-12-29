@@ -119,6 +119,9 @@ def test_renderer_builds_shell_from_vite_manifest(tmp_path: Path) -> None:
     assert "data-theme-preset" in shell
     assert "prefers-color-scheme: dark" in shell
     assert "document.documentElement.setAttribute('data-theme', 'dark')" in shell
+    assert "var presetIds = ['default', 'nord'" in shell
+    assert "'dusk', 'phosphor']" in shell
+    assert "lora_manager_custom_accent_derived" in shell
 
 
 def test_renderer_inlines_boot_skeleton_without_external_assets(tmp_path: Path) -> None:

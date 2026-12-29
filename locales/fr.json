@@ -25,7 +25,8 @@
             "retry": "Réessayer",
             "previous": "Précédent",
             "reset": "Réinitialiser",
-            "done": "Terminé"
+            "done": "Terminé",
+            "clear": "Effacer"
         },
         "status": {
             "loading": "Chargement...",
@@ -204,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "Télécharger les images d'exemple",
             "missingPath": "Définissez un emplacement de téléchargement avant de télécharger les images d'exemple.",
             "unavailable": "Le téléchargement des images d'exemple n'est pas encore disponible. Réessayez après le chargement complet de la page."
         },
         "checkModelUpdates": {
-            "label": "Vérifier les mises à jour",
             "loading": "Recherche de mises à jour pour {type}...",
             "success": "{count} mise(s) à jour trouvée(s) pour {type}",
             "none": "Tous les {type} sont à jour",
@@ -219,7 +218,6 @@
                 "newGate": "{count} version(s) sont désormais payantes"
             }
         },
-        "applyFilenameTemplate": "Appliquer le modèle de nom de fichier à tous les modèles",
         "cleanupExampleImages": {
             "label": "Supprimer les dossiers d'exemples orphelins",
             "success": "{count} dossier(s) déplacé(s) vers le dossier supprimé",
@@ -360,7 +358,12 @@
             "dark": "Sombre",
             "auto": "Auto",
             "showAllPresets": "Afficher tout ({count})",
-            "showLessPresets": "Afficher moins"
+            "showLessPresets": "Afficher moins",
+            "customAccent": "Couleur d'accentuation personnalisée",
+            "customAccentHint": "Remplace la couleur d'accentuation du préréglage de thème actif et ajuste automatiquement le contraste.",
+            "customAccentPicker": "Choisir une couleur d'accentuation personnalisée",
+            "customAccentReset": "Réinitialiser",
+            "customAccentSeed": "Couleur d'accentuation personnalisée {color}"
         },
         "actions": {
             "checkUpdates": "Vérifier les mises à jour",
@@ -1143,33 +1146,13 @@
         },
         "bulkOperations": {
             "selected": "{count} sélectionné(s)",
-            "selectedSuffix": "sélectionné(s)",
-            "viewSelected": "Voir la sélection",
-            "addTags": "Ajouter des tags à tous",
-            "setBaseModel": "Définir le modèle de base pour tous",
-            "setContentRating": "Définir la classification du contenu pour tous",
-            "copyAll": "Copier toute la syntaxe",
-            "refreshAll": "Actualiser toutes les métadonnées",
-            "rematchMetadata": "Réassocier la sélection aux modèles locaux",
-            "reimportMetadata": "Ré-importer depuis la source",
-            "checkUpdates": "Vérifier les mises à jour pour la sélection",
-            "moveAll": "Déplacer tout vers un dossier",
-            "autoOrganize": "Auto-organiser la sélection",
-            "applyFilenameTemplate": "Appliquer le modèle de nom de fichier à la sélection",
             "filenameTemplateScope": {
                 "selected": "la sélection",
                 "folder": "ce dossier"
             },
-            "skipMetadataRefresh": "Ignorer l'actualisation des métadonnées pour la sélection",
-            "resumeMetadataRefresh": "Reprendre l'actualisation des métadonnées pour la sélection",
             "setFavorite": "Définir comme favori",
             "setFavoriteCount": "Définir comme favori ({favorited}/{total})",
             "unfavorite": "Retirer des favoris",
-            "deleteAll": "Supprimer la sélection",
-            "downloadMissingLoras": "Télécharger les LoRAs manquants",
-            "downloadExamples": "Télécharger les images d'exemple",
-            "downloadMissingExamples": "Télécharger les manquantes",
-            "reprocessExamples": "Tout retraiter",
             "clear": "Effacer la sélection",
             "skipMetadataRefreshCount": "Ignorer({count} modèles)",
             "resumeMetadataRefreshCount": "Reprendre({count} modèles)",
@@ -1613,8 +1596,6 @@
         "bulk": {
             "noSelection": "Aucun wildcard sélectionné",
             "activationSection": "Activation",
-            "activateAll": "Activer la sélection",
-            "deactivateAll": "Désactiver la sélection",
             "updating": "Mise à jour de {count} ressources wildcard...",
             "activated": "{count} ressources wildcard activées.",
             "deactivated": "{count} ressources wildcard désactivées.",
@@ -2207,7 +2188,7 @@
         "checkUpdates": {
             "title": "Vérifier les mises à jour pour tous les {typePlural} ?",
             "message": "Cette action vérifie les mises à jour pour tous les {typePlural} de votre bibliothèque. Les grandes collections peuvent prendre un peu plus de temps.",
-            "tip": "Besoin de procéder par étapes ? Passez en mode groupé, sélectionnez les modèles souhaités puis utilisez \"Vérifier les mises à jour pour la sélection\".",
+            "tip": "Besoin de procéder par étapes ? Passez en mode groupé, sélectionnez les modèles souhaités, puis faites un clic droit sur une carte sélectionnée et choisissez \"Vérifier les mises à jour\".",
             "action": "Tout vérifier"
         },
         "filenameTemplateConfirm": {
@@ -3853,7 +3834,6 @@
             "availReady": "Prêt",
             "hasWorkflowTip": "Contient un workflow ComfyUI",
             "ratingTeen": "Adolescent",
-            "rematchShort": "Réassocier",
             "allLoaded": "Toutes les {count} Recipes chargées",
             "menu": {
                 "rematch": "Réassocier les métadonnées",
@@ -3869,12 +3849,10 @@
                 "delete": "Supprimer la Recipe"
             },
             "searchPlaceholder": "Rechercher des Recipes, tags, prompts",
-            "layout": "Disposition",
             "layoutGrid": "Grille",
             "layoutMasonry": "Masonry",
             "scanNewRecipes": "Analyser les nouvelles Recipes",
             "rebuildCache": "Reconstruire le cache",
-            "rematchAllRecipes": "Réassocier toutes les Recipes",
             "scanningRecipes": "Analyse des Recipes...",
             "scanDone": "Analyse des Recipes terminée",
             "scanFailed": "Échec de l’analyse : {message}",
@@ -4264,9 +4242,9 @@
             "deletedPartial": "{deleted} sur {total} éléments supprimés",
             "selectAllLoaded": "Sélectionner les {count} modèles chargés",
             "allSelected": "Tous les éléments chargés sont sélectionnés",
-            "selectAllMatching": "[TODO: Translate] Select all {count} matching",
-            "allMatchingSelected": "[TODO: Translate] All {count} matching selected",
-            "selectionResolveFailed": "[TODO: Translate] Could not load the selected items",
+            "selectAllMatching": "Sélectionner les {count} éléments correspondants",
+            "allMatchingSelected": "Les {count} éléments correspondants sont sélectionnés",
+            "selectionResolveFailed": "Impossible de charger les éléments sélectionnés",
             "favoriteDone": "Ajoutés aux favoris : {count}",
             "copiedAll": "Syntaxe LoRA copiée",
             "deletedToastCount": "Modèles supprimés : {count}",
@@ -4286,8 +4264,6 @@
             "unfavoriteDone": "Retirés des favoris : {count}",
             "updatesChecked": "Mises à jour trouvées : {count}",
             "deleteCount": "Supprimer {count} modèles...",
-            "autoOrganize": "Auto-organiser...",
-            "copyAllSyntax": "Copier toute la syntaxe",
             "resumeRefresh": "Reprendre l’actualisation des métadonnées",
             "setBaseModel": "Définir le modèle de base...",
             "skipRefresh": "Ignorer l’actualisation des métadonnées",
@@ -4307,7 +4283,6 @@
             "title": "Actions du modèle",
             "metadataRefreshFailed": "Impossible d’actualiser les métadonnées",
             "metadataRefreshed": "Métadonnées actualisées depuis CivitAI",
-            "refreshMetadata": "Actualiser les métadonnées",
             "standaloneShort": "Autonome"
         },
         "detail": {
@@ -4326,6 +4301,7 @@
             "copyHash": "Copier SHA256",
             "copyNegativePrompt": "Copier le prompt négatif",
             "copyPrompt": "Copier le prompt",
+            "createRecipeFromExample": "Créer comme Recipe",
             "currentPreview": "Aperçu actuel",
             "customCount": "{count} personnalisés",
             "deleteBody": "{name} sera retiré de la galerie de ce modèle et supprimé du dossier d’images d’exemple. Cette action est irréversible.",
@@ -4400,6 +4376,7 @@
             "pathCopied": "Chemin de fichier copié dans le presse-papiers.",
             "mainGraph": "Graphe principal",
             "previewBadge": "APERÇU",
+            "recipeAlreadyImported": "Recipe importée",
             "previousExample": "Exemple précédent",
             "previousModel": "Modèle précédent",
             "promptCopied": "Prompt copié dans le presse-papiers.",
@@ -4507,6 +4484,40 @@
             "unavailableStandalone": "Non disponible en mode autonome",
             "sendingImage": "Envoi..."
         },
+        "logs": {
+            "title": "Journaux",
+            "subtitle": "Journaux d’exécution de LoRA Manager pour la session actuelle du serveur. Utile pour comprendre pourquoi des opérations groupées ignorent des éléments ou échouent.",
+            "levelAll": "Tous",
+            "levelInfo": "Info+",
+            "levelWarning": "Avert.+",
+            "levelError": "Erreurs",
+            "levelFilterLabel": "Niveau de journal minimum",
+            "searchPlaceholder": "Filtrer par message, chemin de modèle ou source…",
+            "searchLabel": "Filtrer les journaux",
+            "live": "En direct",
+            "paused": "En pause",
+            "pausePolling": "Suspendre la mise à jour en direct",
+            "resumePolling": "Reprendre la mise à jour en direct",
+            "follow": "Défilement auto",
+            "followHint": "Rester positionné sur la dernière entrée du journal",
+            "refresh": "Actualiser",
+            "clearView": "Vider la vue",
+            "clearViewHint": "Masque les entrées actuelles dans cette vue ; le tampon de journal du serveur reste inchangé",
+            "copy": "Copier",
+            "copied": "Copié",
+            "exportLog": "Télécharger .log",
+            "exporting": "Exportation…",
+            "showingCount": "Affichage de {shown} entrées",
+            "bufferedCount": "{total} en mémoire tampon (capacité {capacity})",
+            "emptyTitle": "Aucune entrée de journal ne correspond",
+            "emptyBody": "Lancez une opération telle qu’un renommage par modèle de nom de fichier, une auto-organisation ou une récupération de métadonnées. Les échecs et les éléments ignorés y seront consignés.",
+            "loadError": "Impossible de charger les journaux",
+            "retry": "Réessayer",
+            "exportEmpty": "Aucune entrée de journal à exporter.",
+            "exportFailed": "Impossible de télécharger les journaux : {message}",
+            "copyFailed": "Impossible d’accéder au presse-papiers",
+            "scrollToBottom": "Aller au plus récent"
+        },
         "tasks": {
             "pausedExamples": "Téléchargements d’exemples mis en pause",
             "resumingExamples": "Reprise des téléchargements d’exemples...",
@@ -4573,9 +4584,7 @@
         "examples": {
             "syncStartFailed": "Impossible de démarrer la synchronisation des images d’exemple",
             "forceStarted": "Synchronisation forcée des images d’exemple démarrée",
-            "missingStarted": "Synchronisation des images d’exemple manquantes démarrée",
-            "downloadMissingAll": "Télécharger les images d’exemple manquantes (toutes)",
-            "forceRedownload": "Forcer le retéléchargement des images d’exemple"
+            "missingStarted": "Synchronisation des images d’exemple manquantes démarrée"
         },
         "download": {
             "selectAtLeastOneFile": "Sélectionnez au moins un fichier",
@@ -4656,7 +4665,6 @@
             "gateNewGate": "Versions passées en accès anticipé / payant : {count}",
             "gateBecameFree": "Versions devenues gratuites : {count}",
             "showUpdates": "Afficher les mises à jour",
-            "checkAll": "Vérifier les mises à jour pour tous",
             "moreActions": "Plus d’actions de mise à jour",
             "onlyShow": "Afficher uniquement les mises à jour",
             "checkAllShort": "Vérifier les mises à jour...",

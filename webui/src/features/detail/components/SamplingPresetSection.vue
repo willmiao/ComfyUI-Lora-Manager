@@ -332,10 +332,11 @@ onBeforeUnmount(() => {
               v-if="canRestoreField('steps')"
               type="button"
               class="text-accent hover:underline"
+              :aria-label="fieldRestoreTitle('steps')"
               :title="fieldRestoreTitle('steps')"
               data-testid="sampling-restore-steps"
               @click.prevent="restoreField('steps')"
-            ><RotateCcw :size="10" aria-hidden="true" /></button>
+            ><RotateCcw :size="12" :stroke-width="2" aria-hidden="true" /></button>
           </span>
           <input
             v-model="draft.steps"
@@ -354,10 +355,11 @@ onBeforeUnmount(() => {
               v-if="canRestoreField('cfg')"
               type="button"
               class="text-accent hover:underline"
+              :aria-label="fieldRestoreTitle('cfg')"
               :title="fieldRestoreTitle('cfg')"
               data-testid="sampling-restore-cfg"
               @click.prevent="restoreField('cfg')"
-            ><RotateCcw :size="10" aria-hidden="true" /></button>
+            ><RotateCcw :size="12" :stroke-width="2" aria-hidden="true" /></button>
           </span>
           <input
             v-model="draft.cfg"
@@ -376,10 +378,11 @@ onBeforeUnmount(() => {
               v-if="canRestoreField('sampler')"
               type="button"
               class="text-accent hover:underline"
+              :aria-label="fieldRestoreTitle('sampler')"
               :title="fieldRestoreTitle('sampler')"
               data-testid="sampling-restore-sampler"
               @click.prevent="restoreField('sampler')"
-            ><RotateCcw :size="10" aria-hidden="true" /></button>
+            ><RotateCcw :size="12" :stroke-width="2" aria-hidden="true" /></button>
           </span>
           <select
             v-model="draft.sampler"
@@ -398,10 +401,11 @@ onBeforeUnmount(() => {
               v-if="canRestoreField('scheduler')"
               type="button"
               class="text-accent hover:underline"
+              :aria-label="fieldRestoreTitle('scheduler')"
               :title="fieldRestoreTitle('scheduler')"
               data-testid="sampling-restore-scheduler"
               @click.prevent="restoreField('scheduler')"
-            ><RotateCcw :size="10" aria-hidden="true" /></button>
+            ><RotateCcw :size="12" :stroke-width="2" aria-hidden="true" /></button>
           </span>
           <select
             v-model="draft.scheduler"

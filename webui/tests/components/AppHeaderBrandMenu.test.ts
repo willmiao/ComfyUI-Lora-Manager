@@ -133,6 +133,20 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(ui.helpDialogOpen).toBe(false)
   })
 
+  it('opens Logs from the brand menu without opening Doctor or Settings', async () => {
+    const { ui } = await mountHeader()
+    await openMenu()
+    const item = q('brand-menu-logs')
+    expect(item.textContent).toContain('Logs')
+    item.click()
+    await settle(20)
+
+    expect(ui.logsDialogOpen).toBe(true)
+    expect(ui.doctorDialogOpen).toBe(false)
+    expect(ui.settingsDialogOpen).toBe(false)
+    expect(ui.helpDialogOpen).toBe(false)
+  })
+
   it('surfaces update status with a dot in the brand menu and opens the update dialog', async () => {
     const { appUpdate } = await mountHeader()
     appUpdate.results.release = {

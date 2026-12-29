@@ -111,7 +111,8 @@ describe('DownloadBatchSummaryDialog', () => {
     expect(errors).toHaveLength(2)
     expect(errors[0]?.textContent?.trim()).toContain('HTTP 500')
     expect(errors[1]?.textContent).toContain('Early access required')
-    expect(q('dl-summary-ea-link').textContent).toContain('↗')
+    expect(q('dl-summary-ea-link').querySelector('svg.lucide-external-link')).not.toBeNull()
+    expect(q('dl-summary-ea-link').textContent).not.toContain('↗')
 
     const eaLinks = document.body.querySelectorAll('[data-testid="dl-summary-ea-link"]')
     expect(eaLinks).toHaveLength(1)

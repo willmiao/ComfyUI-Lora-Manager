@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ExternalLink } from '@lucide/vue'
 import { batchSummaryState, type BatchDownloadResultItem } from '@/features/download/downloadUiState'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { useToastStore } from '@/stores/toasts'
@@ -149,7 +150,7 @@ async function copyReport(): Promise<void> {
                   class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
                 >
                   <span>{{ t('webui.download.summary.buyOrUnlock', {}) }}</span>
-                  <span aria-hidden="true">↗</span>
+                  <ExternalLink :size="12" :stroke-width="2" class="shrink-0" aria-hidden="true" />
                 </a>
                 <a
                   v-else-if="r.sourceUrl || r.retryJob.sourceUrl || r.retryJob.earlyAccessUrl"
@@ -160,7 +161,7 @@ async function copyReport(): Promise<void> {
                   class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
                 >
                   <span>{{ r.earlyAccess ? t('webui.download.summary.buyOrUnlock', {}) : t('webui.download.summary.openSource', {}) }}</span>
-                  <span aria-hidden="true">↗</span>
+                  <ExternalLink :size="12" :stroke-width="2" class="shrink-0" aria-hidden="true" />
                 </a>
               </div>
             </div>

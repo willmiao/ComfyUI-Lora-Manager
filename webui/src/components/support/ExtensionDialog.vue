@@ -159,7 +159,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             data-testid="extension-close"
             @click="requestClose"
           >
-            <X :size="16" />
+            <X :size="16" :stroke-width="1.8" />
           </button>
         </div>
 
@@ -172,7 +172,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
           <div class="divide-y divide-line rounded-[12px] border border-line bg-surface px-3.5">
             <div v-for="(feature, idx) in features" :key="idx" class="flex items-start gap-2.5 py-2.5">
-              <Check :size="14" :stroke-width="2.3" class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+              <Check :size="14" :stroke-width="1.8" class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
               <span class="lm-t-base leading-snug text-ink-soft">{{ feature }}</span>
             </div>
           </div>
@@ -192,7 +192,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             class="inline-flex items-center gap-1 lm-t-label font-medium text-muted hover:text-ink"
           >
             <span>{{ isFirefox ? t('extension.actions.installChrome', {}) : t('extension.actions.installFirefox', {}) }}</span>
-            <ExternalLink :size="11" aria-hidden="true" />
+            <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
           </a>
 
           <div class="flex items-center gap-2">
@@ -222,7 +222,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3.5 lm-t-label font-semibold text-accent-ink hover:opacity-90"
               >
                 <span>{{ t('extension.actions.supporter', {}) }}</span>
-                <ExternalLink :size="12" aria-hidden="true" />
+                <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
               </a>
             </template>
 

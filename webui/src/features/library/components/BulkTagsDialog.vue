@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
             data-testid="bulk-tags-close"
             @click="onCancel"
           >
-            <X :size="15" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
 
@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
           class="mt-3 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-label leading-relaxed text-danger"
           data-testid="bulk-tags-replace-warning"
         >
-          <TriangleAlert :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
+          <TriangleAlert :size="14" :stroke-width="1.8" class="mt-0.5 shrink-0" aria-hidden="true" />
           <span>{{ t('webui.library.bulkTagsReplaceWarning', { count }) }}</span>
         </p>
 
@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
                   :disabled="busy"
                   @click="removeTag(tag)"
                 >
-                  <X :size="11" aria-hidden="true" />
+                  <X :size="12" :stroke-width="2" aria-hidden="true" />
                 </button>
               </span>
             </div>
@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
               data-testid="bulk-tags-submit"
               @click="onSubmit"
             >
-              <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
+              <LoaderCircle v-if="busy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
               {{ busy ? t('webui.library.bulkTagsApplying', {}) : t('webui.library.bulkTagsApply', {}) }}
             </button>
           </div>

@@ -228,8 +228,9 @@ class TranslationKeySynchronizer:
             reconstructed_content = ''.join(new_lines)
             json.loads(reconstructed_content)  # This will raise an exception if invalid
             
-            # Write the updated file
-            with open(locale_file, 'w', encoding='utf-8') as f:
+            # Write LF directly; default text-mode newline translation turns '\n'
+            # into CRLF on Windows and produces whole-file diffs in LF repos.
+            with open(locale_file, 'w', encoding='utf-8', newline='') as f:
                 f.writelines(new_lines)
             
             self.log(f"Successfully updated {locale} with {len(missing_keys)} additions, {len(obsolete_keys)} deletions and {len(refreshed_keys)} refreshed placeholders ({total_changes} total changes)")
@@ -334,18 +335,18 @@ def main():
         success = synchronizer.synchronize_all(args.dry_run)
         
         if success:
-            print("\n✅ Synchronization completed successfully!")
+            print("\n[OK] Synchronization completed successfully!")
             if not args.dry_run:
-                print("💡 Run 'python test_i18n.py' to verify formatting consistency")
+                print("Run 'pytest tests/i18n' to verify formatting consistency")
         else:
-            print("\n❌ Synchronization completed with errors!")
+            print("\n[ERROR] Synchronization completed with errors!")
             sys.exit(1)
             
     except KeyboardInterrupt:
-        print("\n⚠️  Operation cancelled by user")
+        print("\n[CANCELLED] Operation cancelled by user")
         sys.exit(1)
     except Exception as e:
-        print(f"\n❌ Unexpected error: {e}")
+        print(f"\n[ERROR] Unexpected error: {e}")
         import traceback
         traceback.print_exc()
         sys.exit(1)

@@ -547,7 +547,7 @@ function openSettings(): void {
             data-testid="filename-template-close"
             @click="closeDialog"
           >
-            <X :size="16" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
 
@@ -591,7 +591,7 @@ function openSettings(): void {
             data-testid="filename-template-cancelled-banner"
           >
             <div class="flex items-start gap-2 font-semibold">
-              <TriangleAlert :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
+              <TriangleAlert :size="14" :stroke-width="1.8" class="mt-0.5 flex-none" aria-hidden="true" />
               <span>{{ t('webui.filename.cancelledNotice', {}) }}</span>
             </div>
             <p v-if="applySummaryMessage" class="mb-0 mt-1 text-amber/90">{{ applySummaryMessage }}</p>
@@ -603,7 +603,7 @@ function openSettings(): void {
             :title="applySummaryMessage || undefined"
             data-testid="filename-template-apply-warning"
           >
-            <TriangleAlert :size="14" class="flex-none" aria-hidden="true" />
+            <TriangleAlert :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
             <p class="m-0 min-w-0 flex-1 truncate font-medium">
               {{ tFt('partialShort', { count: partialFailureCount }) }}
             </p>
@@ -661,7 +661,7 @@ function openSettings(): void {
                 data-testid="filename-template-refresh"
                 @click="runPreview"
               >
-                <RefreshCw :size="14" :class="runningMode === 'preview' ? 'animate-spin' : ''" aria-hidden="true" />
+                <RefreshCw :size="14" :stroke-width="1.8" :class="runningMode === 'preview' ? 'animate-spin' : ''" aria-hidden="true" />
               </button>
             </div>
 
@@ -772,7 +772,7 @@ function openSettings(): void {
             data-testid="filename-template-apply"
             @click="runApply"
           >
-            <LoaderCircle v-if="runningMode === 'apply'" :size="13" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="runningMode === 'apply'" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
             {{
               runningMode === 'apply'
                 ? t('webui.folderOps.filenameTemplate.applyingShort', {})

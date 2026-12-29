@@ -563,7 +563,7 @@ onBeforeUnmount(() => {
           class="grid size-8 place-items-center rounded-lg border border-line bg-surface text-ink-soft transition-colors hover:bg-hover hover:text-ink"
           @click="emit('close')"
         >
-          <ArrowLeft :size="15" :stroke-width="1.8" aria-hidden="true" />
+          <ArrowLeft :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -733,7 +733,7 @@ onBeforeUnmount(() => {
                 class="absolute left-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-accent text-accent-ink shadow-sm"
                 aria-hidden="true"
               >
-                <Check :size="12" :stroke-width="3" />
+                <Check :size="12" :stroke-width="2" />
               </span>
               <span
                 v-else
@@ -797,7 +797,7 @@ onBeforeUnmount(() => {
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-start gap-3">
               <div data-testid="dup-confirm-trash-badge" class="grid size-10 flex-none place-items-center rounded-xl bg-coral text-coral-ink" aria-hidden="true">
-                <Trash2 :size="18" :stroke-width="1.8" />
+                <Trash2 :size="20" :stroke-width="1.8" />
               </div>
               <div class="min-w-0">
                 <h3 class="lm-t-h2 font-semibold text-ink">{{ t('webui.duplicates.confirmTitle', {}) }}</h3>
@@ -814,7 +814,7 @@ onBeforeUnmount(() => {
               class="grid size-8 flex-none place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
               @click="closeConfirm()"
             >
-              <X :size="16" :stroke-width="2" aria-hidden="true" />
+              <X :size="16" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
 
@@ -834,7 +834,7 @@ onBeforeUnmount(() => {
                 @error="onImgError(item.model)"
               >
               <div v-else class="grid h-11 w-9 flex-none place-items-center rounded bg-surface-2 text-subtle" aria-hidden="true">
-                <ImageIcon :size="14" :stroke-width="1.6" />
+                <ImageIcon :size="14" :stroke-width="1.8" />
               </div>
               <div class="min-w-0 flex-1">
                 <div data-testid="dup-confirm-item-name" class="truncate text-xs font-semibold text-ink">{{ item.fileName }}</div>

@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Dict
@@ -31,6 +34,7 @@ def write_json(path: Path, payload: Dict[str, Any], indent: int) -> None:
     path.write_text(
         json.dumps(payload, ensure_ascii=False, indent=indent) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
 
 
@@ -95,13 +99,39 @@ def test_obsolete_keys_are_removed(tmp_path: Path) -> None:
 
 
 def test_output_keeps_the_translated_locale_layout(tmp_path: Path) -> None:
-    synchronize(tmp_path, {"a": {"b": "B"}}, {"a": {"b": "ב"}})
+    synchronize(tmp_path, {"a": {"b": "B"}, "extra": "New"}, {"a": {"b": "ב"}})
 
-    raw = (tmp_path / "locales" / "he.json").read_text(encoding="utf-8")
+    raw = (tmp_path / "locales" / "he.json").read_bytes()
     canonical = (
-        json.dumps({"a": {"b": "ב"}}, ensure_ascii=False, indent=4) + "\n"
-    )
+        json.dumps(
+            {"a": {"b": "ב"}, "extra": "[TODO: Translate] New"},
+            ensure_ascii=False,
+            indent=4,
+        )
+        + "\n"
+    ).encode("utf-8")
     assert raw == canonical
+
+
+def test_cli_output_is_ascii_safe_with_gbk_stdio(tmp_path: Path) -> None:
+    """Status emojis crashed or broke `conda run` under cp936/GBK consoles."""
+    locales = tmp_path / "locales"
+    locales.mkdir()
+    write_json(locales / "en.json", {"new": "New label"}, 2)
+    write_json(locales / "he.json", {}, 4)
+    env = {**os.environ, "PYTHONIOENCODING": "gbk"}
+
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--locales-dir", str(locales)],
+        env=env,
+        capture_output=True,
+        check=False,
+    )
+
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", errors="replace")
+    assert proc.stderr == b""
+    proc.stdout.decode("ascii")
+    assert b"[OK]" in proc.stdout
 
 
 def test_dry_run_reports_without_writing(tmp_path: Path) -> None:

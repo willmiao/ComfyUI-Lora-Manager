@@ -25,7 +25,8 @@
             "retry": "重試",
             "previous": "上一步",
             "reset": "重設",
-            "done": "完成"
+            "done": "完成",
+            "clear": "清除"
         },
         "status": {
             "loading": "載入中...",
@@ -204,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "下載範例圖片",
             "missingPath": "請先設定下載位置再下載範例圖片。",
             "unavailable": "範例圖片下載目前尚不可用。請在頁面載入完成後再試一次。"
         },
         "checkModelUpdates": {
-            "label": "檢查更新",
             "loading": "正在檢查 {type} 更新...",
             "success": "找到 {count} 個 {type} 更新",
             "none": "所有 {type} 都是最新版本",
@@ -219,7 +218,6 @@
                 "newGate": "{count} 個版本已變為付費"
             }
         },
-        "applyFilenameTemplate": "將檔案名稱範本套用至所有模型",
         "cleanupExampleImages": {
             "label": "清理範例圖片資料夾",
             "success": "已將 {count} 個資料夾移至已刪除資料夾",
@@ -360,7 +358,12 @@
             "dark": "深色",
             "auto": "自動",
             "showAllPresets": "顯示全部 {count} 個",
-            "showLessPresets": "顯示較少"
+            "showLessPresets": "顯示較少",
+            "customAccent": "自訂強調色",
+            "customAccentHint": "覆寫目前主題預設的強調色，並自動調整對比度。",
+            "customAccentPicker": "選擇自訂強調色",
+            "customAccentReset": "重設",
+            "customAccentSeed": "自訂強調色 {color}"
         },
         "actions": {
             "checkUpdates": "檢查更新",
@@ -1143,33 +1146,13 @@
         },
         "bulkOperations": {
             "selected": "已選擇 {count} 項",
-            "selectedSuffix": "已選擇",
-            "viewSelected": "檢視已選取",
-            "addTags": "新增標籤到全部",
-            "setBaseModel": "設定全部基礎模型",
-            "setContentRating": "為全部設定內容分級",
-            "copyAll": "複製全部語法",
-            "refreshAll": "刷新全部 metadata",
-            "rematchMetadata": "將所選中重新匹配到本地模型",
-            "reimportMetadata": "從來源重新匯入",
-            "checkUpdates": "檢查所選更新",
-            "moveAll": "全部移動到資料夾",
-            "autoOrganize": "自動整理所選模型",
-            "applyFilenameTemplate": "將檔案名稱範本套用至所選模型",
             "filenameTemplateScope": {
                 "selected": "所選模型",
                 "folder": "此資料夾"
             },
-            "skipMetadataRefresh": "跳過所選模型的元數據更新",
-            "resumeMetadataRefresh": "恢復所選模型的元數據更新",
             "setFavorite": "設為收藏",
             "setFavoriteCount": "設為收藏 ({favorited}/{total})",
             "unfavorite": "取消收藏",
-            "deleteAll": "刪除所選",
-            "downloadMissingLoras": "下載缺失的 LoRAs",
-            "downloadExamples": "下載範例圖片",
-            "downloadMissingExamples": "下載缺少的",
-            "reprocessExamples": "重新處理全部",
             "clear": "清除選取",
             "skipMetadataRefreshCount": "跳過（{count} 個模型）",
             "resumeMetadataRefreshCount": "恢復（{count} 個模型）",
@@ -1613,8 +1596,6 @@
         "bulk": {
             "noSelection": "未選取通配符",
             "activationSection": "啟用",
-            "activateAll": "啟用選取的項目",
-            "deactivateAll": "停用選取的項目",
             "updating": "正在更新 {count} 個通配符資源...",
             "activated": "已啟用 {count} 個通配符資源。",
             "deactivated": "已停用 {count} 個通配符資源。",
@@ -2207,7 +2188,7 @@
         "checkUpdates": {
             "title": "要檢查所有 {typePlural} 的更新嗎？",
             "message": "這會檢查資料庫中的每個 {typePlural} 的更新，大型收藏可能會花上一些時間。",
-            "tip": "想分批處理？切換到批次模式，選擇需要的模型，然後使用「檢查所選更新」。",
+            "tip": "想分批處理？切換到批次模式，選擇需要的模型，然後右鍵點擊已選取的卡片並選擇「檢查更新」。",
             "action": "全部檢查"
         },
         "filenameTemplateConfirm": {
@@ -3853,7 +3834,6 @@
             "availReady": "就緒",
             "hasWorkflowTip": "包含 ComfyUI 工作流",
             "ratingTeen": "青少年",
-            "rematchShort": "重新匹配",
             "allLoaded": "已載入全部 {count} 個配方",
             "menu": {
                 "rematch": "重新匹配中繼資料",
@@ -3869,12 +3849,10 @@
                 "delete": "刪除配方"
             },
             "searchPlaceholder": "搜尋配方、標籤、提示詞",
-            "layout": "版面",
             "layoutGrid": "網格",
             "layoutMasonry": "瀑布流",
             "scanNewRecipes": "掃描新配方",
             "rebuildCache": "重建快取",
-            "rematchAllRecipes": "重新匹配所有配方",
             "scanningRecipes": "正在掃描配方...",
             "scanDone": "配方掃描完成",
             "scanFailed": "掃描失敗：{message}",
@@ -4264,9 +4242,9 @@
             "deletedPartial": "已刪除 {total} 個項目中的 {deleted} 個",
             "selectAllLoaded": "選取全部 {count} 個已載入模型",
             "allSelected": "已選取全部已載入模型",
-            "selectAllMatching": "[TODO: Translate] Select all {count} matching",
-            "allMatchingSelected": "[TODO: Translate] All {count} matching selected",
-            "selectionResolveFailed": "[TODO: Translate] Could not load the selected items",
+            "selectAllMatching": "全選 {count} 個相符項目",
+            "allMatchingSelected": "已選取全部 {count} 個相符項目",
+            "selectionResolveFailed": "無法載入所選項目",
             "favoriteDone": "已加入收藏：{count}",
             "copiedAll": "LoRA 語法已複製",
             "deletedToastCount": "已刪除模型：{count}",
@@ -4286,8 +4264,6 @@
             "unfavoriteDone": "已從收藏移除：{count}",
             "updatesChecked": "找到更新：{count}",
             "deleteCount": "刪除 {count} 個模型...",
-            "autoOrganize": "自動整理...",
-            "copyAllSyntax": "複製全部語法",
             "resumeRefresh": "繼續中繼資料重新整理",
             "setBaseModel": "設定基礎模型...",
             "skipRefresh": "略過中繼資料重新整理",
@@ -4307,7 +4283,6 @@
             "title": "模型操作",
             "metadataRefreshFailed": "無法重新整理中繼資料",
             "metadataRefreshed": "已從 CivitAI 重新整理中繼資料",
-            "refreshMetadata": "重新整理中繼資料",
             "standaloneShort": "獨立模式"
         },
         "detail": {
@@ -4326,6 +4301,7 @@
             "copyHash": "複製 SHA256",
             "copyNegativePrompt": "複製負面提示詞",
             "copyPrompt": "複製提示詞",
+            "createRecipeFromExample": "建立為配方",
             "currentPreview": "目前預覽",
             "customCount": "{count} 個自訂",
             "deleteBody": "{name} 將從此模型的圖庫中移除，並從範例圖片資料夾中刪除。此操作無法復原。",
@@ -4400,6 +4376,7 @@
             "pathCopied": "檔案路徑已複製到剪貼簿。",
             "mainGraph": "主圖",
             "previewBadge": "預覽",
+            "recipeAlreadyImported": "已匯入為配方",
             "previousExample": "上一個範例",
             "previousModel": "上一個模型",
             "promptCopied": "提示詞已複製到剪貼簿。",
@@ -4507,6 +4484,40 @@
             "unavailableStandalone": "獨立模式無法使用",
             "sendingImage": "正在傳送..."
         },
+        "logs": {
+            "title": "日誌",
+            "subtitle": "LoRA Manager 目前伺服器工作階段的執行日誌，方便追蹤批次操作中項目被略過或失敗的原因。",
+            "levelAll": "全部",
+            "levelInfo": "資訊+",
+            "levelWarning": "警告+",
+            "levelError": "錯誤",
+            "levelFilterLabel": "最低日誌層級",
+            "searchPlaceholder": "依訊息、模型路徑或來源篩選…",
+            "searchLabel": "篩選日誌",
+            "live": "即時",
+            "paused": "已暫停",
+            "pausePolling": "暫停即時更新",
+            "resumePolling": "繼續即時更新",
+            "follow": "自動捲動",
+            "followHint": "保持捲動到最新日誌項目",
+            "refresh": "重新整理",
+            "clearView": "清除檢視",
+            "clearViewHint": "僅在目前檢視中隱藏這些項目，伺服器日誌緩衝區保持不變",
+            "copy": "複製",
+            "copied": "已複製",
+            "exportLog": "下載 .log",
+            "exporting": "正在匯出…",
+            "showingCount": "顯示 {shown} 筆日誌",
+            "bufferedCount": "已緩衝 {total} 筆（容量 {capacity}）",
+            "emptyTitle": "沒有相符的日誌項目",
+            "emptyBody": "執行檔案名稱範本重新命名、自動整理或取得中繼資料等操作後，失敗與略過項目的原因會記錄在這裡。",
+            "loadError": "無法載入日誌",
+            "retry": "重試",
+            "exportEmpty": "沒有可匯出的日誌項目。",
+            "exportFailed": "無法下載日誌：{message}",
+            "copyFailed": "無法存取剪貼簿",
+            "scrollToBottom": "捲動至最新"
+        },
         "tasks": {
             "pausedExamples": "已暫停範例下載",
             "resumingExamples": "正在恢復範例下載...",
@@ -4573,9 +4584,7 @@
         "examples": {
             "syncStartFailed": "無法開始範例圖片同步",
             "forceStarted": "已開始強制同步範例圖片",
-            "missingStarted": "已開始同步缺少的範例圖片",
-            "downloadMissingAll": "下載缺少的範例圖片（全部）",
-            "forceRedownload": "強制重新下載範例圖片"
+            "missingStarted": "已開始同步缺少的範例圖片"
         },
         "download": {
             "selectAtLeastOneFile": "請至少選擇一個檔案",
@@ -4656,7 +4665,6 @@
             "gateNewGate": "進入早期存取 / 付費限制的版本：{count}",
             "gateBecameFree": "已變為免費的版本：{count}",
             "showUpdates": "顯示更新",
-            "checkAll": "檢查所有模型的更新",
             "moreActions": "更多更新操作",
             "onlyShow": "僅顯示更新",
             "checkAllShort": "檢查更新...",

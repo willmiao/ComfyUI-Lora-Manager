@@ -57,6 +57,9 @@ describe('agentEnrichRunner', () => {
     expect(isLlmConfiguredSettings({ llm_configured: true })).toBe(true)
     expect(isLlmConfiguredSettings({ llm_configured: false })).toBe(false)
     expect(isLlmConfiguredSettings({ llm_model: 'm', llm_provider: 'ollama' })).toBe(true)
+    expect(isLlmConfiguredSettings({
+      llm_model: 'm', llm_provider: 'custom', llm_api_base: 'http://localhost:8000/v1',
+    })).toBe(true)
     expect(isLlmConfiguredSettings({ llm_model: 'm', llm_provider: 'custom', llm_api_base: '' })).toBe(false)
   })
 

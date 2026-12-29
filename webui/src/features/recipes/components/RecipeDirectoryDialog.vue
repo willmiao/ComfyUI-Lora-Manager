@@ -76,7 +76,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         <div class="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 class="m-0 lm-t-h2 font-semibold text-ink-strong">{{ t('webui.recipes.importWizard.directoryDialogTitle', {}) }}</h2>
           <button type="button" class="rounded-md p-1 text-muted hover:bg-hover hover:text-ink" :aria-label="t('common.actions.close', {})" @click="emit('close')">
-            <X :size="17" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
 
@@ -91,14 +91,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               data-testid="recipe-dir-up"
               @click="parentPath !== null && load(parentPath)"
             >
-              <ArrowUp :size="14" aria-hidden="true" />
+              <ArrowUp :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
             <code class="min-w-0 flex-1 break-all rounded-lg border border-line bg-surface px-2.5 py-1.5 font-mono text-xs text-ink" data-testid="recipe-dir-current-path">{{ currentPath || '/' }}</code>
           </div>
 
           <div class="min-h-[180px] max-h-[300px] overflow-y-auto rounded-xl border border-line p-1">
             <div v-if="loading" class="grid place-items-center py-10 text-xs text-muted">
-              <LoaderCircle :size="16" class="animate-spin" aria-hidden="true" />
+              <LoaderCircle :size="16" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
             </div>
             <p v-else-if="!directories.length" class="m-0 px-2 py-6 text-center text-xs text-muted">
               {{ t('webui.recipes.importWizard.directoryEmpty', {}) }}
@@ -111,7 +111,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               :data-testid="`recipe-dir-entry-${dir.name}`"
               @click="load(dir.path)"
             >
-              <Folder :size="14" class="flex-none text-accent" aria-hidden="true" />
+              <Folder :size="14" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
               <span class="truncate">{{ dir.name }}</span>
             </button>
           </div>
@@ -126,7 +126,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           </label>
           <div class="flex items-center gap-2">
             <span class="flex items-center gap-1 font-mono lm-t-micro text-muted">
-              <HardDrive :size="11" aria-hidden="true" />
+              <HardDrive :size="12" :stroke-width="2" aria-hidden="true" />
               {{ imageCount }}
             </span>
             <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 text-xs font-medium text-ink-soft hover:bg-hover" @click="emit('close')">

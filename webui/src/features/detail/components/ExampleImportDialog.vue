@@ -586,7 +586,7 @@ onBeforeUnmount(() => {
             class="grid size-[38px] shrink-0 place-items-center rounded-[10px] border border-accent-border bg-accent-soft text-accent"
             aria-hidden="true"
           >
-            <Upload :size="18" :stroke-width="1.8" />
+            <Upload :size="20" :stroke-width="1.8" />
           </span>
           <div class="min-w-0 flex-1">
             <h2
@@ -737,8 +737,8 @@ onBeforeUnmount(() => {
                   class="grid size-[30px] shrink-0 place-items-center rounded-[7px] border border-line-strong bg-surface-2 text-accent"
                   aria-hidden="true"
                 >
-                  <Film v-if="row.isVideo" :size="14" :stroke-width="1.7" />
-                  <ImageIcon v-else :size="14" :stroke-width="1.7" />
+                  <Film v-if="row.isVideo" :size="14" :stroke-width="1.8" />
+                  <ImageIcon v-else :size="14" :stroke-width="1.8" />
                 </span>
                 <div class="min-w-0 flex-1">
                   <div class="truncate lm-t-label font-medium text-ink" :title="row.name">
@@ -757,18 +757,18 @@ onBeforeUnmount(() => {
                 >
                   <LoaderCircle
                     v-if="row.status === 'uploading'"
-                    :size="11"
+                    :size="12"
                     :stroke-width="2"
                     class="animate-spin motion-reduce:animate-none"
                     aria-hidden="true"
                   />
                   <TriangleAlert
                     v-else-if="row.status === 'error'"
-                    :size="11"
+                    :size="12"
                     :stroke-width="2"
                     aria-hidden="true"
                   />
-                  <Check v-else :size="11" :stroke-width="2.2" aria-hidden="true" />
+                  <Check v-else :size="12" :stroke-width="2" aria-hidden="true" />
                   <span v-if="rowStatusLabel(row)" class="truncate">{{ rowStatusLabel(row) }}</span>
                 </span>
                 <button
@@ -779,7 +779,7 @@ onBeforeUnmount(() => {
                   class="grid size-6 shrink-0 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-danger disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-subtle"
                   @click="removeRow(row.id)"
                 >
-                  <X :size="12" :stroke-width="1.9" aria-hidden="true" />
+                  <X :size="12" :stroke-width="2" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -808,7 +808,7 @@ onBeforeUnmount(() => {
             data-testid="example-import-destination"
             class="mt-2.5 flex items-center gap-2.5 rounded-[9px] border border-line bg-surface-2 px-2.5 py-2"
           >
-            <Folder :size="15" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+            <Folder :size="14" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
             <div class="min-w-0 flex-1">
               <div
                 class="font-sans lm-t-label font-medium text-subtle"
@@ -857,12 +857,12 @@ onBeforeUnmount(() => {
               >
                 <LoaderCircle
                   v-if="busy"
-                  :size="13"
-                  :stroke-width="2"
+                  :size="14"
+                  :stroke-width="1.8"
                   class="animate-spin motion-reduce:animate-none"
                   aria-hidden="true"
                 />
-                <Upload v-else :size="13" :stroke-width="2" aria-hidden="true" />
+                <Upload v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
                 <span>{{ submitLabel }}</span>
               </button>
             </div>

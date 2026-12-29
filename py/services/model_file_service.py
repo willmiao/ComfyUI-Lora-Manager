@@ -275,6 +275,13 @@ class ModelFileService:
             
             # Initialize tracking
             result.total = len(all_models)
+            (logger.debug if dry_run else logger.info)(
+                "Auto-organize started (%s): %s models, path_template=%r, dry_run=%s",
+                self.model_type,
+                result.total,
+                path_template or "(flat)",
+                dry_run,
+            )
             
             # Send initial progress
             if progress_callback:
@@ -375,6 +382,14 @@ class ModelFileService:
                     'operation_type': result.operation_type
                 })
             
+            (logger.debug if dry_run else logger.info)(
+                "Auto-organize finished (%s): total=%s, moved=%s, skipped=%s, failed=%s",
+                self.model_type,
+                result.total,
+                result.success_count,
+                result.skipped_count,
+                result.failure_count,
+            )
             return result
             
         except Exception as e:
@@ -450,6 +465,7 @@ class ModelFileService:
                     reason=REASON_NO_FILE_PATH,
                 )
                 result.failure_count += 1
+                logger.warning("Auto-organize failed for %s: no file path found", model_name)
                 return
             
             # Find which model root this file belongs to
@@ -459,6 +475,11 @@ class ModelFileService:
                                "Model file not found in any configured root directory",
                                reason=REASON_OUTSIDE_ROOTS)
                 result.failure_count += 1
+                (logger.debug if result.dry_run else logger.warning)(
+                    "Auto-organize failed for %s (%s): outside configured roots",
+                    model_name,
+                    file_path,
+                )
                 return
             
             # Determine target directory
@@ -471,6 +492,11 @@ class ModelFileService:
                                "Skipped - insufficient metadata for organization",
                                reason=REASON_MISSING_METADATA, status="skipped")
                 result.skipped_count += 1
+                (logger.debug if result.dry_run else logger.info)(
+                    "Auto-organize skipped %s (%s): insufficient metadata for target folder",
+                    model_name,
+                    file_path,
+                )
                 return
 
             current_dir = os.path.dirname(file_path)
@@ -499,6 +525,12 @@ class ModelFileService:
                     from_path=file_path, to_path=target_file_path,
                 )
                 result.skipped_count += 1
+                (logger.debug if result.dry_run else logger.warning)(
+                    "Auto-organize skipped %s: cannot move across category roots (%s -> %s)",
+                    model_name,
+                    file_path,
+                    target_file_path,
+                )
                 return
 
             # Auto-organize moves the file as-is, so an over-long target
@@ -513,6 +545,11 @@ class ModelFileService:
                                "library to a shallower root",
                                reason=REASON_PATH_TOO_LONG, status="skipped")
                 result.skipped_count += 1
+                (logger.debug if result.dry_run else logger.warning)(
+                    "Auto-organize skipped %s: target path exceeds OS path length limit (%s)",
+                    model_name,
+                    target_file_path,
+                )
                 return
 
             # A real run moves models one by one in this order, and a dry run
@@ -527,6 +564,11 @@ class ModelFileService:
                                f"Target file already exists: {target_file_path}",
                                reason=REASON_TARGET_EXISTS)
                 result.failure_count += 1
+                (logger.debug if result.dry_run else logger.warning)(
+                    "Auto-organize failed for %s: target file already exists (%s)",
+                    model_name,
+                    target_file_path,
+                )
                 return
 
             if result.dry_run:
@@ -539,6 +581,12 @@ class ModelFileService:
                         reason=REASON_PLANNED_COLLISION,
                     )
                     result.failure_count += 1
+                    logger.debug(
+                        "Auto-organize dry-run collision for %s: planned target %s also claimed by %s",
+                        model_name,
+                        target_file_path,
+                        claimed_by,
+                    )
                     return
                 result.planned_moves.append({
                     'model': model_name,
@@ -571,6 +619,12 @@ class ModelFileService:
                     reason=REASON_MOVE_FAILED,
                 )
                 result.failure_count += 1
+                logger.warning(
+                    "Auto-organize failed for %s: move_model returned False (%s -> %s)",
+                    model_name,
+                    file_path,
+                    target_file_path,
+                )
             
         except Exception as e:
             logger.error(f"Error processing model {model.get('model_name', 'Unknown')}: {e}", exc_info=True)

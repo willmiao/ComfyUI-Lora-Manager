@@ -25,7 +25,8 @@
             "retry": "[TODO: Translate] Retry",
             "previous": "[TODO: Translate] Previous",
             "reset": "[TODO: Translate] Reset",
-            "done": "[TODO: Translate] Done"
+            "done": "[TODO: Translate] Done",
+            "clear": "[TODO: Translate] Clear"
         },
         "status": {
             "loading": "جارٍ التحميل...",
@@ -204,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "تنزيل صور الأمثلة",
             "missingPath": "عيّن مسار تنزيل قبل تنزيل صور الأمثلة.",
             "unavailable": "تنزيل صور الأمثلة غير متاح بعد. حاول مرة أخرى بعد اكتمال عرض الصفحة."
         },
         "checkModelUpdates": {
-            "label": "التحقق من التحديثات",
             "loading": "جارٍ التحقق من تحديثات {type}...",
             "success": "عدد التحديثات المتاحة لـ {type}: {count}",
             "none": "جميع {type} محدّثة",
@@ -219,7 +218,6 @@
                 "newGate": "إصدارات أصبحت مدفوعة الآن: {count}"
             }
         },
-        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
         "cleanupExampleImages": {
             "label": "تنظيف مجلدات صور الأمثلة",
             "success": "تم نقل المجلدات ({count}) إلى مجلد المحذوفات",
@@ -360,7 +358,12 @@
             "dark": "داكن",
             "auto": "تلقائي",
             "showAllPresets": "[TODO: Translate] Show all {count}",
-            "showLessPresets": "[TODO: Translate] Show less"
+            "showLessPresets": "[TODO: Translate] Show less",
+            "customAccent": "[TODO: Translate] Custom accent",
+            "customAccentHint": "[TODO: Translate] Overrides the accent color on the active preset and adjusts contrast automatically.",
+            "customAccentPicker": "[TODO: Translate] Choose a custom accent color",
+            "customAccentReset": "[TODO: Translate] Reset",
+            "customAccentSeed": "[TODO: Translate] Custom accent {color}"
         },
         "actions": {
             "checkUpdates": "التحقق من التحديثات",
@@ -1143,33 +1146,13 @@
         },
         "bulkOperations": {
             "selected": "المحدد: {count}",
-            "selectedSuffix": "محدد",
-            "viewSelected": "عرض المحدد",
-            "addTags": "إضافة وسوم إلى المحدد",
-            "setBaseModel": "تعيين النموذج الأساسي للمحدد",
-            "setContentRating": "تعيين تصنيف المحتوى للمحدد",
-            "copyAll": "نسخ صيغة المحدد",
-            "refreshAll": "تحديث البيانات الوصفية للمحدد",
-            "rematchMetadata": "إعادة مطابقة المحدد مع النماذج المحلية",
-            "reimportMetadata": "إعادة الاستيراد من المصدر",
-            "checkUpdates": "التحقق من التحديثات للمحدد",
-            "moveAll": "نقل المحدد إلى مجلد",
-            "autoOrganize": "تنظيم المحدد تلقائياً",
-            "applyFilenameTemplate": "تطبيق قالب اسم الملف على المحدد",
             "filenameTemplateScope": {
                 "selected": "التحديد",
                 "folder": "هذا المجلد"
             },
-            "skipMetadataRefresh": "تخطي تحديث البيانات الوصفية للمحدد",
-            "resumeMetadataRefresh": "استئناف تحديث البيانات الوصفية للمحدد",
             "setFavorite": "تعيين كمفضلة",
             "setFavoriteCount": "تعيين كمفضلة ({favorited}/{total})",
             "unfavorite": "إزالة من المفضلة",
-            "deleteAll": "حذف المحدد",
-            "downloadMissingLoras": "تنزيل نماذج LoRA المفقودة",
-            "downloadExamples": "تنزيل صور الأمثلة",
-            "downloadMissingExamples": "تنزيل المفقود",
-            "reprocessExamples": "إعادة معالجة الكل",
             "clear": "مسح التحديد",
             "skipMetadataRefreshCount": "تخطي (النماذج: {count})",
             "resumeMetadataRefreshCount": "استئناف (النماذج: {count})",
@@ -1613,8 +1596,6 @@
         "bulk": {
             "noSelection": "لم يتم تحديد أي Wildcard",
             "activationSection": "التفعيل",
-            "activateAll": "تفعيل المحدد",
-            "deactivateAll": "تعطيل المحدد",
             "updating": "جارٍ تحديث موارد Wildcard: {count}...",
             "activated": "تم تفعيل موارد Wildcard: {count}.",
             "deactivated": "تم تعطيل موارد Wildcard: {count}.",
@@ -3853,7 +3834,6 @@
             "availReady": "[TODO: Translate] Ready",
             "hasWorkflowTip": "[TODO: Translate] Contains a ComfyUI workflow",
             "ratingTeen": "[TODO: Translate] Teen",
-            "rematchShort": "[TODO: Translate] Rematch",
             "allLoaded": "[TODO: Translate] All {count} recipes loaded",
             "menu": {
                 "rematch": "[TODO: Translate] Rematch metadata",
@@ -3869,12 +3849,10 @@
                 "delete": "[TODO: Translate] Delete recipe"
             },
             "searchPlaceholder": "[TODO: Translate] Search recipes, tags, prompts",
-            "layout": "[TODO: Translate] Layout",
             "layoutGrid": "[TODO: Translate] Grid",
             "layoutMasonry": "[TODO: Translate] Masonry",
             "scanNewRecipes": "[TODO: Translate] Scan new recipes",
             "rebuildCache": "[TODO: Translate] Rebuild cache",
-            "rematchAllRecipes": "[TODO: Translate] Rematch all recipes",
             "scanningRecipes": "[TODO: Translate] Scanning recipes…",
             "scanDone": "[TODO: Translate] Recipe scan complete",
             "scanFailed": "[TODO: Translate] Scan failed: {message}",
@@ -4286,8 +4264,6 @@
             "unfavoriteDone": "[TODO: Translate] Removed from favorites: {count}",
             "updatesChecked": "[TODO: Translate] Updates found: {count}",
             "deleteCount": "[TODO: Translate] Delete {count} models…",
-            "autoOrganize": "[TODO: Translate] Auto-organize…",
-            "copyAllSyntax": "[TODO: Translate] Copy all syntax",
             "resumeRefresh": "[TODO: Translate] Resume metadata refresh",
             "setBaseModel": "[TODO: Translate] Set base model…",
             "skipRefresh": "[TODO: Translate] Skip metadata refresh",
@@ -4307,7 +4283,6 @@
             "title": "[TODO: Translate] Model actions",
             "metadataRefreshFailed": "[TODO: Translate] Could not refresh metadata",
             "metadataRefreshed": "[TODO: Translate] Metadata refreshed from CivitAI",
-            "refreshMetadata": "[TODO: Translate] Refresh metadata",
             "standaloneShort": "[TODO: Translate] Standalone"
         },
         "detail": {
@@ -4326,6 +4301,7 @@
             "copyHash": "[TODO: Translate] Copy SHA256",
             "copyNegativePrompt": "[TODO: Translate] Copy negative prompt",
             "copyPrompt": "[TODO: Translate] Copy prompt",
+            "createRecipeFromExample": "[TODO: Translate] Create as Recipe",
             "currentPreview": "[TODO: Translate] Current preview",
             "customCount": "[TODO: Translate] {count} custom",
             "deleteBody": "[TODO: Translate] {name} will be removed from this model's gallery and deleted from the example images folder. This can't be undone.",
@@ -4400,6 +4376,7 @@
             "pathCopied": "[TODO: Translate] File path copied to clipboard.",
             "mainGraph": "[TODO: Translate] Main graph",
             "previewBadge": "[TODO: Translate] PREVIEW",
+            "recipeAlreadyImported": "[TODO: Translate] Recipe imported",
             "previousExample": "[TODO: Translate] Previous example",
             "previousModel": "[TODO: Translate] Previous model",
             "promptCopied": "[TODO: Translate] Prompt copied to clipboard.",
@@ -4507,6 +4484,40 @@
             "unavailableStandalone": "[TODO: Translate] Unavailable in standalone mode",
             "sendingImage": "[TODO: Translate] Sending…"
         },
+        "logs": {
+            "title": "[TODO: Translate] Logs",
+            "subtitle": "[TODO: Translate] Runtime logs from LoRA Manager for the current server session. Useful for tracking down why bulk operations skip or fail items.",
+            "levelAll": "[TODO: Translate] All",
+            "levelInfo": "[TODO: Translate] Info+",
+            "levelWarning": "[TODO: Translate] Warn+",
+            "levelError": "[TODO: Translate] Errors",
+            "levelFilterLabel": "[TODO: Translate] Minimum log level",
+            "searchPlaceholder": "[TODO: Translate] Filter by message, model path, or source…",
+            "searchLabel": "[TODO: Translate] Filter logs",
+            "live": "[TODO: Translate] Live",
+            "paused": "[TODO: Translate] Paused",
+            "pausePolling": "[TODO: Translate] Pause live updates",
+            "resumePolling": "[TODO: Translate] Resume live updates",
+            "follow": "[TODO: Translate] Auto-scroll",
+            "followHint": "[TODO: Translate] Keep scrolled to the newest log entry",
+            "refresh": "[TODO: Translate] Refresh",
+            "clearView": "[TODO: Translate] Clear view",
+            "clearViewHint": "[TODO: Translate] Hide current entries in this view; server log buffer is unchanged",
+            "copy": "[TODO: Translate] Copy",
+            "copied": "[TODO: Translate] Copied",
+            "exportLog": "[TODO: Translate] Download .log",
+            "exporting": "[TODO: Translate] Exporting…",
+            "showingCount": "[TODO: Translate] Showing {shown} entries",
+            "bufferedCount": "[TODO: Translate] {total} buffered (capacity {capacity})",
+            "emptyTitle": "[TODO: Translate] No log entries match",
+            "emptyBody": "[TODO: Translate] Run an operation such as a filename template rename, auto-organize, or metadata fetch. Failures and skipped items will be recorded here.",
+            "loadError": "[TODO: Translate] Could not load logs",
+            "retry": "[TODO: Translate] Retry",
+            "exportEmpty": "[TODO: Translate] There are no log entries to export.",
+            "exportFailed": "[TODO: Translate] Could not download logs: {message}",
+            "copyFailed": "[TODO: Translate] Could not access the clipboard",
+            "scrollToBottom": "[TODO: Translate] Scroll to latest"
+        },
         "tasks": {
             "pausedExamples": "[TODO: Translate] Paused example downloads",
             "resumingExamples": "[TODO: Translate] Resuming example downloads…",
@@ -4573,9 +4584,7 @@
         "examples": {
             "syncStartFailed": "[TODO: Translate] Could not start example images sync",
             "forceStarted": "[TODO: Translate] Forced example images sync started",
-            "missingStarted": "[TODO: Translate] Missing example images sync started",
-            "downloadMissingAll": "[TODO: Translate] Download missing examples (all)",
-            "forceRedownload": "[TODO: Translate] Force re-download examples"
+            "missingStarted": "[TODO: Translate] Missing example images sync started"
         },
         "download": {
             "selectAtLeastOneFile": "[TODO: Translate] Select at least one file",
@@ -4656,7 +4665,6 @@
             "gateNewGate": "[TODO: Translate] Versions entered early access / paid gating: {count}",
             "gateBecameFree": "[TODO: Translate] Versions became free: {count}",
             "showUpdates": "[TODO: Translate] Show updates",
-            "checkAll": "[TODO: Translate] Check updates for all",
             "moreActions": "[TODO: Translate] More update actions",
             "onlyShow": "[TODO: Translate] Only show updates",
             "checkAllShort": "[TODO: Translate] Check for updates…",

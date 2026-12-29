@@ -465,6 +465,7 @@ onBeforeUnmount(() => {
       <LoaderCircle
         v-if="loading || saving"
         :size="14"
+        :stroke-width="1.8"
         class="lm-creator-spinner"
         aria-hidden="true"
         data-testid="creator-picker-spinner"
@@ -477,7 +478,7 @@ onBeforeUnmount(() => {
       class="lm-creator-error"
       data-testid="creator-picker-error"
     >
-      <TriangleAlert :size="13" aria-hidden="true" />
+      <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
       <span>{{ saveError }}</span>
     </p>
 
@@ -498,7 +499,7 @@ onBeforeUnmount(() => {
           data-testid="detail-creator-remove"
           @click.stop="removeCreator"
         >
-          <Trash2 :size="12" :stroke-width="1.8" aria-hidden="true" />
+          <Trash2 :size="12" :stroke-width="2" aria-hidden="true" />
         </button>
       </span>
     </div>
@@ -517,7 +518,7 @@ onBeforeUnmount(() => {
           @mouseenter="setActive(index, false)"
           @click="selectOption(option)"
         >
-          <span class="lm-creator-create-icon" aria-hidden="true"><Plus :size="13" :stroke-width="2" /></span>
+          <span class="lm-creator-create-icon" aria-hidden="true"><Plus :size="14" :stroke-width="1.8" /></span>
           <span class="lm-creator-create-label">{{ createLabelParts(option.name)[0] }}<strong>{{ option.name }}</strong>{{ createLabelParts(option.name)[1] }}</span>
         </div>
         <div
@@ -549,17 +550,17 @@ onBeforeUnmount(() => {
             </template>
             <template v-else>{{ option.creator.username }}</template>
           </span>
-          <Check v-if="isCurrentUsername(option.creator.username)" :size="13" class="lm-creator-check" aria-hidden="true" />
+          <Check v-if="isCurrentUsername(option.creator.username)" :size="14" :stroke-width="1.8" class="lm-creator-check" aria-hidden="true" />
           <span class="lm-creator-count">{{ modelCountLabel(Number(option.creator.model_count) || 0) }}</span>
         </div>
       </template>
 
       <div v-if="loading && !creators.length" class="lm-creator-empty" role="presentation" data-testid="creator-picker-loading">
-        <LoaderCircle :size="14" class="lm-creator-spinner" aria-hidden="true" />
+        <LoaderCircle :size="14" :stroke-width="1.8" class="lm-creator-spinner" aria-hidden="true" />
         <span>{{ t('modals.model.metadata.creatorLoading', {}) }}</span>
       </div>
       <div v-else-if="!creators.length && loadError" class="lm-creator-empty" role="presentation" data-testid="creator-picker-load-error">
-        <TriangleAlert :size="14" aria-hidden="true" />
+        <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ t('modals.model.metadata.creatorLoadFailed', {}) }}</span>
       </div>
       <div v-else-if="!creators.length && cleanQuery" class="lm-creator-empty" role="presentation" data-testid="creator-picker-no-match">

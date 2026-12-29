@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
             class="grid size-10 shrink-0 place-items-center rounded-xl border border-danger/40 bg-danger/10 text-danger"
             aria-hidden="true"
           >
-            <Trash2 :size="18" :stroke-width="1.7" />
+            <Trash2 :size="20" :stroke-width="1.8" />
           </span>
           <h2
             id="example-delete-title"
@@ -257,8 +257,8 @@ onBeforeUnmount(() => {
           >
             <LoaderCircle
               v-if="busy"
-              :size="13"
-              :stroke-width="1.9"
+              :size="14"
+              :stroke-width="1.8"
               class="animate-spin"
               aria-hidden="true"
             />

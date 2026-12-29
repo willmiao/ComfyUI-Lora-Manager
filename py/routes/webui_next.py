@@ -73,6 +73,8 @@ _THEME_BOOTSTRAP_SCRIPT = """\
       (function() {
         var savedTheme = localStorage.getItem('lora_manager_theme') || 'auto';
         var savedPreset = localStorage.getItem('lora_manager_theme_preset') || 'default';
+        var presetIds = ['default', 'nord', 'midnight', 'monokai', 'dracula', 'solarized', 'terracotta', 'obsidian', 'linen', 'celadon', 'matcha', 'sakura', 'sumi', 'dusk', 'phosphor'];
+        var effectivePreset = presetIds.indexOf(savedPreset) >= 0 ? savedPreset : 'default';
         var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
         if (savedTheme === 'dark' || (savedTheme === 'auto' && prefersDark)) {
@@ -81,8 +83,28 @@ _THEME_BOOTSTRAP_SCRIPT = """\
           document.documentElement.setAttribute('data-theme', 'light');
         }
 
-        if (savedPreset && savedPreset !== 'default') {
-          document.documentElement.setAttribute('data-theme-preset', savedPreset);
+        if (effectivePreset !== 'default') {
+          document.documentElement.setAttribute('data-theme-preset', effectivePreset);
+        } else {
+          document.documentElement.removeAttribute('data-theme-preset');
+        }
+
+        try {
+          var customSeed = localStorage.getItem('lora_manager_custom_accent');
+          var rawCache = localStorage.getItem('lora_manager_custom_accent_derived');
+          if (customSeed && rawCache) {
+            var cache = JSON.parse(rawCache);
+            if (cache.version === 1 && cache.seed === customSeed && cache.preset === effectivePreset) {
+              var tokens = cache[document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'];
+              if (tokens) {
+                Object.keys(tokens).forEach(function(token) {
+                  if (token.indexOf('--lm-') === 0) document.documentElement.style.setProperty(token, tokens[token]);
+                });
+              }
+            }
+          }
+        } catch (e) {
+          /* Ignore malformed local custom accent cache. */
         }
       })();
     </script>"""

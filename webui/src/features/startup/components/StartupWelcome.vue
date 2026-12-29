@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { X } from '@lucide/vue'
+import { ChevronDown, FolderPlus, Moon, Sun, X } from '@lucide/vue'
 import { AVAILABLE_LOCALES, t } from '@/i18n'
 import { saveAppSettings } from '@/api/lora'
 import { validateDirectoryPath } from '@/api/settingsExtras'
@@ -169,7 +169,7 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
           >
             <option v-for="item in AVAILABLE_LOCALES" :key="item.code" :value="item.code">{{ item.nativeName }}</option>
           </select>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--lm-muted)" stroke-width="2" class="pointer-events-none absolute right-2.5 top-[10px]" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-2.5 top-[10px] text-muted" aria-hidden="true" />
         </div>
         <button
           type="button"
@@ -179,7 +179,8 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
           data-testid="startup-theme-toggle"
           @click="ui.setThemeMode(ui.resolvedTheme === 'dark' ? 'light' : 'dark')"
         >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20.9 13.5A8.5 8.5 0 1 1 10.5 3.1a7 7 0 0 0 10.4 10.4Z" /></svg>
+          <Moon v-if="ui.resolvedTheme === 'dark'" :size="16" :stroke-width="1.8" aria-hidden="true" />
+          <Sun v-else :size="16" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
     </header>
@@ -197,7 +198,7 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
               data-testid="startup-edit-roots"
               @click="toggleEditor"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><path d="M12 11v4M10 13h4" /></svg>
+              <FolderPlus :size="14" :stroke-width="1.8" aria-hidden="true" />
               {{ editingRoots ? t('common.actions.done', {}) : t('common.actions.change', {}) }}
             </button>
           </div>
@@ -222,7 +223,7 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
               <div v-for="(p, idx) in rootDraft[activeGroup]" :key="p" class="flex items-center gap-2 px-3 py-1.5">
                 <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink" :title="p">{{ p }}</span>
                 <button type="button" class="grid size-7 place-items-center rounded text-muted hover:text-danger" :aria-label="t('common.actions.remove', {})" @click="removeDraftFolder(idx)">
-                  <X :size="13" />
+                  <X :size="14" :stroke-width="1.8" />
                 </button>
               </div>
             </div>

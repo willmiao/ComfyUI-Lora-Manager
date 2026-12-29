@@ -379,6 +379,10 @@ export function restoreFolderFilter() {
 const CYCLE_ORDER = ['auto', 'light', 'dark'];
 const PRESET_NAMES = ['default', 'nord', 'midnight', 'monokai', 'dracula', 'solarized'];
 
+export function resolveLegacyPreset(preset) {
+  return PRESET_NAMES.includes(preset) ? preset : 'default';
+}
+
 export { CYCLE_ORDER, PRESET_NAMES };
 
 export function initTheme() {
@@ -452,7 +456,7 @@ function applyTheme(theme) {
 }
 
 function applyPreset(preset) {
-  document.documentElement.setAttribute('data-theme-preset', preset);
+  document.documentElement.setAttribute('data-theme-preset', resolveLegacyPreset(preset));
 }
 
 function updateThemeToggleIcons(theme) {

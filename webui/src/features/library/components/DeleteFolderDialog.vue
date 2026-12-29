@@ -518,7 +518,7 @@ async function runConfirm(): Promise<void> {
         <div class="flex flex-none items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div class="min-w-0 space-y-1">
             <div class="flex items-center gap-2">
-              <Trash2 :size="16" class="flex-none text-danger" aria-hidden="true" />
+              <Trash2 :size="16" :stroke-width="1.8" class="flex-none text-danger" aria-hidden="true" />
               <h2 :id="titleId" class="lm-t-h2 font-semibold text-ink">
                 {{ viewState === 'symlink' ? t('sidebar.deleteFolderModal.symlinkTitle', {}) : t('sidebar.deleteFolder', {}) }}
               </h2>
@@ -535,13 +535,13 @@ async function runConfirm(): Promise<void> {
             data-testid="delete-folder-close"
             @click="closeDialog"
           >
-            <X :size="16" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
 
         <div class="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
           <div class="flex items-start gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2.5">
-            <Folder :size="14" class="mt-0.5 flex-none text-muted" aria-hidden="true" />
+            <Folder :size="14" :stroke-width="1.8" class="mt-0.5 flex-none text-muted" aria-hidden="true" />
             <span class="break-words font-mono text-xs leading-relaxed text-ink" data-testid="delete-folder-path">
               <template v-for="(seg, i) in pathSegments" :key="i">
                 {{ seg }}<template v-if="i < pathSegments.length - 1">/<wbr></template>
@@ -662,7 +662,7 @@ async function runConfirm(): Promise<void> {
             data-testid="delete-folder-permanent-warning"
           >
             <div class="flex items-start gap-2 font-semibold">
-              <TriangleAlert :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
+              <TriangleAlert :size="14" :stroke-width="1.8" class="mt-0.5 flex-none" aria-hidden="true" />
               <span>{{ t('webui.folderOps.deleteFolder.permanentTitle', {}) }}</span>
             </div>
             <p class="leading-relaxed">
@@ -759,7 +759,7 @@ async function runConfirm(): Promise<void> {
             data-testid="delete-folder-confirm"
             @click="runConfirm"
           >
-            <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="busy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
             {{ confirmLabel }}
           </button>
         </div>

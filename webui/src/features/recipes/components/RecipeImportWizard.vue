@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import {
+  Check,
   ExternalLink,
   Film,
   FolderOpen,
@@ -530,7 +531,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
               data-testid="import-wizard-close"
               @click="importWizardState.close()"
             >
-              <X :size="18" aria-hidden="true" />
+              <X :size="16" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
 
@@ -543,7 +544,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                   class="flex min-w-0 items-center gap-1.5 text-left"
                   @click="goToVisitedStep(s.key)"
                 >
-                  <span class="flex size-5 flex-none items-center justify-center rounded-full bg-success/15 text-xs text-success">✓</span>
+                      <span class="flex size-5 flex-none items-center justify-center rounded-full bg-success/15 text-success" aria-hidden="true"><Check :size="12" :stroke-width="2" /></span>
                   <span class="hidden whitespace-nowrap text-xs text-ink-soft sm:inline">{{ s.label }}</span>
                 </button>
                 <div v-else class="flex min-w-0 items-center gap-1.5">
@@ -578,7 +579,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                   :title="t('webui.recipes.importWizard.sourceTip', {})"
                 >
                   <button type="button" :class="infoBtnClass" :aria-label="t('webui.recipes.importWizard.sourceInfoAria', {})" :title="t('webui.recipes.importWizard.sourceTip', {})">
-                    <Info :size="14" aria-hidden="true" />
+                    <Info :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </span>
               </div>
@@ -598,11 +599,11 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" :class="hairlineBtnClass" data-testid="import-upload-btn" @click="uploadInputEl?.click()">
-                <Upload :size="14" aria-hidden="true" />
+                <Upload :size="14" :stroke-width="1.8" aria-hidden="true" />
                 <span>{{ t('webui.recipes.importWizard.uploadImages', {}) }}</span>
               </button>
               <button type="button" :class="hairlineBtnClass" data-testid="import-choose-folder-btn" @click="dirDialogInitial = initialFolder; dirDialogOpen = true">
-                <FolderOpen :size="14" aria-hidden="true" />
+                <FolderOpen :size="14" :stroke-width="1.8" aria-hidden="true" />
                 <span>{{ t('webui.recipes.importWizard.chooseFolder', {}) }}</span>
               </button>
               <input ref="uploadInputEl" type="file" multiple accept="image/*,video/*" class="hidden" data-testid="import-upload-input" @change="onFilesPicked" />
@@ -616,7 +617,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
               >
                 <span class="max-w-[220px] truncate">{{ u.file.name }}</span>
                 <button type="button" class="text-muted hover:text-ink" :aria-label="t('common.actions.remove', {})" @click="removeUploaded(u.id)">
-                  <X :size="11" aria-hidden="true" />
+                  <X :size="12" :stroke-width="2" aria-hidden="true" />
                 </button>
               </span>
             </div>
@@ -669,7 +670,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                   <div class="relative h-[74px] w-[56px] flex-none overflow-hidden rounded-lg border border-line bg-surface-2">
                     <img v-if="candidateThumb(c)" :src="candidateThumb(c)" :alt="c.title" class="h-full w-full object-cover" />
                     <div v-else class="grid h-full w-full place-items-center text-muted">
-                      <Film :size="20" aria-hidden="true" />
+                      <Film :size="20" :stroke-width="1.8" aria-hidden="true" />
                     </div>
                   </div>
 
@@ -725,7 +726,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                         :aria-label="t('webui.download.summary.openSource', {})"
                         :title="t('webui.download.summary.openSource', {})"
                       >
-                        <ExternalLink :size="13" aria-hidden="true" />
+                        <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </a>
                     </div>
 
@@ -734,7 +735,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                       <span v-for="tag in c.tags" :key="tag" class="inline-flex items-center gap-1 rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-ink-soft">
                         <span>{{ tag }}</span>
                         <button type="button" class="text-muted hover:text-ink" :aria-label="t('webui.library.removeTagAria', { tag })" @click="c.tags = c.tags.filter((item) => item !== tag)">
-                          <X :size="10" aria-hidden="true" />
+                          <X :size="12" :stroke-width="2" aria-hidden="true" />
                         </button>
                       </span>
                       <input
@@ -824,7 +825,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                   :disabled="!loraRoot"
                   @click="loraNewFolderOpen = !loraNewFolderOpen; loraNewFolderName = ''"
                 >
-                  <Plus :size="12" aria-hidden="true" />
+                  <Plus :size="12" :stroke-width="2" aria-hidden="true" />
                   {{ t('sidebar.createFolder', {}) }}
                 </button>
               </div>

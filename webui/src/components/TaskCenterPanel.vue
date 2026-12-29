@@ -114,7 +114,7 @@ function openWizardFromTaskCenter(): void {
         class="rounded-md p-1 text-ink-soft hover:bg-hover hover:text-ink"
         @click="emit('close')"
       >
-        <X :size="15" />
+        <X :size="16" :stroke-width="1.8" />
       </button>
     </div>
 

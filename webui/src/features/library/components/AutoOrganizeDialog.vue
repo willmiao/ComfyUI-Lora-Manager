@@ -23,7 +23,7 @@ export function summaryCounts(p: AutoOrganizeResultDto | null | undefined): Auto
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CheckCircle2, Ellipsis, FolderOpen, LoaderCircle, RefreshCw, Search, TriangleAlert, X } from '@lucide/vue'
+import { CircleCheck, Ellipsis, FolderOpen, LoaderCircle, RefreshCw, Search, TriangleAlert, X } from '@lucide/vue'
 import { autoOrganizeLoras } from '@/api/lora'
 import { buildMoveViewRows, dirOf, fileNameOf, filenameTokens, normalizeSlashes, type MoveViewRow } from '../autoOrganizePreview'
 import { t } from '@/i18n'
@@ -629,7 +629,7 @@ async function onCopyReport(): Promise<void> {
             data-testid="auto-organize-close"
             @click="closeDialog"
           >
-            <X :size="16" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </header>
 
@@ -654,7 +654,7 @@ async function onCopyReport(): Promise<void> {
             :title="firstIssueRow ? `${firstIssueRow.file || firstIssueRow.model}: ${firstIssueRow.message || firstIssueRow.reasonLabel}` : undefined"
             data-testid="auto-organize-apply-warning"
           >
-            <TriangleAlert :size="14" class="flex-none text-amber" aria-hidden="true" />
+            <TriangleAlert :size="14" :stroke-width="1.8" class="flex-none text-amber" aria-hidden="true" />
             <p class="m-0 min-w-0 flex-1 truncate">
               <span class="font-semibold text-amber">{{ tAo('issuesTab', { count: applyFailureCountValue }, `Issues (${applyFailureCountValue})`) }}</span>
               <template v-if="firstIssueRow"> · {{ firstIssueRow.file || firstIssueRow.model }}: {{ firstIssueRow.message || firstIssueRow.reasonLabel }}</template>
@@ -667,7 +667,7 @@ async function onCopyReport(): Promise<void> {
             class="flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-3.5 py-2.5 text-xs font-medium text-success"
             data-testid="auto-organize-result-summary"
           >
-            <CheckCircle2 :size="15" class="flex-none" aria-hidden="true" />
+            <CircleCheck :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
             <span>{{ tAo('resultCleanBanner', { moved: counts.moved, skipped: counts.skipped }, `Completed: ${counts.moved} moved · ${counts.skipped} skipped`) }}</span>
           </div>
 
@@ -677,7 +677,7 @@ async function onCopyReport(): Promise<void> {
             class="flex flex-col items-center gap-2 rounded-xl border border-line bg-surface px-4 py-10 text-center"
             data-testid="auto-organize-loading"
           >
-            <LoaderCircle :size="22" class="animate-spin text-accent" aria-hidden="true" />
+            <LoaderCircle :size="24" :stroke-width="1.8" class="animate-spin text-accent" aria-hidden="true" />
             <p class="m-0 text-sm font-medium text-ink">{{ tAo('loadingTitle', {}) }}</p>
             <p class="m-0 text-xs text-muted">{{ tAo('loadingMessage', {}) }}</p>
           </div>
@@ -752,7 +752,7 @@ async function onCopyReport(): Promise<void> {
 
                 <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
                   <div class="relative min-w-[160px] flex-1 sm:max-w-xs">
-                    <Search :size="14" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+                    <Search :size="14" :stroke-width="1.8" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
                     <input
                       v-model="searchQuery"
                       type="search"
@@ -770,7 +770,7 @@ async function onCopyReport(): Promise<void> {
                     data-testid="auto-organize-preview"
                     @click="runPreview"
                   >
-                    <RefreshCw :size="14" :class="runningMode === 'preview' ? 'animate-spin' : ''" aria-hidden="true" />
+                    <RefreshCw :size="14" :stroke-width="1.8" :class="runningMode === 'preview' ? 'animate-spin' : ''" aria-hidden="true" />
                   </button>
                   <div ref="menuContainerRef" class="relative flex-none">
                     <button
@@ -783,7 +783,7 @@ async function onCopyReport(): Promise<void> {
                       data-testid="auto-organize-more-menu"
                       @click="menuOpen = !menuOpen"
                     >
-                      <Ellipsis :size="16" aria-hidden="true" />
+                      <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <div
                       v-if="menuOpen"
@@ -812,7 +812,7 @@ async function onCopyReport(): Promise<void> {
                   <code class="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono lm-t-label text-ink">{{ rawTemplateLabel }}</code>
                 </div>
                 <div class="flex min-w-0 max-w-full items-center gap-1.5 lm-t-label" :title="baseDirLabel" data-testid="auto-organize-base-dir">
-                  <FolderOpen :size="13" class="flex-none text-muted" aria-hidden="true" />
+                  <FolderOpen :size="14" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
                   <span class="truncate font-mono">{{ baseDirLabel }}</span>
                 </div>
               </div>
@@ -927,7 +927,7 @@ async function onCopyReport(): Promise<void> {
             data-testid="auto-organize-apply"
             @click="applyResult ? closeDialog() : requestPreviewClose()"
           >
-            <LoaderCircle v-if="running" :size="13" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="running" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
             {{ applyButtonLabel }}
           </button>
         </footer>

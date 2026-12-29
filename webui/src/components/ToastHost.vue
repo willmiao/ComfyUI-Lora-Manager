@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { CheckCircle2, Info, TriangleAlert, X, XCircle } from '@lucide/vue'
+import { CircleCheck, Info, TriangleAlert, X, CircleX } from '@lucide/vue'
 import { useToastStore, type ToastItem } from '@/stores/toasts'
 import { t } from '@/i18n'
 
 const toasts = useToastStore()
 
 const iconFor = {
-  success: CheckCircle2,
-  error: XCircle,
+  success: CircleCheck,
+  error: CircleX,
   warning: TriangleAlert,
   info: Info,
 } as const
@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
           @focusin="toasts.pause(toast.id)"
           @focusout="toasts.resume(toast.id)"
         >
-          <component :is="iconFor[toast.kind]" :size="15" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
+          <component :is="iconFor[toast.kind]" :size="16" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
           <span class="min-w-0 flex-1 lm-t-label text-ink">{{ toast.message }}</span>
           <span class="flex flex-none items-center gap-1.5 self-center">
             <button
@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
             :aria-label="t('webui.toasts.dismissNotification', {})"
             @click="toasts.dismiss(toast.id)"
           >
-            <X :size="13" :stroke-width="1.9" aria-hidden="true" />
+            <X :size="14" :stroke-width="1.8" aria-hidden="true" />
           </button>
           <div
             v-if="toast.fixedDeadline && toast.duration > 0"

@@ -140,7 +140,7 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
     await mountLibrary('/loras?q=alpha')
     ;(document.querySelector('button[aria-label="More actions"]') as HTMLElement).click()
     await settle(10)
-    q('more-excluded-models').click()
+    q('global-menu-global-excluded').click()
     await settle(20)
 
     expect(document.querySelector('[data-testid="excluded-view"]')).not.toBeNull()
@@ -202,7 +202,7 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
     await mountLibrary('/loras')
     ;(document.querySelector('button[aria-label="More actions"]') as HTMLElement).click()
     await settle(10)
-    q('more-duplicates').click()
+    q('global-menu-global-duplicates').click()
     await settle(20)
     expect(router.currentRoute.value.query.view).toBe('duplicates')
 
@@ -246,14 +246,14 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
 
     ;(document.querySelector('button[aria-label="More actions"]') as HTMLElement).click()
     await settle(10)
-    q('more-group-by-model').click()
+    q('global-menu-global-group-by-model').click()
     await settle(30)
     expect(router.currentRoute.value.query.sort).toBe('name:asc')
     expect(readStorage('loras_sort')).toBe('size:desc')
 
     ;(document.querySelector('button[aria-label="More actions"]') as HTMLElement).click()
     await settle(10)
-    q('more-group-by-model').click()
+    q('global-menu-global-group-by-model').click()
     await settle(30)
     expect(router.currentRoute.value.query.sort).toBe('size:desc')
   })
