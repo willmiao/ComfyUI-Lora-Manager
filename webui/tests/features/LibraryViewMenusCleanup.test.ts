@@ -87,8 +87,8 @@ describe('LibraryView More actions menu cleanup', () => {
     document.body.querySelector<HTMLElement>('[aria-label="More actions"]')!.click()
     await settle(10)
 
-    expect(document.body.querySelector('[data-testid="more-group-by-model"]')).not.toBeNull()
-    expect(document.body.querySelector('[data-testid="more-rematch"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="global-menu-global-group-by-model"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="global-menu-global-rematch-recipes"]')).toBeNull()
     expect(document.body.querySelector('[data-testid="more-bulk-toggle"]')).toBeNull()
     expect(document.body.textContent).not.toContain('Copy view link')
   })
@@ -105,7 +105,7 @@ describe('LibraryView More actions menu cleanup', () => {
     const menu = document.body.querySelector('[role="menu"]')!
     expect(menu.textContent).not.toContain('Copy view link')
     expect(document.body.querySelector('[data-testid="more-bulk-toggle"]')).toBeNull()
-    const rematchItem = document.body.querySelector<HTMLElement>('[data-testid="more-rematch"]')!
+    const rematchItem = document.body.querySelector<HTMLElement>('[data-testid="global-menu-global-rematch-recipes"]')!
     expect(rematchItem).not.toBeNull()
 
     vi.useFakeTimers()

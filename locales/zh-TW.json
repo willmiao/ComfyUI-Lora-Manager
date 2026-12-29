@@ -3828,7 +3828,6 @@
             "availReady": "就緒",
             "hasWorkflowTip": "包含 ComfyUI 工作流",
             "ratingTeen": "青少年",
-            "rematchShort": "重新匹配",
             "allLoaded": "已載入全部 {count} 個配方",
             "menu": {
                 "rematch": "重新匹配中繼資料",
@@ -3844,12 +3843,10 @@
                 "delete": "刪除配方"
             },
             "searchPlaceholder": "搜尋配方、標籤、提示詞",
-            "layout": "版面",
             "layoutGrid": "網格",
             "layoutMasonry": "瀑布流",
             "scanNewRecipes": "掃描新配方",
             "rebuildCache": "重建快取",
-            "rematchAllRecipes": "重新匹配所有配方",
             "scanningRecipes": "正在掃描配方...",
             "scanDone": "配方掃描完成",
             "scanFailed": "掃描失敗：{message}",
@@ -4579,9 +4576,7 @@
         "examples": {
             "syncStartFailed": "無法開始範例圖片同步",
             "forceStarted": "已開始強制同步範例圖片",
-            "missingStarted": "已開始同步缺少的範例圖片",
-            "downloadMissingAll": "下載缺少的範例圖片（全部）",
-            "forceRedownload": "強制重新下載範例圖片"
+            "missingStarted": "已開始同步缺少的範例圖片"
         },
         "download": {
             "selectAtLeastOneFile": "請至少選擇一個檔案",
@@ -4662,7 +4657,6 @@
             "gateNewGate": "進入早期存取 / 付費限制的版本：{count}",
             "gateBecameFree": "已變為免費的版本：{count}",
             "showUpdates": "顯示更新",
-            "checkAll": "檢查所有模型的更新",
             "moreActions": "更多更新操作",
             "onlyShow": "僅顯示更新",
             "checkAllShort": "檢查更新...",

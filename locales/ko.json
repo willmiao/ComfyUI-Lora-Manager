@@ -3828,7 +3828,6 @@
             "availReady": "사용 가능",
             "hasWorkflowTip": "ComfyUI 워크플로 포함",
             "ratingTeen": "청소년",
-            "rematchShort": "재매칭",
             "allLoaded": "레시피 {count}개를 모두 불러왔습니다",
             "menu": {
                 "rematch": "메타데이터 재매칭",
@@ -3844,12 +3843,10 @@
                 "delete": "레시피 삭제"
             },
             "searchPlaceholder": "레시피, 태그, 프롬프트 검색",
-            "layout": "레이아웃",
             "layoutGrid": "그리드",
             "layoutMasonry": "메이슨리",
             "scanNewRecipes": "새 레시피 스캔",
             "rebuildCache": "캐시 재구성",
-            "rematchAllRecipes": "모든 레시피 재매칭",
             "scanningRecipes": "레시피 스캔 중...",
             "scanDone": "레시피 스캔 완료",
             "scanFailed": "스캔 실패: {message}",
@@ -4579,9 +4576,7 @@
         "examples": {
             "syncStartFailed": "예시 이미지 동기화를 시작하지 못했습니다",
             "forceStarted": "예시 이미지 강제 동기화 시작됨",
-            "missingStarted": "누락된 예시 이미지 동기화 시작됨",
-            "downloadMissingAll": "누락된 예시 이미지 다운로드(전체)",
-            "forceRedownload": "예시 이미지 강제 재다운로드"
+            "missingStarted": "누락된 예시 이미지 동기화 시작됨"
         },
         "download": {
             "selectAtLeastOneFile": "파일을 하나 이상 선택하세요",
@@ -4662,7 +4657,6 @@
             "gateNewGate": "얼리 액세스 / 유료 전환된 버전: {count}",
             "gateBecameFree": "무료가 된 버전: {count}",
             "showUpdates": "업데이트 표시",
-            "checkAll": "전체 업데이트 확인",
             "moreActions": "추가 업데이트 작업",
             "onlyShow": "업데이트만 표시",
             "checkAllShort": "업데이트 확인...",

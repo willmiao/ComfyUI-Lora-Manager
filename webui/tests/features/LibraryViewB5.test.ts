@@ -201,7 +201,7 @@ describe('Batch 5 LibraryView move feedback and example access dialog', () => {
     await mountLibrary()
     ;(document.querySelector('button[aria-label="More actions"]') as HTMLElement).click()
     await settle(10)
-    q('more-excluded-models').click()
+    q('global-menu-global-excluded').click()
     await settle(25)
     const exCard = document.querySelector<HTMLElement>('[data-testid="excluded-grid"] [data-file-path]') || document.querySelector<HTMLElement>('[data-testid="excluded-card"]')!
     exCard.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 200 }))

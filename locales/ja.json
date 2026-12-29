@@ -3828,7 +3828,6 @@
             "availReady": "使用可能",
             "hasWorkflowTip": "ComfyUI ワークフローを含む",
             "ratingTeen": "ティーン",
-            "rematchShort": "再マッチング",
             "allLoaded": "{count} 件のレシピをすべて読み込みました",
             "menu": {
                 "rematch": "メタデータを再マッチング",
@@ -3844,12 +3843,10 @@
                 "delete": "レシピを削除"
             },
             "searchPlaceholder": "レシピ、タグ、プロンプトを検索",
-            "layout": "レイアウト",
             "layoutGrid": "グリッド",
             "layoutMasonry": "メイソンリー",
             "scanNewRecipes": "新しいレシピをスキャン",
             "rebuildCache": "キャッシュを再構築",
-            "rematchAllRecipes": "すべてのレシピを再マッチング",
             "scanningRecipes": "レシピをスキャン中...",
             "scanDone": "レシピのスキャンが完了しました",
             "scanFailed": "スキャンに失敗しました：{message}",
@@ -4579,9 +4576,7 @@
         "examples": {
             "syncStartFailed": "例画像の同期を開始できませんでした",
             "forceStarted": "例画像の強制同期を開始しました",
-            "missingStarted": "不足している例画像の同期を開始しました",
-            "downloadMissingAll": "不足している例画像をダウンロード（すべて）",
-            "forceRedownload": "例画像を強制的に再ダウンロード"
+            "missingStarted": "不足している例画像の同期を開始しました"
         },
         "download": {
             "selectAtLeastOneFile": "ファイルを 1 つ以上選択してください",
@@ -4662,7 +4657,6 @@
             "gateNewGate": "早期アクセス / 有料制限に入ったバージョン：{count}",
             "gateBecameFree": "無料になったバージョン：{count}",
             "showUpdates": "更新を表示",
-            "checkAll": "すべての更新を確認",
             "moreActions": "その他の更新操作",
             "onlyShow": "更新のみ表示",
             "checkAllShort": "更新を確認...",

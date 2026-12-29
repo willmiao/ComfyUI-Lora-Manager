@@ -3828,7 +3828,6 @@
             "availReady": "Bereit",
             "hasWorkflowTip": "Enthält einen ComfyUI-Workflow",
             "ratingTeen": "Jugendlich",
-            "rematchShort": "Neu zuordnen",
             "allLoaded": "Alle {count} Rezepte geladen",
             "menu": {
                 "rematch": "Metadaten neu zuordnen",
@@ -3844,12 +3843,10 @@
                 "delete": "Rezept löschen"
             },
             "searchPlaceholder": "Rezepte, Tags, Prompts durchsuchen",
-            "layout": "Layout",
             "layoutGrid": "Raster",
             "layoutMasonry": "Masonry",
             "scanNewRecipes": "Neue Rezepte scannen",
             "rebuildCache": "Cache neu aufbauen",
-            "rematchAllRecipes": "Alle Rezepte neu zuordnen",
             "scanningRecipes": "Rezepte werden gescannt...",
             "scanDone": "Rezeptscan abgeschlossen",
             "scanFailed": "Scan fehlgeschlagen: {message}",
@@ -4579,9 +4576,7 @@
         "examples": {
             "syncStartFailed": "Synchronisierung der Beispielbilder konnte nicht gestartet werden",
             "forceStarted": "Erzwungene Synchronisierung der Beispielbilder gestartet",
-            "missingStarted": "Synchronisierung fehlender Beispielbilder gestartet",
-            "downloadMissingAll": "Fehlende Beispielbilder herunterladen (alle)",
-            "forceRedownload": "Erneutes Herunterladen der Beispielbilder erzwingen"
+            "missingStarted": "Synchronisierung fehlender Beispielbilder gestartet"
         },
         "download": {
             "selectAtLeastOneFile": "Mindestens eine Datei auswählen",
@@ -4662,7 +4657,6 @@
             "gateNewGate": "Versionen mit neuem Early-Access- oder Bezahlzugang: {count}",
             "gateBecameFree": "Versionen jetzt kostenlos: {count}",
             "showUpdates": "Updates anzeigen",
-            "checkAll": "Updates für alle prüfen",
             "moreActions": "Weitere Update-Aktionen",
             "onlyShow": "Nur Updates anzeigen",
             "checkAllShort": "Nach Updates suchen...",

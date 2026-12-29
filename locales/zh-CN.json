@@ -3828,7 +3828,6 @@
             "availReady": "可直接使用",
             "hasWorkflowTip": "包含 ComfyUI 工作流",
             "ratingTeen": "青少年",
-            "rematchShort": "重新匹配",
             "allLoaded": "已加载全部 {count} 个配方",
             "menu": {
                 "rematch": "重新匹配元数据",
@@ -3844,12 +3843,10 @@
                 "delete": "删除配方"
             },
             "searchPlaceholder": "搜索配方、标签、提示词",
-            "layout": "布局",
             "layoutGrid": "网格",
             "layoutMasonry": "瀑布流",
             "scanNewRecipes": "扫描新配方",
             "rebuildCache": "重建缓存",
-            "rematchAllRecipes": "重新匹配所有配方",
             "scanningRecipes": "正在扫描配方...",
             "scanDone": "配方扫描完成",
             "scanFailed": "扫描失败：{message}",
@@ -4579,9 +4576,7 @@
         "examples": {
             "syncStartFailed": "无法开始示例图片同步",
             "forceStarted": "已开始强制示例图片同步",
-            "missingStarted": "已开始缺失示例图片同步",
-            "downloadMissingAll": "下载缺失的示例（全部）",
-            "forceRedownload": "强制重新下载示例"
+            "missingStarted": "已开始缺失示例图片同步"
         },
         "download": {
             "selectAtLeastOneFile": "至少选择一个文件",
@@ -4662,7 +4657,6 @@
             "gateNewGate": "进入抢先体验 / 付费限制的版本：{count} 个",
             "gateBecameFree": "已变为免费的版本：{count} 个",
             "showUpdates": "显示更新",
-            "checkAll": "检查所有更新",
             "moreActions": "更多更新操作",
             "onlyShow": "仅显示更新",
             "checkAllShort": "检查更新...",

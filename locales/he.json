@@ -3828,7 +3828,6 @@
             "availReady": "[TODO: Translate] Ready",
             "hasWorkflowTip": "[TODO: Translate] Contains a ComfyUI workflow",
             "ratingTeen": "[TODO: Translate] Teen",
-            "rematchShort": "[TODO: Translate] Rematch",
             "allLoaded": "[TODO: Translate] All {count} recipes loaded",
             "menu": {
                 "rematch": "[TODO: Translate] Rematch metadata",
@@ -3844,12 +3843,10 @@
                 "delete": "[TODO: Translate] Delete recipe"
             },
             "searchPlaceholder": "[TODO: Translate] Search recipes, tags, prompts",
-            "layout": "[TODO: Translate] Layout",
             "layoutGrid": "[TODO: Translate] Grid",
             "layoutMasonry": "[TODO: Translate] Masonry",
             "scanNewRecipes": "[TODO: Translate] Scan new recipes",
             "rebuildCache": "[TODO: Translate] Rebuild cache",
-            "rematchAllRecipes": "[TODO: Translate] Rematch all recipes",
             "scanningRecipes": "[TODO: Translate] Scanning recipes…",
             "scanDone": "[TODO: Translate] Recipe scan complete",
             "scanFailed": "[TODO: Translate] Scan failed: {message}",
@@ -4579,9 +4576,7 @@
         "examples": {
             "syncStartFailed": "[TODO: Translate] Could not start example images sync",
             "forceStarted": "[TODO: Translate] Forced example images sync started",
-            "missingStarted": "[TODO: Translate] Missing example images sync started",
-            "downloadMissingAll": "[TODO: Translate] Download missing examples (all)",
-            "forceRedownload": "[TODO: Translate] Force re-download examples"
+            "missingStarted": "[TODO: Translate] Missing example images sync started"
         },
         "download": {
             "selectAtLeastOneFile": "[TODO: Translate] Select at least one file",
@@ -4662,7 +4657,6 @@
             "gateNewGate": "[TODO: Translate] Versions entered early access / paid gating: {count}",
             "gateBecameFree": "[TODO: Translate] Versions became free: {count}",
             "showUpdates": "[TODO: Translate] Show updates",
-            "checkAll": "[TODO: Translate] Check updates for all",
             "moreActions": "[TODO: Translate] More update actions",
             "onlyShow": "[TODO: Translate] Only show updates",
             "checkAllShort": "[TODO: Translate] Check for updates…",

@@ -731,7 +731,19 @@ const cardMenu = ref<{ filePath: string; x: number; y: number } | null>(null)
 const globalMenu = ref<{ x: number; y: number } | null>(null)
 const filenameDialogScope = ref<string[] | null>(null)
 
+const GLOBAL_MENU_WIDTH = 280
 function closeGlobalMenu(): void { globalMenu.value = null }
+
+function openGlobalMenuFromTrigger(event: MouseEvent): void {
+  const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  const rect = trigger?.getBoundingClientRect()
+  closeCardMenu()
+  closeBulkMenu()
+  globalMenu.value = {
+    x: rect ? rect.right - GLOBAL_MENU_WIDTH : window.innerWidth / 2,
+    y: rect ? rect.bottom + 6 : 120,
+  }
+}
 
 
 const moreItemClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:opacity-50'
@@ -852,15 +864,21 @@ async function onEnableFeature(): Promise<void> {
 
 const globalMenuItems = computed<ContextMenuActionItem[]>(() => {
   if (isRecipeLibrary.value) {
-    return [
-      {
+    const items: ContextMenuActionItem[] = []
+    if (!excludedMode.value && !duplicatesMode.value) {
+      items.push({
         id: 'global-rematch-recipes',
         label: t('globalContextMenu.rematchRecipes.label', {}),
         group: 0,
         icon: Link2,
         disabled: rematchAllBusy.value,
-      },
-    ]
+      })
+    }
+    items.push(
+      { id: 'global-recipe-layout-grid', label: t('webui.recipes.layoutGrid', {}), group: 1, checked: recipeLayout.value === 'grid' },
+      { id: 'global-recipe-layout-masonry', label: t('webui.recipes.layoutMasonry', {}), group: 1, checked: recipeLayout.value === 'masonry' },
+    )
+    return items
   }
   const allItems: ContextMenuActionItem[] = [
     {
@@ -884,6 +902,7 @@ const globalMenuItems = computed<ContextMenuActionItem[]>(() => {
     { id: 'global-group-by-model', label: t('globalContextMenu.groupByModel.label', {}), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
   ]
   return allItems.filter((item) => {
+    if (item.id === 'global-excluded' && excludedMode.value) return false
     if (item.id === 'global-apply-template' && !profile.supportsFilenameTemplate) return false
     if ((item.id === 'global-examples' || item.id === 'global-cleanup-folders') && !profile.supportsExamples) return false
     if (item.id === 'global-excluded' && !profile.supportsExclude) return false
@@ -915,6 +934,8 @@ function onGlobalMenuSelect(id: string): void {
   closeGlobalMenu()
   switch (id) {
     case 'global-rematch-recipes': void onRematchAllRecipes(); break
+    case 'global-recipe-layout-grid': setRecipeLayout('grid'); break
+    case 'global-recipe-layout-masonry': setRecipeLayout('masonry'); break
     case 'global-check-updates': void runCheckUpdatesAll(); break
     case 'global-group-by-model': void toggleGroupByModel(); break
     case 'global-excluded': enterExcludedView(); break
@@ -1020,7 +1041,6 @@ function onGridContextMenu(event: MouseEvent): void {
     if (target?.closest('button, a, [role="dialog"], [role="menu"]')) return
     closeCardMenu()
     closeBulkMenu()
-    if (excludedMode.value || duplicatesMode.value) return
     // Global context menu on blank grid background (Board 16 / F07 M1)
     globalMenu.value = { x: event.clientX, y: event.clientY }
     return
@@ -4105,12 +4125,6 @@ const {
   onCloseAutoFocus: onRefreshMenuCloseAutoFocus,
 } = useTriggerFocusRestore()
 const {
-  triggerEl: moreMenuTriggerEl,
-  onTriggerKeydown: onMoreMenuTriggerKeydown,
-  onTriggerPointerdown: onMoreMenuTriggerPointerdown,
-  onCloseAutoFocus: onMoreMenuCloseAutoFocus,
-} = useTriggerFocusRestore()
-const {
   triggerEl: modelTypeMenuTriggerEl,
   onTriggerKeydown: onModelTypeMenuTriggerKeydown,
   onTriggerPointerdown: onModelTypeMenuTriggerPointerdown,
@@ -4741,148 +4755,18 @@ function clearFilters(): void {
                 <SquareCheck :size="14" :stroke-width="1.8" aria-hidden="true" />
               </button>
 
-              <DropdownMenuRoot>
-                <DropdownMenuTrigger as-child>
-                  <button
-                    ref="moreMenuTriggerEl"
-                    type="button"
-                    @keydown="onMoreMenuTriggerKeydown"
-                    @pointerdown="onMoreMenuTriggerPointerdown"
-                    class="grid size-8 place-items-center rounded-lg border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-                    :aria-label="t('webui.library.moreActions', {})"
-                    :title="t('webui.library.moreActions', {})"
-                  >
-                    <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuContent
-                    align="end"
-                    :side-offset="8"
-                    :collision-padding="10"
-                    class="z-[70] min-w-[236px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
-                    @close-auto-focus="onMoreMenuCloseAutoFocus"
-                  >
-                    <template v-if="isRecipeLibrary">
-                      <DropdownMenuItem
-                        v-if="!excludedMode && !duplicatesMode"
-                        :class="moreItemClass"
-                        :disabled="rematchAllBusy"
-                        :title="t('webui.recipes.rematchAllRecipes', {})"
-                        data-testid="more-rematch"
-                        @select="onRematchAllRecipes"
-                      >
-                        <LoaderCircle v-if="rematchAllBusy" :size="14" :stroke-width="1.8" class="flex-none animate-spin text-subtle" aria-hidden="true" />
-                        <RefreshCw v-else :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                        <span class="flex-1">{{ t('webui.recipes.rematchShort', {}) }}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-label font-medium text-subtle">{{ t('webui.recipes.layout', {}) }}</DropdownMenuLabel>
-                      <DropdownMenuRadioGroup :model-value="recipeLayout" @update:model-value="setRecipeLayout">
-                        <DropdownMenuRadioItem value="grid" :class="moreItemClass" data-testid="recipes-layout-grid">
-                          <span class="flex-1">{{ t('webui.recipes.layoutGrid', {}) }}</span>
-                          <Check v-if="recipeLayout === 'grid'" :size="14" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
-                        </DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="masonry" :class="moreItemClass" data-testid="recipes-layout-masonry">
-                          <span class="flex-1">{{ t('webui.recipes.layoutMasonry', {}) }}</span>
-                          <Check v-if="recipeLayout === 'masonry'" :size="14" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
-                        </DropdownMenuRadioItem>
-                      </DropdownMenuRadioGroup>
-                    </template>
-                    <template v-if="!isRecipeLibrary">
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      :aria-checked="Boolean(ui.settings.group_by_model)"
-                      data-testid="more-group-by-model"
-                      @select="toggleGroupByModel"
-                    >
-                      <Layers :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('globalContextMenu.groupByModel.label', {}) }}</span>
-                      <Check v-if="ui.settings.group_by_model" :size="14" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
-                    </DropdownMenuItem>
-
-                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-auto-organize"
-                      @select="openAutoOrganizeModal([])"
-                    >
-                      <FolderTree :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.autoOrganize.title', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      :disabled="cleanupFoldersBusy"
-                      data-testid="more-cleanup-example-folders"
-                      @select="onCleanupExampleFolders"
-                    >
-                      <FolderOpen :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1 truncate">{{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}) : t('webui.cleanupExamples.menuItem', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-examples-missing"
-                      @select="onGlobalExampleSync(false)"
-                    >
-                      <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.examples.downloadMissingAll', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-examples-force"
-                      @select="onGlobalExampleSync(true)"
-                    >
-                      <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.examples.forceRedownload', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-fetch-licenses"
-                      @select="onFetchMissingLicenses"
-                    >
-                      <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('globalContextMenu.fetchMissingLicenses.label', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-check-updates-all"
-                      @select="runCheckUpdatesAll()"
-                    >
-                      <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.updates.checkAll', {}) }}</span>
-                    </DropdownMenuItem>
-
-                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                    <DropdownMenuItem
-                      v-if="!excludedMode"
-                      :class="moreItemClass"
-                      data-testid="more-excluded-models"
-                      @select="enterExcludedView"
-                    >
-                      <EyeOff :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.excluded.menuItem', {}) }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-duplicates"
-                      @select="enterDuplicatesMode"
-                    >
-                      <Files :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('loras.controls.duplicates.title', {}) }}</span>
-                    </DropdownMenuItem>
-                    </template>
-                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      data-testid="more-doctor"
-                      @select="ui.openDoctor()"
-                    >
-                      <Stethoscope :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.settings.doctorTitle', {}) }}</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenuPortal>
-              </DropdownMenuRoot>
+              <button
+                type="button"
+                class="grid size-8 place-items-center rounded-lg border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                :aria-label="t('webui.library.moreActions', {})"
+                aria-haspopup="menu"
+                :aria-expanded="Boolean(globalMenu)"
+                :title="t('webui.library.moreActions', {})"
+                data-testid="toolbar-more-menu"
+                @click="openGlobalMenuFromTrigger"
+              >
+                <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
@@ -5546,7 +5430,7 @@ function clearFilters(): void {
       :items="globalMenuItems"
       menu-test-id="global-context-menu"
       test-id-prefix="global-menu"
-      :width="248"
+      :width="GLOBAL_MENU_WIDTH"
       @select="onGlobalMenuSelect"
       @close="closeGlobalMenu"
     />

@@ -3828,7 +3828,6 @@
             "availReady": "Prêt",
             "hasWorkflowTip": "Contient un workflow ComfyUI",
             "ratingTeen": "Adolescent",
-            "rematchShort": "Réassocier",
             "allLoaded": "Toutes les {count} Recipes chargées",
             "menu": {
                 "rematch": "Réassocier les métadonnées",
@@ -3844,12 +3843,10 @@
                 "delete": "Supprimer la Recipe"
             },
             "searchPlaceholder": "Rechercher des Recipes, tags, prompts",
-            "layout": "Disposition",
             "layoutGrid": "Grille",
             "layoutMasonry": "Masonry",
             "scanNewRecipes": "Analyser les nouvelles Recipes",
             "rebuildCache": "Reconstruire le cache",
-            "rematchAllRecipes": "Réassocier toutes les Recipes",
             "scanningRecipes": "Analyse des Recipes...",
             "scanDone": "Analyse des Recipes terminée",
             "scanFailed": "Échec de l’analyse : {message}",
@@ -4579,9 +4576,7 @@
         "examples": {
             "syncStartFailed": "Impossible de démarrer la synchronisation des images d’exemple",
             "forceStarted": "Synchronisation forcée des images d’exemple démarrée",
-            "missingStarted": "Synchronisation des images d’exemple manquantes démarrée",
-            "downloadMissingAll": "Télécharger les images d’exemple manquantes (toutes)",
-            "forceRedownload": "Forcer le retéléchargement des images d’exemple"
+            "missingStarted": "Synchronisation des images d’exemple manquantes démarrée"
         },
         "download": {
             "selectAtLeastOneFile": "Sélectionnez au moins un fichier",
@@ -4662,7 +4657,6 @@
             "gateNewGate": "Versions passées en accès anticipé / payant : {count}",
             "gateBecameFree": "Versions devenues gratuites : {count}",
             "showUpdates": "Afficher les mises à jour",
-            "checkAll": "Vérifier les mises à jour pour tous",
             "moreActions": "Plus d’actions de mise à jour",
             "onlyShow": "Afficher uniquement les mises à jour",
             "checkAllShort": "Vérifier les mises à jour...",

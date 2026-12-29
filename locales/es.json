@@ -3828,7 +3828,6 @@
             "availReady": "Disponible",
             "hasWorkflowTip": "Contiene un workflow de ComfyUI",
             "ratingTeen": "Adolescente",
-            "rematchShort": "Reasociar",
             "allLoaded": "Todas las recetas cargadas ({count})",
             "menu": {
                 "rematch": "Reasociar metadatos",
@@ -3844,12 +3843,10 @@
                 "delete": "Eliminar receta"
             },
             "searchPlaceholder": "Buscar recetas, etiquetas, prompts",
-            "layout": "Diseño",
             "layoutGrid": "Cuadrícula",
             "layoutMasonry": "Masonry",
             "scanNewRecipes": "Escanear recetas nuevas",
             "rebuildCache": "Reconstruir caché",
-            "rematchAllRecipes": "Reasociar todas las recetas",
             "scanningRecipes": "Escaneando recetas...",
             "scanDone": "Escaneo de recetas completado",
             "scanFailed": "Falló el escaneo: {message}",
@@ -4579,9 +4576,7 @@
         "examples": {
             "syncStartFailed": "No se pudo iniciar la sincronización de imágenes de ejemplo",
             "forceStarted": "Se inició la sincronización forzada de imágenes de ejemplo",
-            "missingStarted": "Se inició la sincronización de imágenes de ejemplo faltantes",
-            "downloadMissingAll": "Descargar ejemplos faltantes (todos)",
-            "forceRedownload": "Forzar nueva descarga de ejemplos"
+            "missingStarted": "Se inició la sincronización de imágenes de ejemplo faltantes"
         },
         "download": {
             "selectAtLeastOneFile": "Selecciona al menos un archivo",
@@ -4662,7 +4657,6 @@
             "gateNewGate": "Versiones que entraron en acceso anticipado / pago: {count}",
             "gateBecameFree": "Versiones que pasaron a ser gratuitas: {count}",
             "showUpdates": "Mostrar actualizaciones",
-            "checkAll": "Comprobar actualizaciones de todos",
             "moreActions": "Más acciones de actualización",
             "onlyShow": "Mostrar solo actualizaciones",
             "checkAllShort": "Comprobar actualizaciones...",

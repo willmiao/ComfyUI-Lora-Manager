@@ -3828,7 +3828,6 @@
       "availReady": "Ready",
       "hasWorkflowTip": "Contains a ComfyUI workflow",
       "ratingTeen": "Teen",
-      "rematchShort": "Rematch",
       "allLoaded": "All {count} recipes loaded",
       "menu": {
         "rematch": "Rematch metadata",
@@ -3844,12 +3843,10 @@
         "delete": "Delete recipe"
       },
       "searchPlaceholder": "Search recipes, tags, prompts",
-      "layout": "Layout",
       "layoutGrid": "Grid",
       "layoutMasonry": "Masonry",
       "scanNewRecipes": "Scan new recipes",
       "rebuildCache": "Rebuild cache",
-      "rematchAllRecipes": "Rematch all recipes",
       "scanningRecipes": "Scanning recipes…",
       "scanDone": "Recipe scan complete",
       "scanFailed": "Scan failed: {message}",
@@ -4579,9 +4576,7 @@
     "examples": {
       "syncStartFailed": "Could not start example images sync",
       "forceStarted": "Forced example images sync started",
-      "missingStarted": "Missing example images sync started",
-      "downloadMissingAll": "Download missing examples (all)",
-      "forceRedownload": "Force re-download examples"
+      "missingStarted": "Missing example images sync started"
     },
     "download": {
       "selectAtLeastOneFile": "Select at least one file",
@@ -4662,7 +4657,6 @@
       "gateNewGate": "Versions entered early access / paid gating: {count}",
       "gateBecameFree": "Versions became free: {count}",
       "showUpdates": "Show updates",
-      "checkAll": "Check updates for all",
       "moreActions": "More update actions",
       "onlyShow": "Only show updates",
       "checkAllShort": "Check for updates…",
