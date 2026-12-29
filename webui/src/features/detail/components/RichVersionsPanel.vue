@@ -25,7 +25,7 @@ import { useTaskStore } from '@/stores/tasks'
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 import { isVideoPreviewUrl } from '@/lib/media'
-import { formatFileSize } from '@/lib/format'
+import { formatFileSize, formatIsoDate as formatDate } from '@/lib/format'
 import { buildCivitaiVersionUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import type { DownloadDestinationChoice } from '@/features/download/downloadWizard'
 
@@ -235,14 +235,6 @@ watch(
 function formatSize(bytes?: number | null): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes <= 0) return ''
   return formatFileSize(bytes)
-}
-
-function formatDate(value?: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function inlineFor(v: UpdateVersionItem): InlineVersionDownloadState | null {

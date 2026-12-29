@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { formatCompactCount, formatCount, formatCountTitle } from '@/lib/format'
+import { formatCompactCount, formatCount, formatCountTitle, formatDate, formatIsoDate } from '@/lib/format'
 import { setI18nMessagesForTests } from '@/i18n'
 
 beforeEach(() => {
@@ -27,5 +27,17 @@ describe('formatCompactCount / formatCountTitle (classic parity)', () => {
   it('formatCount stays exact while formatCountTitle includes exact formatted value', () => {
     expect(formatCount(199_876, 'en-US')).toBe('199,876')
     expect(formatCountTitle('Anima/anime', 199_876, 'en-US')).toBe('Anima/anime — 199,876 models')
+  })
+})
+
+describe('date formatting follows the active UI locale', () => {
+  it('formats both unix timestamps and ISO strings with i18nState.locale rather than OS locale', () => {
+    setI18nMessagesForTests('en', {})
+    expect(formatIsoDate('2025-03-04T12:00:00.000Z')).toContain('Mar')
+    expect(formatDate(Math.floor(Date.parse('2025-03-04T12:00:00.000Z') / 1000))).toContain('Mar')
+
+    setI18nMessagesForTests('zh-CN', {})
+    expect(formatIsoDate('2025-03-04T12:00:00.000Z')).toContain('3月')
+    expect(formatDate(Math.floor(Date.parse('2025-03-04T12:00:00.000Z') / 1000))).toContain('3月')
   })
 })
