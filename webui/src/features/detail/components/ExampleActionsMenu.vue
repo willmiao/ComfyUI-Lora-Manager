@@ -2,11 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowLeft,
+  BookOpen,
   Check,
   ChevronRight,
   Copy,
   ExternalLink,
   Image as ImageIcon,
+  LoaderCircle,
   Send,
   Shield,
   Trash2,
@@ -40,6 +42,9 @@ const props = withDefaults(
     isPreviewSource?: boolean
     canManage?: boolean
     canSendImage?: boolean
+    canCreateRecipe?: boolean
+    createRecipeImported?: boolean
+    createRecipeBusy?: boolean
     initialView?: 'actions' | 'rating'
     /** Open directly on a standalone Content rating view (e.g. for the cover preview). */
     ratingOnly?: boolean
@@ -51,6 +56,9 @@ const props = withDefaults(
     isPreviewSource: false,
     canManage: false,
     canSendImage: false,
+    canCreateRecipe: false,
+    createRecipeImported: false,
+    createRecipeBusy: false,
     initialView: 'actions',
     ratingOnly: false,
     targetKey: '',
@@ -64,6 +72,7 @@ const emit = defineEmits<{
   'set-preview': [key: string]
   'send-image': [key: string]
   'copy-prompt': [key: string]
+  'create-recipe': [key: string]
   'set-rating': [key: string, level: number]
   'open-original': [key: string]
   delete: [key: string]
@@ -88,6 +97,12 @@ const exampleKey = computed(() => props.example?.key || props.targetKey || '')
 const isCustom = computed(() => props.example?.source === 'custom')
 const showSendImage = computed(() =>
   Boolean(props.canSendImage && props.example && !props.example.isVideo),
+)
+const showCreateRecipe = computed(() => Boolean(props.canCreateRecipe && props.example))
+const createRecipeLabel = computed(() =>
+  props.createRecipeImported
+    ? t('webui.detail.recipeAlreadyImported', {})
+    : t('webui.detail.createRecipeFromExample', {}),
 )
 
 /* ---------------------------------------------------------------------------
@@ -133,7 +148,10 @@ const estimatedHeight = computed(() => {
   const rows =
     view.value === 'rating'
       ? ratingOptions.value.length + 1
-      : 4 + (isCustom.value ? 1 : 0) + (showSendImage.value ? 1 : 0)
+      : 4 +
+        (isCustom.value ? 1 : 0) +
+        (showSendImage.value ? 1 : 0) +
+        (showCreateRecipe.value ? 1 : 0)
   return rows * ITEM_HEIGHT + MENU_CHROME_HEIGHT
 })
 
@@ -349,6 +367,19 @@ function onCopyPrompt(): void {
   emit('close')
 }
 
+function onCreateRecipe(): void {
+  if (
+    !showCreateRecipe.value ||
+    props.createRecipeImported ||
+    props.createRecipeBusy ||
+    !props.example
+  ) {
+    return
+  }
+  emit('create-recipe', props.example.key)
+  emit('close')
+}
+
 function onOpenRating(): void {
   if (!props.canManage) return
   fromActions.value = true
@@ -463,6 +494,34 @@ onBeforeUnmount(() => {
           >
             <Copy :size="16" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.copyPrompt', {}) }}</span>
+          </button>
+
+          <button
+            v-if="showCreateRecipe"
+            type="button"
+            role="menuitem"
+            class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            :disabled="createRecipeImported || createRecipeBusy"
+            :aria-disabled="createRecipeImported || createRecipeBusy ? 'true' : undefined"
+            :title="createRecipeLabel"
+            data-testid="example-menu-create-recipe"
+            @click="onCreateRecipe"
+          >
+            <LoaderCircle
+              v-if="createRecipeBusy"
+              :size="16"
+              :stroke-width="1.8"
+              class="flex-none animate-spin text-accent"
+              aria-hidden="true"
+            />
+            <BookOpen
+              v-else
+              :size="16"
+              :stroke-width="1.8"
+              class="flex-none text-accent"
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1 truncate">{{ createRecipeLabel }}</span>
           </button>
 
           <button

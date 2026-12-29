@@ -14,6 +14,9 @@ interface MenuProps {
   isPreviewSource?: boolean
   canManage?: boolean
   canSendImage?: boolean
+  canCreateRecipe?: boolean
+  createRecipeImported?: boolean
+  createRecipeBusy?: boolean
   initialView?: 'actions' | 'rating'
 }
 
@@ -248,6 +251,36 @@ describe('ExampleActionsMenu — actions view', () => {
     await click(q('example-menu-copy-prompt'))
     expect(wrapper.emitted('copy-prompt')).toEqual([['custom:abc123']])
     expect(wrapper.emitted('close')).toEqual([[]])
+  })
+
+  it('renders Create as Recipe when enabled, disables it for imported/busy states, and emits create-recipe + close', async () => {
+    const hidden = mountMenu()
+    await settle()
+    expect(qExists('example-menu-create-recipe')).toBe(false)
+
+    await hidden.setProps({ canCreateRecipe: true })
+    await settle()
+    const create = q<HTMLButtonElement>('example-menu-create-recipe')
+    expect(textOf(create)).toBe('Create as Recipe')
+    expect(create.disabled).toBe(false)
+
+    await hidden.setProps({ createRecipeBusy: true })
+    await settle()
+    expect(q<HTMLButtonElement>('example-menu-create-recipe').disabled).toBe(true)
+    await click(q('example-menu-create-recipe'))
+    expect(hidden.emitted('create-recipe')).toBeUndefined()
+
+    await hidden.setProps({ createRecipeBusy: false, createRecipeImported: true })
+    await settle()
+    const imported = q<HTMLButtonElement>('example-menu-create-recipe')
+    expect(imported.disabled).toBe(true)
+    expect(textOf(imported)).toBe('Recipe imported')
+
+    await hidden.setProps({ createRecipeImported: false })
+    await settle()
+    await click(q('example-menu-create-recipe'))
+    expect(hidden.emitted('create-recipe')).toEqual([['custom:abc123']])
+    expect(hidden.emitted('close')).toHaveLength(1)
   })
 
   it('emits set-preview, open-original and delete with the example key', async () => {

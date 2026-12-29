@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -115,6 +116,15 @@ import ExampleActionsMenu from './components/ExampleActionsMenu.vue'
 import ExampleDeleteDialog from './components/ExampleDeleteDialog.vue'
 import ExampleImportDialog from './components/ExampleImportDialog.vue'
 import ShowcaseLightbox from './components/ShowcaseLightbox.vue'
+import {
+  EXAMPLE_RECIPE_STATUS_QUERY_KEY,
+  buildCreateRecipeFromExamplePayload,
+  canExampleCreateRecipe,
+  createRecipeFromExample,
+  exampleCdnImageId,
+  fetchExampleRecipeImageStatuses,
+  type ExampleRecipeImageStatus,
+} from './exampleRecipe'
 import { copyText } from '@/lib/clipboard'
 import { formatCount, formatDate, formatFileSize, formatIsoDate } from '@/lib/format'
 import { FALLBACK_PREVIEW_PATH, civitaiThumbnailUrl, isVideoPreviewUrl } from '@/lib/media'
@@ -791,12 +801,38 @@ const examples = computed(() => detail.value?.examples ?? [])
 const failedExampleImages = reactive(new Set<string>())
 watch(
   () => props.filePath,
-  () => failedExampleImages.clear(),
+  () => {
+    failedExampleImages.clear()
+    createdExampleRecipeKeys.clear()
+    creatingExampleRecipeKey.value = ''
+  },
 )
 function onExampleImageError(key: string): void {
   failedExampleImages.add(key)
 }
 const customExampleCount = computed(() => examples.value.filter((example) => example.source === 'custom').length)
+const createdExampleRecipeKeys = reactive(new Set<string>())
+const creatingExampleRecipeKey = ref('')
+const exampleRecipeCdnIds = computed(() => {
+  if (!modelHash.value) return []
+  const ids = new Set<string>()
+  for (const example of examples.value) {
+    if (!canExampleCreateRecipe(example, modelHash.value)) continue
+    const id = exampleCdnImageId(example)
+    if (id) ids.add(id)
+  }
+  return [...ids].sort()
+})
+const exampleRecipeStatusQuery = useQuery({
+  queryKey: computed(() => [
+    ...EXAMPLE_RECIPE_STATUS_QUERY_KEY,
+    exampleRecipeCdnIds.value.join(','),
+  ] as const),
+  queryFn: ({ signal }) => fetchExampleRecipeImageStatuses(exampleRecipeCdnIds.value, signal),
+  enabled: computed(() => detailsEnabled.value && exampleRecipeCdnIds.value.length > 0),
+  retry: false,
+  staleTime: 30_000,
+})
 const filteredExamples = computed(() => {
   if (exampleFilter.value === 'all') return examples.value
   return examples.value.filter((example) => example.source === exampleFilter.value)
@@ -1322,6 +1358,119 @@ const exampleMenuExample = computed<ModelDetailExample | null>(() => {
 const exampleMenuIsPreviewSource = computed(
   () => Boolean(exampleMenuExample.value && exampleMenuExample.value.key === effectivePreviewSourceKey.value),
 )
+
+function isExampleRecipeImported(example: ModelDetailExample | null | undefined): boolean {
+  if (!example) return false
+  if (createdExampleRecipeKeys.has(example.key)) return true
+  const cdnId = exampleCdnImageId(example)
+  const statuses = exampleRecipeStatusQuery.data.value as
+    | Record<string, ExampleRecipeImageStatus>
+    | undefined
+  return Boolean(cdnId && statuses?.[cdnId]?.in_library)
+}
+
+function isCreatingExampleRecipe(example: ModelDetailExample | null | undefined): boolean {
+  return Boolean(example && creatingExampleRecipeKey.value === example.key)
+}
+
+function resolveShowcaseExample(key: string): ModelDetailExample | null {
+  if (key === 'preview') return previewSourceExample.value
+  return examples.value.find((example) => example.key === key) ?? null
+}
+
+const stageCanCreateRecipe = computed(() =>
+  canExampleCreateRecipe(contextExample.value, modelHash.value),
+)
+const stageExampleRecipeImported = computed(() =>
+  isExampleRecipeImported(contextExample.value),
+)
+const stageCreateRecipeBusy = computed(() =>
+  isCreatingExampleRecipe(contextExample.value),
+)
+const lightboxCreateExample = computed(() =>
+  resolveShowcaseExample(lightboxKey.value),
+)
+const lightboxCanCreateRecipe = computed(() =>
+  canExampleCreateRecipe(lightboxCreateExample.value, modelHash.value),
+)
+const lightboxExampleRecipeImported = computed(() =>
+  isExampleRecipeImported(lightboxCreateExample.value),
+)
+const lightboxCreateRecipeBusy = computed(() =>
+  isCreatingExampleRecipe(lightboxCreateExample.value),
+)
+const exampleMenuCanCreateRecipe = computed(() =>
+  canExampleCreateRecipe(exampleMenuExample.value, modelHash.value),
+)
+const exampleMenuRecipeImported = computed(() =>
+  isExampleRecipeImported(exampleMenuExample.value),
+)
+const exampleMenuCreateRecipeBusy = computed(() =>
+  isCreatingExampleRecipe(exampleMenuExample.value),
+)
+
+async function createRecipeFromExampleTarget(
+  example: ModelDetailExample | null | undefined,
+): Promise<void> {
+  if (!example || creatingExampleRecipeKey.value) return
+  if (!canExampleCreateRecipe(example, modelHash.value)) {
+    toast.error(t('toast.recipes.createMissingData', {}))
+    return
+  }
+  if (isExampleRecipeImported(example)) return
+
+  const capturedKey = example.key
+  const capturedCdnId = exampleCdnImageId(example)
+  creatingExampleRecipeKey.value = capturedKey
+  try {
+    const result = await createRecipeFromExample(
+      buildCreateRecipeFromExamplePayload(example, {
+        modelHash: modelHash.value,
+        modelName: detail.value?.fileName || detail.value?.modelName || modelHash.value,
+        modelType: apiPrefix.value,
+      }),
+    )
+    if (result?.success && result.recipe_id) {
+      createdExampleRecipeKeys.add(capturedKey)
+      if (capturedCdnId) {
+        queryClient.setQueryData<Record<string, ExampleRecipeImageStatus>>(
+          [
+            ...EXAMPLE_RECIPE_STATUS_QUERY_KEY,
+            exampleRecipeCdnIds.value.join(','),
+          ],
+          (old) => ({
+            ...(old || {}),
+            [capturedCdnId]: { in_library: true, recipe_id: result.recipe_id },
+          }),
+        )
+      }
+      void queryClient.invalidateQueries({ queryKey: ['recipes'] })
+      toast.success(t('toast.recipes.created', {}))
+    } else {
+      toast.error(t('toast.recipes.createFailed', { error: result?.error || 'Unknown error' }))
+    }
+  } catch (error) {
+    toast.error(
+      t('toast.recipes.createError', {
+        message: (error as Error)?.message || String(error),
+      }),
+    )
+  } finally {
+    if (creatingExampleRecipeKey.value === capturedKey) {
+      creatingExampleRecipeKey.value = ''
+    }
+  }
+}
+
+function onExampleMenuCreateRecipe(key: string): void {
+  const example = examples.value.find((entry) => entry.key === key) ?? null
+  closeExampleMenu()
+  void createRecipeFromExampleTarget(example)
+}
+
+function onLightboxCreateRecipe(key: string): void {
+  void createRecipeFromExampleTarget(resolveShowcaseExample(key))
+}
 const deleteTarget = computed<ModelDetailExample | null>(() => {
   if (!deleteTargetKey.value) return null
   return examples.value.find((example) => example.key === deleteTargetKey.value) ?? null
@@ -3875,6 +4024,27 @@ onBeforeUnmount(() => {
                     <Send v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                   <button
+                    v-if="stageCanCreateRecipe"
+                    type="button"
+                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-9 lg:w-9"
+                    :aria-label="
+                      stageExampleRecipeImported
+                        ? t('webui.detail.recipeAlreadyImported', {})
+                        : t('webui.detail.createRecipeFromExample', {})
+                    "
+                    :title="
+                      stageExampleRecipeImported
+                        ? t('webui.detail.recipeAlreadyImported', {})
+                        : t('webui.detail.createRecipeFromExample', {})
+                    "
+                    :disabled="stageExampleRecipeImported || stageCreateRecipeBusy"
+                    data-testid="detail-stage-create-recipe"
+                    @click.stop="createRecipeFromExampleTarget(contextExample)"
+                  >
+                    <LoaderCircle v-if="stageCreateRecipeBusy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                    <BookOpen v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
+                  </button>
+                  <button
                     type="button"
                     class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9 lg:w-9"
                     :aria-label="t('webui.detail.openViewer', {})"
@@ -5760,6 +5930,9 @@ onBeforeUnmount(() => {
     :can-manage="exampleMenu.ratingOnly ? Boolean(targetFilePath) : canManageExamples"
     :initial-view="exampleMenu.initialView"
     :can-send-image="!props.settings.standalone_mode && !ui.settings.standalone_mode"
+    :can-create-recipe="exampleMenuCanCreateRecipe"
+    :create-recipe-imported="exampleMenuRecipeImported"
+    :create-recipe-busy="exampleMenuCreateRecipeBusy"
     :rating-only="exampleMenu.ratingOnly"
     :target-key="exampleMenu.key"
     :rating-level="exampleMenu.ratingOnly ? detail?.previewNsfwLevel ?? null : null"
@@ -5768,6 +5941,7 @@ onBeforeUnmount(() => {
     @set-preview="onExampleMenuSetPreview"
     @copy-prompt="onExampleMenuCopyPrompt"
     @send-image="onLightboxSendImage"
+    @create-recipe="onExampleMenuCreateRecipe"
     @set-rating="onExampleMenuSetRating"
     @open-original="onExampleMenuOpenOriginal"
     @delete="onExampleMenuDelete"
@@ -5778,10 +5952,14 @@ onBeforeUnmount(() => {
     :active-key="lightboxKey"
     :can-send-to-workflow="!props.settings.standalone_mode && !ui.settings.standalone_mode"
     :send-image-busy="imageSendBusy"
+    :can-create-recipe="lightboxCanCreateRecipe"
+    :create-recipe-imported="lightboxExampleRecipeImported"
+    :create-recipe-busy="lightboxCreateRecipeBusy"
     @close="lightboxOpen = false"
     @select="onLightboxSelect"
     @reveal="revealByKey"
     @send-image="onLightboxSendImage"
+    @create-recipe="onLightboxCreateRecipe"
   />
   <NodeSelectorPopover
     :open="imageSendSelector.open"
