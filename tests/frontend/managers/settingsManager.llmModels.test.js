@@ -59,4 +59,34 @@ describe('AI provider model presets', () => {
         await selectTrustedRouter({ ok: false, status: 500 });
         expect(boxes.llmModel.presets).toEqual(['catalog/model']);
     });
+
+    it.each(['catalog first', 'live list first'])(
+        'shows the catalog loaded in the background when the live list fails (%s)',
+        async (order) => {
+            document.getElementById('llmProviderModels').textContent = '{}';
+            state.global.settings.llm_provider = 'trustedrouter';
+            const pending = {};
+            vi.stubGlobal('fetch', vi.fn((url) => {
+                const name = String(url).includes('/llm/provider-models') ? 'catalog'
+                    : String(url).includes('/llm/models') ? 'live' : null;
+                if (!name) return Promise.resolve({ ok: false, status: 404 });
+                return new Promise((resolve) => { pending[name] = resolve; });
+            }));
+            await Object.create(SettingsManager.prototype).loadSettingsToUI();
+            expect(boxes.llmModel.presets).toEqual([]);
+
+            const flush = () => new Promise((resolve) => setTimeout(resolve));
+            const answer = {
+                catalog: () => pending.catalog({
+                    ok: true,
+                    json: async () => ({ success: true, models: { trustedrouter: ['catalog/model'] } }),
+                }),
+                live: () => pending.live({ ok: false, status: 500 }),
+            };
+            for (const name of order === 'catalog first' ? ['catalog', 'live'] : ['live', 'catalog']) {
+                answer[name]();
+                await flush();
+            }
+            expect(boxes.llmModel.presets).toEqual(['catalog/model']);
+        });
 });

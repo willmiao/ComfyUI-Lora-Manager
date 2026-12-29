@@ -198,17 +198,58 @@ _LIVE_MODEL_LIST_URLS: Dict[str, str] = {
 # In-memory cache of live model lists, keyed by provider id.
 _live_models_cache: Dict[str, List[str]] = {}
 
+# Monotonic timestamp of the last failed live fetch per provider.  Like the
+# catalog, failures are negatively cached for ``_CATALOG_FAILURE_COOLDOWN``.
+_live_models_last_failure: Dict[str, float] = {}
+
+# Serializes live-list fetches so concurrent callers don't duplicate requests.
+_live_models_lock = asyncio.Lock()
+
+# Shorter than the catalog timeout: the settings UI waits for this request.
+_LIVE_MODELS_TIMEOUT = aiohttp.ClientTimeout(total=8)
+
+
+def _supports_chat(entry: Dict[str, Any]) -> bool:
+    """Return ``False`` only when the entry is marked as not usable for chat."""
+    details = entry.get("trustedrouter")
+    return not (isinstance(details, dict) and details.get("supports_chat") is False)
+
+
+async def _load_live_model_ids(provider_id: str) -> List[str]:
+    """Return a provider's live model list, or ``[]`` when it is unavailable.
+
+    Successful lists are cached for the process lifetime.  Failures are
+    negatively cached and concurrent callers share a single request, as in
+    :func:`_load_model_catalog`.
+    """
+    if provider_id in _live_models_cache:
+        return _live_models_cache[provider_id]
+
+    async with _live_models_lock:
+        if provider_id in _live_models_cache:
+            return _live_models_cache[provider_id]
+        last_failure = _live_models_last_failure.get(provider_id)
+        if (
+            last_failure is not None
+            and time.monotonic() - last_failure < _CATALOG_FAILURE_COOLDOWN
+        ):
+            return []
+
+        models = await _fetch_live_model_ids(provider_id)
+        if models:
+            _live_models_cache[provider_id] = models
+        else:
+            _live_models_last_failure[provider_id] = time.monotonic()
+        return models
+
 
 async def _fetch_live_model_ids(provider_id: str) -> List[str]:
     """Fetch a provider's public model list; return ``[]`` on failure.
 
     The list needs no authentication, so the user's API key is not sent.
     """
-    if provider_id in _live_models_cache:
-        return _live_models_cache[provider_id]
-
     try:
-        async with aiohttp.ClientSession(timeout=_CATALOG_TIMEOUT) as session:
+        async with aiohttp.ClientSession(timeout=_LIVE_MODELS_TIMEOUT) as session:
             async with session.get(
                 _LIVE_MODEL_LIST_URLS[provider_id], headers=_NO_BROTLI_HEADERS
             ) as resp:
@@ -223,13 +264,16 @@ async def _fetch_live_model_ids(provider_id: str) -> List[str]:
         return []
 
     raw = data.get("data") if isinstance(data, dict) else None
-    models = [
-        entry["id"] for entry in raw or []
-        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    if not isinstance(raw, list):
+        logger.warning("Model list for %s has an unexpected format", provider_id)
+        return []
+
+    return [
+        entry["id"] for entry in raw
+        if isinstance(entry, dict)
+        and isinstance(entry.get("id"), str)
+        and _supports_chat(entry)
     ]
-    if models:
-        _live_models_cache[provider_id] = models
-    return models
 
 
 async def get_provider_model_ids(provider_id: str) -> List[str]:
@@ -241,7 +285,7 @@ async def get_provider_model_ids(provider_id: str) -> List[str]:
     an empty list is returned (never raises).
     """
     if provider_id in _LIVE_MODEL_LIST_URLS:
-        models = await _fetch_live_model_ids(provider_id)
+        models = await _load_live_model_ids(provider_id)
         if models:
             return models
     catalog = await _load_model_catalog()

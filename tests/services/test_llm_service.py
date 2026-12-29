@@ -692,11 +692,13 @@ class TestModelCatalog:
         llm_module._model_output_limits = {}
         llm_module._catalog_last_failure = None
         llm_module._live_models_cache.clear()
+        llm_module._live_models_last_failure.clear()
         yield
         llm_module._catalog_cache = None
         llm_module._model_output_limits = {}
         llm_module._catalog_last_failure = None
         llm_module._live_models_cache.clear()
+        llm_module._live_models_last_failure.clear()
 
     @pytest.mark.asyncio
     async def test_load_model_catalog_falls_back_on_unicode_decode_error(self):
@@ -813,6 +815,10 @@ class TestModelCatalog:
                     {"id": "anthropic/claude-sonnet-5.5"},
                     {"id": "deepseek/deepseek-v4-flash"},
                     {"name": "row without id"},
+                    {
+                        "id": "google/gemini-3.1-flash-image",
+                        "trustedrouter": {"supports_chat": False},
+                    },
                 ]
             },
         )
@@ -837,6 +843,7 @@ class TestModelCatalog:
             MockResponse(503),
             MockResponse(200, json_data=[]),
             MockResponse(200, json_data={"data": None}),
+            MockResponse(200, json_data={"data": 123}),
             CorruptJsonResponse(200),
         ],
     )
@@ -851,6 +858,39 @@ class TestModelCatalog:
 
         assert models == ["catalog/model"]
         assert llm_module._live_models_cache == {}
+
+    @pytest.mark.asyncio
+    async def test_failed_live_list_is_retried_only_after_cooldown(self):
+        """A failed live fetch is negatively cached, like the catalog."""
+        llm_module._catalog_cache = {"trustedrouter": ["catalog/model"]}
+        bad = MockGetSession(MockResponse(503))
+        with mock.patch("aiohttp.ClientSession", return_value=bad) as client:
+            await llm_module.get_provider_model_ids("trustedrouter")
+            await llm_module.get_provider_model_ids("trustedrouter")
+        assert client.call_count == 1
+
+        llm_module._live_models_last_failure["trustedrouter"] -= (
+            llm_module._CATALOG_FAILURE_COOLDOWN + 1
+        )
+        good = MockGetSession(
+            MockResponse(200, json_data={"data": [{"id": "live/model"}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=good):
+            models = await llm_module.get_provider_model_ids("trustedrouter")
+        assert models == ["live/model"]
+
+    @pytest.mark.asyncio
+    async def test_concurrent_live_list_fetches_are_deduplicated(self):
+        """Concurrent callers share a single in-flight live fetch."""
+        session = MockGetSession(
+            SlowResponse(200, json_data={"data": [{"id": "live/model"}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=session) as client:
+            results = await asyncio.gather(
+                *(llm_module.get_provider_model_ids("trustedrouter") for _ in range(3))
+            )
+        assert client.call_count == 1
+        assert results == [["live/model"]] * 3
 
 
 class TestTrustedRouterRequest:
