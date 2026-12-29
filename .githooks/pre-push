@@ -1,28 +1,23 @@
 #!/bin/sh
-# Pre-push guard:
-# - source commits stay code-only (no static/webui changes mixed in)
-# - at most one artifact-only commit per pushed branch, placed at the tip
-# - no uncommitted webui/static/webui changes, and HEAD bundle matches sources
+# Pre-push guard (Ubuntu CI builds and commits static/webui on main):
+# - webui/ source changes must be committed before pushing (dirty static/webui/
+#   left by local browser verification builds is allowed)
+# - pushed commits must not touch static/webui/ unless they are artifact-only
+#   commits titled exactly "chore(webui): rebuild static bundle"
 
 artifact_subject="chore(webui): rebuild static bundle"
 zero_sha="0000000000000000000000000000000000000000"
 
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-script="$repo_root/scripts/check_webui_build.mjs"
 
-# Guard against shared hook paths resolving into a worktree without this payload.
-if [ ! -f "$script" ]; then
+# Worktrees/branches without this hook's payload skip cleanly.
+if [ ! -f "$repo_root/scripts/check_webui_build.mjs" ]; then
   exit 0
 fi
 
-if ! command -v node >/dev/null 2>&1; then
-  echo "pre-push: 'node' not found on PATH; cannot verify webui build artifacts." >&2
-  exit 1
-fi
-
-if [ -n "$(git -C "$repo_root" status --porcelain -- webui static/webui)" ]; then
-  echo "pre-push: uncommitted changes under webui/ or static/webui/." >&2
-  echo "Commit source changes only, then run 'npm run webui:build-push'." >&2
+if [ -n "$(git -C "$repo_root" status --porcelain -- webui)" ]; then
+  echo "pre-push: uncommitted changes under webui/. Commit source changes before pushing." >&2
+  echo "pre-push: static/webui/ build output may stay uncommitted; Ubuntu CI rebuilds it on main." >&2
   exit 1
 fi
 
@@ -46,8 +41,6 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     fi
   fi
 
-  artifact_count=0
-  artifact_tip=""
   for commit in $commits; do
     # Initial root imports legitimately introduce both source and initial bundle.
     if ! git -C "$repo_root" rev-parse -q --verify "${commit}^1" >/dev/null 2>&1; then
@@ -55,40 +48,23 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     fi
 
     changed_files=$(git -C "$repo_root" diff-tree --root --no-commit-id --name-only -r "$commit")
-    touches_artifact=0
-    touches_non_artifact=0
-    if [ -n "$changed_files" ]; then
-      if printf '%s\n' "$changed_files" | grep -q '^static/webui/'; then
-        touches_artifact=1
-      fi
-      if printf '%s\n' "$changed_files" | grep -v '^static/webui/' | grep -q .; then
-        touches_non_artifact=1
-      fi
+    if [ -z "$changed_files" ] || ! printf '%s\n' "$changed_files" | grep -q '^static/webui/'; then
+      continue
     fi
 
-    if [ "$touches_artifact" -eq 1 ]; then
-      subject=$(git -C "$repo_root" log -1 --format=%s "$commit")
-      if [ "$subject" != "$artifact_subject" ] || [ "$touches_non_artifact" -eq 1 ]; then
-        echo "pre-push: commit ${commit} mixes static/webui with non-artifact changes or has a non-artifact message: $subject" >&2
-        echo "pre-push: keep source commits code-only; create the artifact commit with 'npm run webui:build-commit'." >&2
-        exit 1
-      fi
-      artifact_count=$((artifact_count + 1))
-      artifact_tip="$commit"
+    touches_non_artifact=0
+    if printf '%s\n' "$changed_files" | grep -v '^static/webui/' | grep -q .; then
+      touches_non_artifact=1
+    fi
+    subject=$(git -C "$repo_root" log -1 --format=%s "$commit")
+
+    if [ "$touches_non_artifact" -eq 1 ] || [ "$subject" != "$artifact_subject" ]; then
+      echo "pre-push: commit ${commit} touches static/webui/ ($subject)." >&2
+      echo "pre-push: Ubuntu CI builds and commits static/webui/ on main; keep local commits to webui/ source and tests." >&2
+      echo "pre-push: drop static/webui/ from the commit (e.g. git reset --soft HEAD~1, git restore --staged static/webui, recommit source) and push again." >&2
+      exit 1
     fi
   done
-
-  if [ "$artifact_count" -gt 1 ]; then
-    echo "pre-push: $artifact_count webui artifact commits in push range for $local_ref (max 1)." >&2
-    echo "pre-push: drop/squash intermediate rebuild commits, then run 'npm run webui:build-push' once." >&2
-    exit 1
-  fi
-
-  if [ "$artifact_count" -eq 1 ] && [ "$artifact_tip" != "$local_sha" ]; then
-    echo "pre-push: the webui artifact commit must be the last commit pushed for $local_ref." >&2
-    echo "pre-push: rebuild with 'npm run webui:build-push' so the artifact commit sits at the branch tip." >&2
-    exit 1
-  fi
 done < "$refs_tmp"
 
-exec node "$script" --verify
+exit 0

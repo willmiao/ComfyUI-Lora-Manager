@@ -106,30 +106,31 @@ npm run build       # vue-tsc --noEmit + vite build -> ../static/webui
 npm run dev         # Vite dev server on port 5173 proxying to LM_BACKEND (default http://127.0.0.1:8188)
 ```
 
-Production serves `static/webui/` using `static/webui/manifest.json` when the `lm_ui_mode=next` cookie selects the new UI (or `DEFAULT_UI_MODE` is `next`). `static/webui/` is **tracked in git** and must match `webui` sources at the tip pushed to `main` because nightly users pull `main` directly. Whenever you change `webui` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `webui/package*.json`, `vite.config.*`, `tsconfig*.json`), keep all local commits source-only and create the artifact commit once at push time:
+Production serves `static/webui/` using `static/webui/manifest.json` when the `lm_ui_mode=next` cookie selects the new UI (or `DEFAULT_UI_MODE` is `next`). `static/webui/` is **tracked in git** and its tip on `main` must match `webui` sources because nightly users pull `main` directly. **Ubuntu CI builds and commits `static/webui/` on `main` automatically**; local commits stay source-only:
 
 ```bash
 git add webui/src webui/tests
 git commit -m "fix(webui): ..."
-# Repeat source-only commits for later slices if needed; do not commit static/webui between them.
-cd webui && npm run test     # webui:build-push itself does not run Vitest
-cd .. && npm run webui:build-push
+cd webui && npm run test      # CI also runs tests, typecheck and a production build on Ubuntu
+git push -u origin <branch>   # or plain git push on an existing branch
 ```
 
-Local browser verification uses `npm run build` inside `webui/`, which may leave `static/webui/` dirty while iterating. Keep those generated files out of source commits and leave them uncommitted until push time. `webui:build-commit` always rebuilds from committed `HEAD` sources before staging `static/webui/` and commits `chore(webui): rebuild static bundle` only when the bundle changed. It refuses staged changes or uncommitted files outside `static/webui/`. `npm run webui:build-push` runs `webui:build-commit` and then `git push`, so pushing multiple local source commits produces at most one artifact commit at the branch tip and nightly users pulling `main` get ready-to-use assets without building locally. `webui:build-push` runs `git push` without `-u`; on a brand-new branch with no upstream yet, run `npm run webui:build-commit` first and then `git push -u origin <branch>`. `locales/*.json` are loaded by the SPA at runtime over HTTP and do not affect build hashes.
+Local browser verification uses `npm run build` inside `webui/`, which leaves `static/webui/` dirty while iterating. Leave those generated files uncommitted (or restore them after verification); never commit `static/webui/` from a Windows local build. Vite/rolldown JS chunk hashes differ between Windows and Linux builds, so cross-platform byte-comparison of committed local bundles fails spuriously.
+
+After a push to `main` (direct push, merged PR, or manual `workflow_dispatch` on `main`), workflow `.github/workflows/webui-build.yml` runs `test` (unit tests, typecheck, production build) on Ubuntu with Node 22 and then runs `publish-main-artifacts`. The publish job rebuilds from the latest `origin/main` tip and, only if `static/webui/` changed, commits and pushes a single `chore(webui): rebuild static bundle` commit containing only `static/webui/` to `main`. It uses `GITHUB_TOKEN` (`permissions: contents: write` scoped to that job only; PR/fork jobs get read-only `contents: read`), so bot pushes do not recursively trigger workflows, and `main` has job-level concurrency plus a 3-attempt rebuild/retry loop to handle concurrent merges. `main` tip therefore carries ready-to-use built assets within minutes of a merge (between merge and bot commit there is a short window where `static/webui` on `main` lags the source). The updater already filters `chore(webui): rebuild static bundle` out of nightly changelogs. After pushing or merging into `main`, run `git pull --rebase` before your next push to `main` to avoid non-fast-forward rejections. `locales/*.json` are loaded by the SPA at runtime over HTTP and do not affect bundle hashes (a locale-only change produces an empty build diff and no artifact commit).
 
 Before committing or delivering a UI change, verify in a real browser against the rebuilt `static/webui` bundle (with the `lm_ui_mode=next` cookie), not only Vitest/jsdom or `npm run dev` (see `docs/testing/ui-verification.md`).
 
 Artifact consistency checks (from repository root):
 
 ```bash
-node scripts/check_webui_build.mjs --staged   # staged paths must be purely source-only or purely artifacts
-npm run check:webui-build                     # clean temp build + SHA-256 comparison vs static/webui
+node scripts/check_webui_build.mjs --staged   # fails if any static/webui/ files are staged
+npm run check:webui-build                     # optional local temp build + SHA-256 diff (byte-exact only for bundles built on this platform)
 ```
 
-CI (`.github/workflows/webui-build.yml`) runs webui unit tests, typecheck, and `--verify` on pushes to `main`, `master`, and `feature/**` and on matching pull requests.
+CI (`.github/workflows/webui-build.yml`) runs webui unit tests, typecheck, and `npm run build:only` on pushes to `main`, `master`, and `feature/**` and on matching pull requests. It never requires PR branches to contain updated `static/webui/` files.
 
-Local pre-push hook (versioned in `.githooks/pre-push`). It enforces the push shape as well as freshness: it refuses pushes when `webui/` or `static/webui/` has uncommitted changes, when a non-rebuild commit touches `static/webui/` (or mixes `static/webui/` with other paths), when more than one artifact commit is being pushed on the branch, when the single artifact commit is not the pushed tip, or when `HEAD` `static/webui/` does not match a clean build of `HEAD` sources. Source-only commits without artifact changes are allowed. Because `core.hooksPath` lives in local `.git/config` and is not committed, set it once per clone; relative `.githooks` resolves inside each worktree, and the hook exits cleanly where `scripts/check_webui_build.mjs` is absent:
+Local pre-push hook (versioned in `.githooks/pre-push`). It is pure POSIX shell (no Node invocation, no local rebuild). It refuses pushes when `webui/` has uncommitted changes, or when a pushed non-merge commit touches `static/webui/` unless it is an artifact-only commit titled exactly `chore(webui): rebuild static bundle` (so CI bundle commits pulled/rebased locally are relayed without friction). Uncommitted local `static/webui/` changes from browser verification are allowed and ignored. Because `core.hooksPath` lives in local `.git/config` and is not committed, set it once per clone; relative `.githooks` resolves inside each worktree, and the hook exits cleanly where `scripts/check_webui_build.mjs` is absent:
 
 ```bash
 git config core.hooksPath .githooks

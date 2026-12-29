@@ -11,7 +11,6 @@ on:
       - 'locales/**'
       - 'static/webui/**'
       - 'scripts/check_webui_build.mjs'
-      - 'scripts/webui_build_commit.mjs'
       - '.githooks/**'
       - '.github/workflows/webui-build.yml'
   pull_request:
@@ -20,13 +19,21 @@ on:
       - 'locales/**'
       - 'static/webui/**'
       - 'scripts/check_webui_build.mjs'
-      - 'scripts/webui_build_commit.mjs'
       - '.githooks/**'
       - '.github/workflows/webui-build.yml'
+  workflow_dispatch:
+
+# Read-only token by default so pull_request (including fork PRs) never get write access.
+permissions:
+  contents: read
+
+concurrency:
+  group: webui-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test-and-verify-artifacts:
-    name: Test webui and verify static/webui freshness
+  test:
+    name: Test webui and build production bundle
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -51,7 +58,70 @@ jobs:
         working-directory: webui
         run: npm run typecheck
 
-      # --verify builds into a temp dir and diffs against the committed static/webui.
-      # Do NOT run `npm run build` before this step, as it overwrites static/webui in place.
-      - name: Verify committed static/webui matches source build
-        run: node scripts/check_webui_build.mjs --verify
+      # Prove the production bundle builds from PR/branch sources. Vite/rolldown
+      # chunk hashes differ between Windows and Linux, so PRs do not commit
+      # static/webui and CI does not byte-compare locally built bundles.
+      - name: Build production webui bundle
+        working-directory: webui
+        run: npm run build:only
+
+  publish-main-artifacts:
+    name: Publish static/webui bundle to main
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: webui-main-artifact-publish
+      cancel-in-progress: false
+    steps:
+      - name: Check out main tip
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: webui/package-lock.json
+
+      - name: Install webui dependencies
+        working-directory: webui
+        run: npm ci
+
+      # Pushing with GITHUB_TOKEN does not recursively trigger push workflows.
+      # The exact subject is filtered out of nightly changelogs by the updater.
+      # Always rebuild from the latest origin/main so concurrent merges never
+      # publish an older tree or push non-fast-forward.
+      - name: Build and push static/webui to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+
+            (cd webui && npm run build:only)
+            git add -A -- static/webui
+            if git diff --cached --quiet; then
+              echo "static/webui already matches main sources; nothing to publish."
+              exit 0
+            fi
+
+            git commit -m "chore(webui): rebuild static bundle" -m "Built by Ubuntu CI on Node 22."
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push rejected (concurrent update to main); retrying (attempt $attempt of 3)..." >&2
+          done
+
+          echo "Failed to publish static/webui to main after 3 attempts." >&2
+          exit 1
