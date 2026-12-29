@@ -375,7 +375,7 @@ onBeforeUnmount(() => {
         <div class="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
           <div class="min-w-0">
             <div class="flex items-center gap-2.5">
-              <ScrollText :size="18" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
+              <ScrollText :size="16" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
               <h3 class="lm-t-dialog font-semibold text-ink-strong">{{ t('webui.logs.title', {}) }}</h3>
               <span
                 class="lm-t-badge inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2 py-0.5 font-medium"
@@ -396,7 +396,7 @@ onBeforeUnmount(() => {
             data-testid="logs-close"
             @click="close"
           >
-            <X :size="16" />
+            <X :size="16" :stroke-width="1.8" />
           </button>
         </div>
 
@@ -440,7 +440,7 @@ onBeforeUnmount(() => {
                 data-testid="logs-search-clear"
                 @click="searchDraft = ''"
               >
-                <X :size="12" />
+                <X :size="12" :stroke-width="2" />
               </button>
             </div>
 
@@ -452,8 +452,8 @@ onBeforeUnmount(() => {
               data-testid="logs-live-toggle"
               @click="toggleLive"
             >
-              <Pause v-if="live" :size="13" aria-hidden="true" />
-              <Play v-else :size="13" aria-hidden="true" />
+              <Pause v-if="live" :size="14" :stroke-width="1.8" aria-hidden="true" />
+              <Play v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
               <span>{{ live ? t('webui.logs.pausePolling', {}) : t('webui.logs.resumePolling', {}) }}</span>
             </button>
           </div>
@@ -469,7 +469,7 @@ onBeforeUnmount(() => {
                 data-testid="logs-follow-toggle"
                 @click="toggleFollow"
               >
-                <ArrowDownToLine :size="12" aria-hidden="true" />
+                <ArrowDownToLine :size="12" :stroke-width="2" aria-hidden="true" />
                 {{ t('webui.logs.follow', {}) }}
               </button>
               <button
@@ -478,7 +478,7 @@ onBeforeUnmount(() => {
                 data-testid="logs-refresh"
                 @click="loadInitial"
               >
-                <RefreshCw :size="12" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
+                <RefreshCw :size="12" :stroke-width="2" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
                 {{ t('webui.logs.refresh', {}) }}
               </button>
               <button
@@ -489,7 +489,7 @@ onBeforeUnmount(() => {
                 data-testid="logs-clear-view"
                 @click="clearView"
               >
-                <Eraser :size="12" aria-hidden="true" />
+                <Eraser :size="12" :stroke-width="2" aria-hidden="true" />
                 {{ t('webui.logs.clearView', {}) }}
               </button>
             </div>
@@ -502,8 +502,8 @@ onBeforeUnmount(() => {
                 data-testid="logs-copy"
                 @click="onCopy"
               >
-                <Check v-if="copied" :size="12" class="text-success" aria-hidden="true" />
-                <Copy v-else :size="12" aria-hidden="true" />
+                <Check v-if="copied" :size="12" :stroke-width="2" class="text-success" aria-hidden="true" />
+                <Copy v-else :size="12" :stroke-width="2" aria-hidden="true" />
                 {{ copied ? t('webui.logs.copied', {}) : t('webui.logs.copy', {}) }}
               </button>
               <button
@@ -513,7 +513,7 @@ onBeforeUnmount(() => {
                 data-testid="logs-export"
                 @click="onExport"
               >
-                <Download :size="12" aria-hidden="true" />
+                <Download :size="12" :stroke-width="2" aria-hidden="true" />
                 {{ exporting ? t('webui.logs.exporting', {}) : t('webui.logs.exportLog', {}) }}
               </button>
             </div>
