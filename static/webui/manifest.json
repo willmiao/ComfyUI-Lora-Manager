@@ -3,8 +3,8 @@
     "file": "assets/BrandIcon-B3aCoBfm.css",
     "src": "_BrandIcon-B3aCoBfm.css"
   },
-  "_BrandIcon-BE_lI5hD.js": {
-    "file": "assets/BrandIcon-BE_lI5hD.js",
+  "_BrandIcon-C_CA8bqj.js": {
+    "file": "assets/BrandIcon-C_CA8bqj.js",
     "name": "BrandIcon",
     "imports": [
       "index.html"
@@ -13,16 +13,16 @@
       "assets/BrandIcon-B3aCoBfm.css"
     ]
   },
-  "_ExampleImportDialog-vwQvUgFo.js": {
-    "file": "assets/ExampleImportDialog-vwQvUgFo.js",
+  "_ExampleImportDialog-B1U45RRL.js": {
+    "file": "assets/ExampleImportDialog-B1U45RRL.js",
     "name": "ExampleImportDialog",
     "imports": [
       "index.html",
-      "_film-vg9e203-.js"
+      "_film-CwJpVDi6.js"
     ]
   },
-  "_FolderTree-xa0WYZE-.js": {
-    "file": "assets/FolderTree-xa0WYZE-.js",
+  "_FolderTree-CzLqzyCz.js": {
+    "file": "assets/FolderTree-CzLqzyCz.js",
     "name": "FolderTree",
     "imports": [
       "index.html"
@@ -32,28 +32,28 @@
     "file": "assets/ModelDetailSheet-BTQS50uT.css",
     "src": "_ModelDetailSheet-BTQS50uT.css"
   },
-  "_ModelDetailSheet-IqS5T7Ig.js": {
-    "file": "assets/ModelDetailSheet-IqS5T7Ig.js",
+  "_ModelDetailSheet-Bliy7VPk.js": {
+    "file": "assets/ModelDetailSheet-Bliy7VPk.js",
     "name": "ModelDetailSheet",
     "imports": [
       "index.html",
-      "_plus-D-naN4ig.js",
+      "_plus-q9OIXhV6.js",
       "_descriptionHtml-CGr5v5yi.js",
-      "_ExampleImportDialog-vwQvUgFo.js"
+      "_ExampleImportDialog-B1U45RRL.js"
     ],
     "css": [
       "assets/ModelDetailSheet-BTQS50uT.css"
     ]
   },
-  "_PopoverContentImpl-U-_2pq1i.js": {
-    "file": "assets/PopoverContentImpl-U-_2pq1i.js",
+  "_PopoverContentImpl-BmVSsj0m.js": {
+    "file": "assets/PopoverContentImpl-BmVSsj0m.js",
     "name": "PopoverContentImpl",
     "imports": [
       "index.html"
     ]
   },
-  "_batchSummaryShared-Oz5ih0dQ.js": {
-    "file": "assets/batchSummaryShared-Oz5ih0dQ.js",
+  "_batchSummaryShared-CMK_p1mb.js": {
+    "file": "assets/batchSummaryShared-CMK_p1mb.js",
     "name": "batchSummaryShared",
     "imports": [
       "index.html"
@@ -63,36 +63,36 @@
     "file": "assets/descriptionHtml-CGr5v5yi.js",
     "name": "descriptionHtml"
   },
-  "_film-vg9e203-.js": {
-    "file": "assets/film-vg9e203-.js",
+  "_film-CwJpVDi6.js": {
+    "file": "assets/film-CwJpVDi6.js",
     "name": "film",
     "imports": [
       "index.html"
     ]
   },
-  "_plus-D-naN4ig.js": {
-    "file": "assets/plus-D-naN4ig.js",
+  "_plus-q9OIXhV6.js": {
+    "file": "assets/plus-q9OIXhV6.js",
     "name": "plus",
     "imports": [
       "index.html"
     ]
   },
-  "_puzzle-D2iPhMFK.js": {
-    "file": "assets/puzzle-D2iPhMFK.js",
+  "_puzzle-DI6UMezt.js": {
+    "file": "assets/puzzle-DI6UMezt.js",
     "name": "puzzle",
     "imports": [
       "index.html"
     ]
   },
-  "_recipeImportController-CIwM1q99.js": {
-    "file": "assets/recipeImportController-CIwM1q99.js",
+  "_recipeImportController-7IDQX5Vh.js": {
+    "file": "assets/recipeImportController-7IDQX5Vh.js",
     "name": "recipeImportController",
     "imports": [
       "index.html"
     ]
   },
   "index.html": {
-    "file": "assets/index-YZMKIIeE.js",
+    "file": "assets/index-Bo7R7kqF.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -118,14 +118,14 @@
       "src/features/library/components/BulkTagsDialog.vue",
       "src/features/library/components/MoveModelDialog.vue",
       "src/features/library/components/AutoOrganizeDialog.vue",
-      "_ModelDetailSheet-IqS5T7Ig.js",
+      "_ModelDetailSheet-Bliy7VPk.js",
       "src/features/recipes/components/RecipeDetailSheet.vue",
       "src/features/duplicates/components/DuplicatesWorkspace.vue",
-      "_ExampleImportDialog-vwQvUgFo.js",
+      "_ExampleImportDialog-B1U45RRL.js",
       "src/features/statistics/StatsView.vue"
     ],
     "css": [
-      "assets/index-CSlywZjF.css"
+      "assets/index-CyyLNoBO.css"
     ],
     "assets": [
       "assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2",
@@ -226,38 +226,38 @@
     "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2"
   },
   "node_modules/reka-ui/dist/PopoverContentModal.js": {
-    "file": "assets/PopoverContentModal-DrURUhf8.js",
+    "file": "assets/PopoverContentModal-DkH4Glir.js",
     "name": "PopoverContentModal",
     "src": "node_modules/reka-ui/dist/PopoverContentModal.js",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_PopoverContentImpl-U-_2pq1i.js"
+      "_PopoverContentImpl-BmVSsj0m.js"
     ]
   },
   "node_modules/reka-ui/dist/PopoverContentNonModal.js": {
-    "file": "assets/PopoverContentNonModal-G3-f0Yav.js",
+    "file": "assets/PopoverContentNonModal-DbMOiym8.js",
     "name": "PopoverContentNonModal",
     "src": "node_modules/reka-ui/dist/PopoverContentNonModal.js",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_PopoverContentImpl-U-_2pq1i.js"
+      "_PopoverContentImpl-BmVSsj0m.js"
     ]
   },
   "src/components/AppSettingsDialog.vue": {
-    "file": "assets/AppSettingsDialog-BS4dXc66.js",
+    "file": "assets/AppSettingsDialog-zGRYr5Ub.js",
     "name": "AppSettingsDialog",
     "src": "src/components/AppSettingsDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_puzzle-D2iPhMFK.js",
-      "_BrandIcon-BE_lI5hD.js"
+      "_puzzle-DI6UMezt.js",
+      "_BrandIcon-C_CA8bqj.js"
     ]
   },
   "src/components/LogsDialog.vue": {
-    "file": "assets/LogsDialog-CxxdSU3V.js",
+    "file": "assets/LogsDialog-XE9a2AaW.js",
     "name": "LogsDialog",
     "src": "src/components/LogsDialog.vue",
     "isDynamicEntry": true,
@@ -266,7 +266,7 @@
     ]
   },
   "src/components/settings/AppUpdateDialog.vue": {
-    "file": "assets/AppUpdateDialog-BaUhF8oG.js",
+    "file": "assets/AppUpdateDialog-D_y0KmCp.js",
     "name": "AppUpdateDialog",
     "src": "src/components/settings/AppUpdateDialog.vue",
     "isDynamicEntry": true,
@@ -276,7 +276,7 @@
     ]
   },
   "src/components/settings/DoctorPanelDialog.vue": {
-    "file": "assets/DoctorPanelDialog-txOvCi9m.js",
+    "file": "assets/DoctorPanelDialog-Bjtu4tAq.js",
     "name": "DoctorPanelDialog",
     "src": "src/components/settings/DoctorPanelDialog.vue",
     "isDynamicEntry": true,
@@ -285,7 +285,7 @@
     ]
   },
   "src/components/settings/HelpDialog.vue": {
-    "file": "assets/HelpDialog-D11Ej7t5.js",
+    "file": "assets/HelpDialog-5R_xEb1b.js",
     "name": "HelpDialog",
     "src": "src/components/settings/HelpDialog.vue",
     "isDynamicEntry": true,
@@ -294,51 +294,51 @@
     ]
   },
   "src/components/support/ExtensionDialog.vue": {
-    "file": "assets/ExtensionDialog-BBEXFs2M.js",
+    "file": "assets/ExtensionDialog-D2w4vDvR.js",
     "name": "ExtensionDialog",
     "src": "src/components/support/ExtensionDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_puzzle-D2iPhMFK.js"
+      "_puzzle-DI6UMezt.js"
     ]
   },
   "src/components/support/SupportDialog.vue": {
-    "file": "assets/SupportDialog-D3MaXuIK.js",
+    "file": "assets/SupportDialog-Cyym60Xd.js",
     "name": "SupportDialog",
     "src": "src/components/support/SupportDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_puzzle-D2iPhMFK.js",
-      "_BrandIcon-BE_lI5hD.js"
+      "_puzzle-DI6UMezt.js",
+      "_BrandIcon-C_CA8bqj.js"
     ],
     "css": [
       "assets/SupportDialog-Dg1VwjzF.css"
     ]
   },
   "src/features/download/components/DownloadBatchSummaryDialog.vue": {
-    "file": "assets/DownloadBatchSummaryDialog-D6ksMaBQ.js",
+    "file": "assets/DownloadBatchSummaryDialog-BUysBr4x.js",
     "name": "DownloadBatchSummaryDialog",
     "src": "src/features/download/components/DownloadBatchSummaryDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_batchSummaryShared-Oz5ih0dQ.js"
+      "_batchSummaryShared-CMK_p1mb.js"
     ]
   },
   "src/features/download/components/DownloadWizard.vue": {
-    "file": "assets/DownloadWizard-Daq249Bw.js",
+    "file": "assets/DownloadWizard-DhQvFmYR.js",
     "name": "DownloadWizard",
     "src": "src/features/download/components/DownloadWizard.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_FolderTree-xa0WYZE-.js"
+      "_FolderTree-CzLqzyCz.js"
     ]
   },
   "src/features/duplicates/components/DuplicatesWorkspace.vue": {
-    "file": "assets/DuplicatesWorkspace-BbHYOyem.js",
+    "file": "assets/DuplicatesWorkspace-CgePl5zn.js",
     "name": "DuplicatesWorkspace",
     "src": "src/features/duplicates/components/DuplicatesWorkspace.vue",
     "isDynamicEntry": true,
@@ -347,7 +347,7 @@
     ]
   },
   "src/features/library/components/AgentEnrichSetupDialog.vue": {
-    "file": "assets/AgentEnrichSetupDialog-C2F34kG7.js",
+    "file": "assets/AgentEnrichSetupDialog-BXF1g-rf.js",
     "name": "AgentEnrichSetupDialog",
     "src": "src/features/library/components/AgentEnrichSetupDialog.vue",
     "isDynamicEntry": true,
@@ -356,7 +356,7 @@
     ]
   },
   "src/features/library/components/AutoOrganizeDialog.vue": {
-    "file": "assets/AutoOrganizeDialog-Dg8x012n.js",
+    "file": "assets/AutoOrganizeDialog-DnrNEtF8.js",
     "name": "AutoOrganizeDialog",
     "src": "src/features/library/components/AutoOrganizeDialog.vue",
     "isDynamicEntry": true,
@@ -365,7 +365,7 @@
     ]
   },
   "src/features/library/components/BulkTagsDialog.vue": {
-    "file": "assets/BulkTagsDialog-CE2fSxtb.js",
+    "file": "assets/BulkTagsDialog-b7HwCuER.js",
     "name": "BulkTagsDialog",
     "src": "src/features/library/components/BulkTagsDialog.vue",
     "isDynamicEntry": true,
@@ -374,7 +374,7 @@
     ]
   },
   "src/features/library/components/DeleteFolderDialog.vue": {
-    "file": "assets/DeleteFolderDialog-C7XYtibU.js",
+    "file": "assets/DeleteFolderDialog-Cxtqwd-Q.js",
     "name": "DeleteFolderDialog",
     "src": "src/features/library/components/DeleteFolderDialog.vue",
     "isDynamicEntry": true,
@@ -383,7 +383,7 @@
     ]
   },
   "src/features/library/components/FilenameTemplateDialog.vue": {
-    "file": "assets/FilenameTemplateDialog-CyNbaZfM.js",
+    "file": "assets/FilenameTemplateDialog-CxAa3fNb.js",
     "name": "FilenameTemplateDialog",
     "src": "src/features/library/components/FilenameTemplateDialog.vue",
     "isDynamicEntry": true,
@@ -392,7 +392,7 @@
     ]
   },
   "src/features/library/components/FilterInspector.vue": {
-    "file": "assets/FilterInspector-qO_KFlhP.js",
+    "file": "assets/FilterInspector-CkKToh71.js",
     "name": "FilterInspector",
     "src": "src/features/library/components/FilterInspector.vue",
     "isDynamicEntry": true,
@@ -401,7 +401,7 @@
     ]
   },
   "src/features/library/components/MetadataFetchSummaryModal.vue": {
-    "file": "assets/MetadataFetchSummaryModal-DZ6qixh7.js",
+    "file": "assets/MetadataFetchSummaryModal-81UY-KVl.js",
     "name": "MetadataFetchSummaryModal",
     "src": "src/features/library/components/MetadataFetchSummaryModal.vue",
     "isDynamicEntry": true,
@@ -410,52 +410,52 @@
     ]
   },
   "src/features/library/components/MoveModelDialog.vue": {
-    "file": "assets/MoveModelDialog-BFzPKmQw.js",
+    "file": "assets/MoveModelDialog-Bvqz5pZ7.js",
     "name": "MoveModelDialog",
     "src": "src/features/library/components/MoveModelDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_FolderTree-xa0WYZE-.js"
+      "_FolderTree-CzLqzyCz.js"
     ]
   },
   "src/features/recipes/components/RecipeDetailSheet.vue": {
-    "file": "assets/RecipeDetailSheet-DAzczGtG.js",
+    "file": "assets/RecipeDetailSheet-CP093TDd.js",
     "name": "RecipeDetailSheet",
     "src": "src/features/recipes/components/RecipeDetailSheet.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_ModelDetailSheet-IqS5T7Ig.js",
-      "_plus-D-naN4ig.js"
+      "_ModelDetailSheet-Bliy7VPk.js",
+      "_plus-q9OIXhV6.js"
     ]
   },
   "src/features/recipes/components/RecipeImportSummaryDialog.vue": {
-    "file": "assets/RecipeImportSummaryDialog-CH1aTvoU.js",
+    "file": "assets/RecipeImportSummaryDialog-Cuu3vCsX.js",
     "name": "RecipeImportSummaryDialog",
     "src": "src/features/recipes/components/RecipeImportSummaryDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_batchSummaryShared-Oz5ih0dQ.js",
-      "_recipeImportController-CIwM1q99.js"
+      "_batchSummaryShared-CMK_p1mb.js",
+      "_recipeImportController-7IDQX5Vh.js"
     ]
   },
   "src/features/recipes/components/RecipeImportWizard.vue": {
-    "file": "assets/RecipeImportWizard-BcXpm5Xw.js",
+    "file": "assets/RecipeImportWizard-B_A3jW9y.js",
     "name": "RecipeImportWizard",
     "src": "src/features/recipes/components/RecipeImportWizard.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_film-vg9e203-.js",
-      "_plus-D-naN4ig.js",
-      "_FolderTree-xa0WYZE-.js",
-      "_recipeImportController-CIwM1q99.js"
+      "_film-CwJpVDi6.js",
+      "_plus-q9OIXhV6.js",
+      "_FolderTree-CzLqzyCz.js",
+      "_recipeImportController-7IDQX5Vh.js"
     ]
   },
   "src/features/statistics/StatsView.vue": {
-    "file": "assets/StatsView-DeTdVym3.js",
+    "file": "assets/StatsView-8_yvoxQ_.js",
     "name": "StatsView",
     "src": "src/features/statistics/StatsView.vue",
     "isDynamicEntry": true,
