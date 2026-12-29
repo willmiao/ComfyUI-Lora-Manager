@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="mt-4 flex items-center gap-2 rounded-xl border border-line-strong bg-surface-2 px-3 py-2 focus-within:border-accent-border">
-          <Search :size="14" class="shrink-0 text-muted" aria-hidden="true" />
+          <Search :size="14" :stroke-width="1.8" class="shrink-0 text-muted" aria-hidden="true" />
           <input
             ref="searchEl"
             v-model="query"
@@ -210,7 +210,7 @@ onBeforeUnmount(() => {
             data-testid="base-model-submit"
             @click="onSubmit"
           >
-            <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="busy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
             {{ busy ? t('webui.library.confirmWorking', {}) : t('common.actions.save', {}) }}
           </button>
         </div>

@@ -198,10 +198,10 @@ const miniBars = computed(() => {
           </span>
           <p class="m-0 min-w-0 flex-1 leading-snug lm-t-base text-ink-soft" :title="row.text">{{ row.text }}</p>
           <button type="button" class="inline-flex flex-none items-center gap-1 lm-t-label font-medium text-accent hover:underline" :data-testid="`insight-action-${row.go}`" @click="emit('openStorage', row.go)">
-            {{ row.action }}<ArrowRight :size="13" aria-hidden="true" />
+            {{ row.action }}<ArrowRight :size="14" :stroke-width="1.8" aria-hidden="true" />
           </button>
           <button type="button" class="flex size-6 flex-none items-center justify-center rounded text-muted hover:bg-hover hover:text-ink" :aria-label="t('webui.stats.dismiss', {})" @click="dismiss(row.key)">
-            <X :size="13" aria-hidden="true" />
+            <X :size="14" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -292,7 +292,7 @@ const miniBars = computed(() => {
 
         <SectionCard :title="t('webui.stats.downloadsTitle', {})" class="xl:col-span-4" data-testid="overview-downloads-card">
           <template #actions>
-            <button type="button" class="lm-t-label font-medium text-accent hover:underline" data-testid="open-downloads-link" @click="emit('openDownloads')">{{ t('webui.stats.open', {}) }} →</button>
+            <button type="button" class="inline-flex items-center gap-1 lm-t-label font-medium text-accent hover:underline" data-testid="open-downloads-link" @click="emit('openDownloads')">{{ t('webui.stats.open', {}) }}<ArrowRight :size="12" :stroke-width="2" aria-hidden="true" /></button>
           </template>
           <div v-if="dl" class="flex flex-1 flex-col">
             <div class="flex items-baseline gap-2.5">

@@ -240,7 +240,7 @@ defineExpose({ handleEscape, closeListbox, openListbox })
           @click="selectOption(row.value)"
         >
           <span class="truncate">{{ row.custom ? t('webui.detail.useCustomBaseModel', { value: row.value }) : row.value }}</span>
-          <Star v-if="!row.custom && inferredBaseModels.includes(row.value)" :size="11" class="ml-2 shrink-0 text-gold" aria-hidden="true" />
+          <Star v-if="!row.custom && inferredBaseModels.includes(row.value)" :size="12" :stroke-width="2" class="ml-2 shrink-0 text-gold" aria-hidden="true" />
         </li>
       </template>
     </ul>

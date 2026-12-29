@@ -61,6 +61,14 @@ function hasChildren(item: ContextMenuActionItem): boolean {
   return Boolean(item.children && item.children.length)
 }
 
+function usesLeadingSlot(items: ContextMenuActionItem[]): boolean {
+  return items.some((item) => Boolean(item.icon) || item.checked !== undefined)
+}
+
+function hasLeadingIcon(item: ContextMenuActionItem): boolean {
+  return Boolean(iconComponent(item.icon))
+}
+
 function hasGroupSeparator(index: number): boolean {
   if (index <= 0) return false
   return (props.items[index]?.group ?? 0) !== (props.items[index - 1]?.group ?? 0)
@@ -478,27 +486,25 @@ onBeforeUnmount(() => {
             @pointerenter="onItemHover(item, $event)"
             @pointerleave="onItemLeave(item)"
           >
-            <Check
-              v-if="item.checked"
-              :size="16"
-              :stroke-width="1.8"
-              class="flex-none text-accent"
-              aria-hidden="true"
-            />
-            <span
-              v-else-if="item.checked === false"
-              class="size-4 flex-none"
-              aria-hidden="true"
-            />
-            <component
-              :is="iconComponent(item.icon)"
-              v-if="!item.checked && iconComponent(item.icon)"
-              :size="16"
-              :stroke-width="1.75"
-              class="ctx-item-icon flex-none"
-              :class="item.danger ? 'text-danger' : item.accent ? 'text-accent' : 'text-muted'"
-              aria-hidden="true"
-            />
+            <template v-if="usesLeadingSlot(items)">
+              <Check
+                v-if="item.checked"
+                :size="16"
+                :stroke-width="1.8"
+                class="flex-none text-accent"
+                aria-hidden="true"
+              />
+              <component
+                :is="iconComponent(item.icon)"
+                v-else-if="hasLeadingIcon(item)"
+                :size="16"
+                :stroke-width="1.8"
+                class="ctx-item-icon flex-none"
+                :class="item.danger ? 'text-danger' : item.accent ? 'text-accent' : 'text-muted'"
+                aria-hidden="true"
+              />
+              <span v-else class="size-4 flex-none" aria-hidden="true" />
+            </template>
             <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
             <span
               v-if="rightHint(item)"
@@ -556,27 +562,25 @@ onBeforeUnmount(() => {
             @keydown.enter.stop.prevent="onItemEnterKey(child, $event)"
             @pointerenter="onFlyoutEnter"
           >
-            <Check
-              v-if="child.checked"
-              :size="16"
-              :stroke-width="1.8"
-              class="flex-none text-accent"
-              aria-hidden="true"
-            />
-            <span
-              v-else-if="child.checked === false"
-              class="size-4 flex-none"
-              aria-hidden="true"
-            />
-            <component
-              :is="iconComponent(child.icon)"
-              v-if="!child.checked && iconComponent(child.icon)"
-              :size="16"
-              :stroke-width="1.75"
-              class="ctx-item-icon flex-none"
-              :class="child.danger ? 'text-danger' : child.accent ? 'text-accent' : 'text-muted'"
-              aria-hidden="true"
-            />
+            <template v-if="usesLeadingSlot(submenuItems)">
+              <Check
+                v-if="child.checked"
+                :size="16"
+                :stroke-width="1.8"
+                class="flex-none text-accent"
+                aria-hidden="true"
+              />
+              <component
+                :is="iconComponent(child.icon)"
+                v-else-if="hasLeadingIcon(child)"
+                :size="16"
+                :stroke-width="1.8"
+                class="ctx-item-icon flex-none"
+                :class="child.danger ? 'text-danger' : child.accent ? 'text-accent' : 'text-muted'"
+                aria-hidden="true"
+              />
+              <span v-else class="size-4 flex-none" aria-hidden="true" />
+            </template>
             <span class="min-w-0 flex-1 truncate">{{ child.label }}</span>
             <span v-if="rightHint(child)" class="lm-t-micro max-w-[88px] shrink-0 truncate font-normal text-muted">{{ rightHint(child) }}</span>
           </button>

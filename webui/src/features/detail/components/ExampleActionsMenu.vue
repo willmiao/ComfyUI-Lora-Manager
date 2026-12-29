@@ -424,11 +424,11 @@ onBeforeUnmount(() => {
             v-if="showSendImage"
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             data-testid="example-menu-send-image"
             @click="onSendImage"
           >
-            <Send :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
+            <Send :size="16" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">
               {{ t('modals.model.showcase.sendImage', {}) }}
             </span>
@@ -437,15 +437,15 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="previewDisabled"
             :aria-disabled="previewDisabled ? 'true' : undefined"
             data-testid="example-menu-set-preview"
             @click="onSetPreview"
           >
             <ImageIcon
-              :size="14"
-              :stroke-width="1.7"
+              :size="16"
+              :stroke-width="1.8"
               class="flex-none text-accent"
               aria-hidden="true"
             />
@@ -455,31 +455,32 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="copyDisabled"
             :aria-disabled="copyDisabled ? 'true' : undefined"
             data-testid="example-menu-copy-prompt"
             @click="onCopyPrompt"
           >
-            <Copy :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
+            <Copy :size="16" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.copyPrompt', {}) }}</span>
           </button>
 
           <button
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="ratingDisabled"
             :aria-disabled="ratingDisabled ? 'true' : undefined"
             data-testid="example-menu-rating"
             @click="onOpenRating"
           >
-            <Shield :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
+            <Shield :size="16" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">
               {{ t('webui.detail.contentRating', {}) }}
-            </span>{{ ' ' }}<span class="ml-auto flex shrink-0 items-center gap-0.5 text-xs text-subtle">
+            </span>{{ ' ' }}
+            <span class="ml-auto flex shrink-0 items-center gap-1 lm-t-label text-muted">
               {{ currentRatingLabel }}
-              <ChevronRight :size="11" :stroke-width="1.9" aria-hidden="true" />
+              <ChevronRight :size="14" :stroke-width="1.8" aria-hidden="true" />
             </span>
           </button>
 
@@ -488,13 +489,13 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="openOriginalDisabled"
             :aria-disabled="openOriginalDisabled ? 'true' : undefined"
             data-testid="example-menu-open-original"
             @click="onOpenOriginal"
           >
-            <ExternalLink :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
+            <ExternalLink :size="16" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.openOriginal', {}) }}</span>
           </button>
 
@@ -502,13 +503,13 @@ onBeforeUnmount(() => {
             v-if="isCustom"
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-danger transition-colors outline-none hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu text-danger transition-colors outline-none hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 disabled:pointer-events-none disabled:opacity-40"
             :disabled="deleteDisabled"
             :aria-disabled="deleteDisabled ? 'true' : undefined"
             data-testid="example-menu-delete"
             @click="onDelete"
           >
-            <Trash2 :size="14" :stroke-width="1.7" class="flex-none" aria-hidden="true" />
+            <Trash2 :size="16" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.deleteExample', {}) }}</span>
           </button>
         </template>
@@ -524,7 +525,7 @@ onBeforeUnmount(() => {
               data-testid="example-menu-back"
               @click="onBack"
             >
-              <ArrowLeft :size="13" :stroke-width="1.8" aria-hidden="true" />
+              <ArrowLeft :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
             <span
               class="min-w-0 flex-1 truncate px-1 text-xs font-semibold text-ink-soft"
@@ -538,20 +539,15 @@ onBeforeUnmount(() => {
             type="button"
             role="menuitemradio"
             :aria-checked="currentLevel === option.level ? 'true' : 'false'"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base transition-colors outline-none hover:bg-hover focus-visible:bg-hover"
+            class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu transition-colors outline-none hover:bg-hover focus-visible:bg-hover"
             :class="currentLevel === option.level ? 'text-ink-strong' : 'text-ink-soft'"
             :disabled="ratingBusy"
             :data-testid="`example-rating-option-${option.level}`"
             @click="onChooseRating(option.level)"
           >
-            <Check
-              v-if="currentLevel === option.level"
-              :size="13"
-              :stroke-width="2"
-              class="flex-none text-accent"
-              aria-hidden="true"
-            />
-            <span v-else class="size-[13px] flex-none" aria-hidden="true" />
+            <span class="size-4 flex-none" aria-hidden="true">
+              <Check v-if="currentLevel === option.level" :size="16" :stroke-width="1.8" class="text-accent" />
+            </span>
             <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
           </button>
         </template>

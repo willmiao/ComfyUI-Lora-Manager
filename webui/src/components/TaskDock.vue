@@ -67,7 +67,7 @@ function hasCounters(task: TaskEntry): boolean {
         <LoaderCircle
           v-if="store.activeCount > 0"
           :size="14"
-          :stroke-width="2"
+          :stroke-width="1.8"
           class="animate-spin text-accent"
           aria-hidden="true"
           data-testid="task-dock-collapsed-spinner"
@@ -79,7 +79,7 @@ function hasCounters(task: TaskEntry): boolean {
           class="text-accent"
           data-testid="task-dock-collapsed-active"
         >· {{ t('webui.tasks.running', {}) }}</span>
-        <ChevronUp :size="13" class="text-muted" aria-hidden="true" />
+        <ChevronUp :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
       </button>
 
       <div
@@ -113,7 +113,7 @@ function hasCounters(task: TaskEntry): boolean {
               data-testid="task-dock-collapse"
               @click="store.setCollapsed(true)"
             >
-              <ChevronDown :size="14" aria-hidden="true" />
+              <ChevronDown :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -174,7 +174,7 @@ function hasCounters(task: TaskEntry): boolean {
                   data-testid="task-dismiss"
                   @click="store.remove(task.id)"
                 >
-                  <X :size="12" aria-hidden="true" />
+                  <X :size="12" :stroke-width="2" aria-hidden="true" />
                 </button>
               </div>
             </div>

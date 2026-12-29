@@ -88,7 +88,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         <header class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div class="flex items-center gap-3">
             <span class="grid size-9 place-items-center rounded-lg bg-accent-soft text-accent">
-              <WandSparkles :size="18" :stroke-width="1.8" aria-hidden="true" />
+              <WandSparkles :size="20" :stroke-width="1.8" aria-hidden="true" />
             </span>
             <h2 class="m-0 lm-t-h2 font-semibold text-ink-strong">
               {{ t('webui.agentEnrich.setupTitle') }}
@@ -101,7 +101,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             data-testid="agent-setup-close"
             @click="emit('close')"
           >
-            <X :size="16" />
+            <X :size="16" :stroke-width="1.8" />
           </button>
         </header>
 
@@ -145,7 +145,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             @click="emit('open-settings')"
           >
             <span>{{ t('webui.agentEnrich.openSettings') }}</span>
-            <ExternalLink :size="13" :stroke-width="1.8" aria-hidden="true" />
+            <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </footer>
       </div>

@@ -242,13 +242,13 @@ async function reviewInLibrary(): Promise<void> {
           </div>
           <div class="flex items-center gap-2">
             <div v-if="total > PAGE_SIZE" class="flex items-center gap-1.5">
-              <button type="button" :class="ST_ICON_BTN" :disabled="!canPrev" :aria-label="t('webui.stats.prevPage', {})" @click="offset = Math.max(0, offset - PAGE_SIZE)"><ChevronLeft :size="14" /></button>
-              <button type="button" :class="ST_ICON_BTN" :disabled="!canNext" :aria-label="t('webui.stats.nextPage', {})" @click="offset += PAGE_SIZE"><ChevronRight :size="14" /></button>
+              <button type="button" :class="ST_ICON_BTN" :disabled="!canPrev" :aria-label="t('webui.stats.prevPage', {})" @click="offset = Math.max(0, offset - PAGE_SIZE)"><ChevronLeft :size="14" :stroke-width="1.8" /></button>
+              <button type="button" :class="ST_ICON_BTN" :disabled="!canNext" :aria-label="t('webui.stats.nextPage', {})" @click="offset += PAGE_SIZE"><ChevronRight :size="14" :stroke-width="1.8" /></button>
             </div>
             <button type="button" :class="ST_BTN_PRIMARY" data-testid="review-in-library-cta" :disabled="total === 0 || reviewing" @click="reviewInLibrary">
-              <RefreshCw v-if="reviewing" :size="13" class="animate-spin" aria-hidden="true" />
+              <RefreshCw v-if="reviewing" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
               {{ t('webui.stats.reviewInLibrary', {}) }}
-              <ArrowRight :size="13" aria-hidden="true" />
+              <ArrowRight :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -281,7 +281,7 @@ async function reviewInLibrary(): Promise<void> {
           <div class="pb-1">
             <div v-for="f in folderRows" :key="f.folder" class="flex items-center justify-between gap-3 border-b border-line/60 py-2 last:border-b-0 lm-t-label">
               <span class="flex min-w-0 items-center gap-2 text-ink-soft">
-                <Folder :size="13" class="flex-none text-muted" aria-hidden="true" />
+                <Folder :size="14" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
                 <span class="truncate" :title="f.folder">{{ f.label }}</span>
               </span>
               <span class="lm-num-unit flex-none font-mono font-medium text-ink tabular-nums">{{ formatFileSize(f.size) }}</span>

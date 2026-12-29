@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { TriangleAlert, X } from '@lucide/vue'
+import { Check, TriangleAlert, X } from '@lucide/vue'
 import { t } from '@/i18n'
 import { fetchModelSources, type ModelSourceInfo } from '@/api/lora'
 import {
@@ -88,10 +88,10 @@ const displayError = computed(() => {
 const parsedPreviewText = computed(() => {
   if (!urlDraft.value.trim() || !preview.value.valid) return ''
   if (preview.value.kind === 'relink') {
-    const base = `✓ Parsed · model_id ${preview.value.modelId ?? ''}`
+    const base = `Parsed · model_id ${preview.value.modelId ?? ''}`
     return preview.value.versionId ? `${base} · version ${preview.value.versionId}` : base
   }
-  return `✓ Parsed · ${preview.value.label || ''}`
+  return `Parsed · ${preview.value.label || ''}`
 })
 
 const detectedPlatformLabel = computed(() =>
@@ -245,7 +245,7 @@ onBeforeUnmount(() => {
             class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface-2 text-ink-soft hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             @click="requestClose"
           >
-            <X class="size-4" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
 
@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
             data-testid="link-relink-warning"
             class="flex items-start gap-2.5 rounded-[10px] border border-amber/40 bg-amber/10 px-3 py-2.5 lm-t-label leading-relaxed text-ink"
           >
-            <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber" aria-hidden="true" />
+            <TriangleAlert :size="16" :stroke-width="1.8" class="mt-0.5 shrink-0 text-amber" aria-hidden="true" />
             <div class="min-w-0">
               <p class="font-semibold text-amber">
                 {{
@@ -299,8 +299,9 @@ onBeforeUnmount(() => {
           <p
             v-if="parsedPreviewText"
             data-testid="link-source-parsed"
-            class="font-mono lm-t-label text-success"
+            class="flex items-center gap-1.5 font-mono lm-t-label text-success"
           >
+            <Check :size="14" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
             {{ parsedPreviewText }}
           </p>
 

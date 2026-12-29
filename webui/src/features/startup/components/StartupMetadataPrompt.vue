@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { CloudDownload } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 import {
@@ -133,7 +134,7 @@ async function onFetch(): Promise<void> {
   >
     <div class="flex min-w-0 items-center gap-3">
       <span class="grid size-9 flex-none place-items-center rounded-[10px] bg-accent-soft text-accent">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
+        <CloudDownload :size="20" :stroke-width="1.8" aria-hidden="true" />
       </span>
       <div class="min-w-0">
         <h2 class="m-0 lm-t-base font-semibold text-ink-strong">{{ t('banners.bulkFetchPrompt.title', {}) }}</h2>

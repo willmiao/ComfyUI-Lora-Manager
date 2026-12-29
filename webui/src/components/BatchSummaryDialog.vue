@@ -124,7 +124,7 @@ onBeforeUnmount(() => {
               "
               aria-hidden="true"
             >
-              <component :is="icon" :size="17" :stroke-width="1.8" />
+              <component :is="icon" :size="16" :stroke-width="1.8" />
             </span>
             <div class="min-w-0">
               <h2 class="m-0 lm-t-h2 font-semibold tracking-[-0.01em] text-ink-strong">{{ title }}</h2>
@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
             :aria-label="t('common.actions.close', {})"
             @click="emit('close')"
           >
-            <X :size="16" :stroke-width="1.9" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
 

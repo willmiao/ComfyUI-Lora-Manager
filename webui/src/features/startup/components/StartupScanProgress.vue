@@ -92,7 +92,7 @@ const featureCards = [
               class="grid size-[19px] place-items-center rounded-full lm-t-micro"
               :class="!isError && idx < activeStep ? 'bg-success/15 text-success' : !isError && idx === activeStep ? 'bg-accent text-accent-ink' : 'border border-line-bright text-muted'"
             >
-              <Check v-if="!isError && idx < activeStep" :size="11" :stroke-width="2.6" />
+              <Check v-if="!isError && idx < activeStep" :size="12" :stroke-width="2" />
               <template v-else>{{ idx + 1 }}</template>
             </span>
             {{ stepperLabel(idx) }}
@@ -152,9 +152,9 @@ const featureCards = [
                 class="flex w-[104px] items-center gap-1.5 text-xs"
                 :class="row.state === 'ready' ? 'text-success' : row.state === 'error' ? 'text-danger' : row.state === 'initializing' ? 'text-accent' : 'text-muted'"
               >
-                <template v-if="row.state === 'ready'"><Check :size="13" :stroke-width="2.4" />{{ t('settings.metadataArchive.completed', {}) }}</template>
+                <template v-if="row.state === 'ready'"><Check :size="14" :stroke-width="1.8" />{{ t('settings.metadataArchive.completed', {}) }}</template>
                 <template v-else-if="row.state === 'error'"><span>{{ t('recipes.batchImport.failed', {}) }}</span></template>
-                <template v-else-if="row.state === 'initializing'"><LoaderCircle :size="13" class="animate-spin" />{{ t('webui.tasks.running', {}) }}</template>
+                <template v-else-if="row.state === 'initializing'"><LoaderCircle :size="14" :stroke-width="1.8" class="animate-spin" />{{ t('webui.tasks.running', {}) }}</template>
                 <template v-else><span class="size-[12px] rounded-full border border-line-bright" />{{ t('extension.status.checking', {}) }}</template>
               </span>
               <span class="hidden h-[5px] w-20 overflow-hidden rounded-full bg-surface-3 sm:block">

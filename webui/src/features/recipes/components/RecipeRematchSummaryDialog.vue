@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { CheckCircle2, Copy, LoaderCircle, TriangleAlert, XCircle } from '@lucide/vue'
+import { CircleCheck, Copy, LoaderCircle, TriangleAlert, CircleX } from '@lucide/vue'
 import { t } from '@/i18n'
 import { copyText } from '@/lib/clipboard'
 import { useToastStore } from '@/stores/toasts'
@@ -24,7 +24,7 @@ const copied = ref(false)
 
 const headerKind = computed(() => (props.summary ? rematchSummaryHeaderKind(props.summary) : 'success'))
 const headerIcon = computed(() =>
-  headerKind.value === 'success' ? CheckCircle2 : headerKind.value === 'warning' ? TriangleAlert : XCircle,
+  headerKind.value === 'success' ? CircleCheck : headerKind.value === 'warning' ? TriangleAlert : CircleX,
 )
 const titleText = computed(() => {
   if (headerKind.value === 'error') return t('modals.rematchSummary.failed', {})
@@ -117,7 +117,7 @@ async function onCopyReport(): Promise<void> {
               :data-testid="`recipe-rematch-undo-${index}`"
               @click="onUndo(index)"
             >
-              <LoaderCircle v-if="undoingIndexes.has(index)" :size="12" class="animate-spin" aria-hidden="true" />
+              <LoaderCircle v-if="undoingIndexes.has(index)" :size="12" :stroke-width="2" class="animate-spin" aria-hidden="true" />
               {{
                 undoneIndexes.has(index)
                   ? t('modals.rematchResults.undone', {})
@@ -136,7 +136,7 @@ async function onCopyReport(): Promise<void> {
         data-testid="recipe-rematch-copy-report"
         @click="onCopyReport"
       >
-        <Copy :size="13" :stroke-width="1.8" aria-hidden="true" />
+        <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
         {{ copied ? t('toast.api.copiedToClipboard', {}) : t('modals.rematchSummary.copyReport', {}) }}
       </button>
     </template>

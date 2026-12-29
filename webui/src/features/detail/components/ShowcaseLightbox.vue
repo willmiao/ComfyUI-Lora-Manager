@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
             :disabled="sendImageBusy"
             @click.stop="emit('send-image', activeItem.key)"
           >
-            <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+            <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span class="hidden sm:inline">{{ sendImageBusy ? t('webui.workflow.sendingImage', {}) : t('loras.bulkOperations.sendToWorkflow', {}) }}</span>
           </button>
           <a
@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
             data-testid="detail-lightbox-original"
           >
             <span class="hidden sm:inline">{{ t('webui.detail.openOriginal', {}) }}</span>
-            <ExternalLink :size="13" :stroke-width="1.8" aria-hidden="true" />
+            <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
           </a>
           <button
             ref="closeButton"
@@ -213,7 +213,7 @@ onBeforeUnmount(() => {
             data-testid="detail-lightbox-close"
             @click="emit('close')"
           >
-            <X :size="18" :stroke-width="1.8" aria-hidden="true" />
+            <X :size="16" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
           :aria-label="activeItem.nsfwLabel"
         >
           <span class="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3 py-1 font-mono lm-t-micro uppercase tracking-[0.08em]">
-            <EyeOff :size="12" aria-hidden="true" />
+            <EyeOff :size="12" :stroke-width="2" aria-hidden="true" />
             {{ activeItem.nsfwLabel }}
           </span>
           <button

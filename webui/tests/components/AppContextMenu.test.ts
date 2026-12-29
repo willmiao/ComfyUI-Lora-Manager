@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { Copy, Trash2 } from '@lucide/vue'
+import { Copy, Layers, Trash2 } from '@lucide/vue'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { setI18nMessagesForTests } from '@/i18n'
@@ -107,7 +107,7 @@ describe('AppContextMenu', () => {
     expect(openRow.className).not.toContain('text-xs')
     expect(openRow.querySelector('svg')?.getAttribute('width')).toBe('16')
     expect(openRow.querySelector('svg')?.getAttribute('height')).toBe('16')
-    expect(openRow.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.75')
+    expect(openRow.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.8')
     expect(q('ctx-menu-fav').querySelector('svg')?.getAttribute('width')).toBe('16')
 
     const separators = menu.querySelectorAll('[role="separator"]')
@@ -120,6 +120,30 @@ describe('AppContextMenu', () => {
 
     expect(exists('ctx-menu-delete')).toBe(false)
     expect(exists('custom-delete')).toBe(true)
+  })
+
+  it('keeps icons, check state and label alignment stable on checkable icon items', () => {
+    mountMenu({
+      items: [
+        { id: 'group-on', label: 'Grouped', icon: Layers, checked: true },
+        { id: 'group-off', label: 'Ungrouped', icon: Layers, checked: false },
+        { id: 'plain', label: 'Plain action' },
+      ],
+    })
+    const on = q('ctx-menu-group-on')
+    const off = q('ctx-menu-group-off')
+    const plain = q('ctx-menu-plain')
+    expect(on.getAttribute('aria-checked')).toBe('true')
+    expect(off.getAttribute('aria-checked')).toBe('false')
+    // Both use the same single 16px leading slot, so labels stay aligned and
+    // checked state never renders a second icon.
+    expect(on.querySelectorAll('svg')).toHaveLength(1)
+    expect(off.querySelectorAll('svg')).toHaveLength(1)
+    expect(on.querySelector('svg')?.classList.contains('lucide-check')).toBe(true)
+    expect(off.querySelector('svg')?.classList.contains('lucide-layers')).toBe(true)
+    // Non-icon rows in an icon menu still reserve the leading 16px slot.
+    expect(plain.firstElementChild?.tagName).toBe('SPAN')
+    expect(plain.firstElementChild?.className).toContain('size-4')
   })
 
   it('emits select then close on leaf item click, and supports custom testIdPrefix', async () => {

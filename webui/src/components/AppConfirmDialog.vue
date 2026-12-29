@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
                 : 'border-accent/30 bg-accent-soft text-accent'"
             aria-hidden="true"
           >
-            <component :is="effectiveIcon" :size="18" :stroke-width="1.7" />
+            <component :is="effectiveIcon" :size="20" :stroke-width="1.8" />
           </span>
           <h2 :id="titleId" class="lm-t-h2 m-0 font-semibold tracking-[-0.01em] text-ink-strong">
             {{ title }}
@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
             :data-testid="testids?.accept || `${testIdPrefix}-accept`"
             @click="onConfirm"
           >
-            <LoaderCircle v-if="busy" :size="14" :stroke-width="1.9" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="busy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
             {{ busy ? busyLabel || t('webui.library.confirmWorking', {}) : acceptText }}
           </button>
         </div>

@@ -88,6 +88,6 @@ onBeforeUnmount(() => {
     :aria-label="t('common.actions.backToTop', {})"
     @click="onClick"
   >
-    <ArrowUp :size="17" :stroke-width="1.8" aria-hidden="true" />
+    <ArrowUp :size="16" :stroke-width="1.8" aria-hidden="true" />
   </button>
 </template>

@@ -263,11 +263,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
         <button
           type="button"
           class="inline-flex h-7 items-center gap-1 rounded-lg border border-line-strong bg-surface px-2 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+          :aria-label="t('wildcards.activation.settingsTitle', {})"
           :title="t('wildcards.activation.settingsTitle', {})"
           data-testid="wildcard-panel-settings"
           @click="emit('update:settingsOpen', true)"
         >
-          <SlidersHorizontal :size="12" :stroke-width="1.8" aria-hidden="true" />
+          <SlidersHorizontal :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -288,7 +289,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
           @click="selectEntry(entry)"
         >
           <span class="lm-t-label flex min-w-0 items-center gap-1 truncate font-mono">
-            <TriangleAlert v-if="entry.reference_problem" :size="11" class="flex-none text-warning" aria-hidden="true" />
+            <TriangleAlert v-if="entry.reference_problem" :size="12" :stroke-width="2" class="flex-none text-warning" aria-hidden="true" />
             <span class="truncate">{{ displayKey(entry) }}</span>
           </span>
           <span class="lm-t-micro flex-none font-mono text-muted tabular-nums">{{ entry.values_count ?? 0 }}</span>
@@ -316,13 +317,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
             data-testid="wildcard-copy-reference"
             @click="onCopyReference"
           >
-            <Copy :size="13" :stroke-width="1.8" aria-hidden="true" />
+            <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
         <div class="max-h-[176px] min-h-[84px] overflow-y-auto px-2.5 py-2" data-testid="wildcard-values-preview">
           <p v-if="!selectedEntry" class="text-xs text-subtle">{{ t('wildcards.details.selectKey', {}) }}</p>
           <p v-else-if="valuesLoading" class="flex items-center gap-1.5 text-xs text-muted">
-            <LoaderCircle :size="12" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle :size="12" :stroke-width="2" class="animate-spin" aria-hidden="true" />
             {{ t('wildcards.details.loading', {}) }}
           </p>
           <p v-else-if="valuesError" class="text-xs text-danger">{{ valuesError }}</p>
@@ -366,7 +367,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
               <p class="mt-0.5 text-xs text-muted">{{ t('wildcards.activation.settingsDescription', {}) }}</p>
             </div>
             <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :disabled="savingSettings" :aria-label="t('common.actions.cancel', {})" @click="closeSettings">
-              <X :size="15" aria-hidden="true" />
+              <X :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
 
@@ -417,8 +418,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
               data-testid="wildcard-settings-save"
               @click="onSaveSettings"
             >
-              <LoaderCircle v-if="savingSettings" :size="13" class="animate-spin" aria-hidden="true" />
-              <Zap v-else :size="13" aria-hidden="true" />
+              <LoaderCircle v-if="savingSettings" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+              <Zap v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
               {{ active ? t('wildcards.activation.save', {}) : t('wildcards.activation.saveActivate', {}) }}
             </button>
           </div>

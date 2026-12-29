@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AlertTriangle, Copy, Download } from '@lucide/vue'
+import { TriangleAlert, CloudDownload, Copy, Download } from '@lucide/vue'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 import BatchSummaryDialog from '@/components/BatchSummaryDialog.vue'
@@ -98,7 +98,7 @@ function onDownloadCsv(): void {
     :open="Boolean(open && summary)"
     :title="titleText"
     :subtitle="subtitleText"
-    :icon="summary && summary.failedCount > 0 ? AlertTriangle : Download"
+    :icon="summary && summary.failedCount > 0 ? TriangleAlert : CloudDownload"
     :tone="summary && (summary.failedCount > 0 || summary.rateLimited) ? 'danger' : 'neutral'"
     :stats="stats"
     :close-label="t('common.actions.close', {})"
@@ -141,7 +141,7 @@ function onDownloadCsv(): void {
         data-testid="fetch-summary-copy"
         @click="onCopyReport"
       >
-        <Copy :size="13" :stroke-width="1.8" aria-hidden="true" />
+        <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
         {{ t('modals.metadataFetchSummary.copyReport', {}) }}
       </button>
       <button
@@ -151,7 +151,7 @@ function onDownloadCsv(): void {
         data-testid="fetch-summary-csv"
         @click="onDownloadCsv"
       >
-        <Download :size="13" :stroke-width="1.8" aria-hidden="true" />
+        <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
         {{ t('modals.metadataFetchSummary.downloadCsv', {}) }}
       </button>
     </template>

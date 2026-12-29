@@ -130,7 +130,7 @@ async function copyReport(): Promise<void> {
                 class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
               >
                 <span>{{ t('webui.download.summary.openSource', {}) }}</span>
-                <ExternalLink :size="11" aria-hidden="true" />
+                <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
               </a>
             </div>
           </div>

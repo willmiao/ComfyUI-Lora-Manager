@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Ban, Check, Copy, Eye, EyeOff, Globe, Send, Share2, Star, TriangleAlert, Workflow, Zap } from '@lucide/vue'
+import { Ban, Check, Copy, Ellipsis, Eye, EyeOff, Globe, Send, Share2, Star, TriangleAlert, Workflow, Zap } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
 import { getCardSubtypeBadge, getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge, type SubtypeBadgeMode } from '@/lib/model'
 import type { CardCopyKind, CardSendKind } from '../modelLibraryProfile'
@@ -975,7 +975,7 @@ onBeforeUnmount(() => {
         <span
           class="lm-card-nsfw-label inline-flex max-w-[86%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 text-center font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
         >
-          <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
+          <EyeOff :size="12" :stroke-width="2" aria-hidden="true" />
           <span class="truncate">{{ nsfwLabel }}</span>
         </span>
         <button
@@ -985,7 +985,7 @@ onBeforeUnmount(() => {
           data-testid="card-nsfw-show"
           @click="revealNsfw"
         >
-          <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
+          <Eye :size="14" :stroke-width="1.8" aria-hidden="true" />
           <span>{{ showLabel }}</span>
         </button>
       </div>
@@ -1026,7 +1026,7 @@ onBeforeUnmount(() => {
         data-slot="top-right"
         @click="onCheckboxClick"
       >
-        <Check v-if="selected" :size="14" :stroke-width="2.6" aria-hidden="true" />
+        <Check v-if="selected" :size="14" :stroke-width="1.8" aria-hidden="true" />
       </button>
 
       <!-- Embedded workflow badge persists on hover; preview cycling still hides it -->
@@ -1041,7 +1041,7 @@ onBeforeUnmount(() => {
           :aria-label="workflowTip"
           data-testid="card-workflow-chip"
         >
-          <Workflow :size="13" :stroke-width="1.9" aria-hidden="true" />
+          <Workflow :size="14" :stroke-width="1.8" aria-hidden="true" />
         </span>
       </div>
       <div
@@ -1074,7 +1074,7 @@ onBeforeUnmount(() => {
           :aria-label="skipRefreshTitle"
           data-testid="card-skip-refresh-badge"
         >
-          <Ban :size="11" :stroke-width="2.2" aria-hidden="true" />
+          <Ban :size="12" :stroke-width="2" aria-hidden="true" />
         </span>
       </div>
 
@@ -1098,7 +1098,7 @@ onBeforeUnmount(() => {
           data-testid="card-favorite"
           @click="onFavoriteClick"
         >
-          <Star :size="14" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+          <Star :size="14" :stroke-width="1.8" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
         </button>
         <button
           v-if="isRecipeCard"
@@ -1109,7 +1109,7 @@ onBeforeUnmount(() => {
           data-testid="card-share"
           @click="onCardShareClick"
         >
-          <Share2 :size="14" :stroke-width="1.7" aria-hidden="true" />
+          <Share2 :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <button
           v-if="!isRecipeCard"
@@ -1122,7 +1122,7 @@ onBeforeUnmount(() => {
           data-testid="card-open-source"
           @click="onOpenSource"
         >
-          <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
+          <Globe :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <button
           v-if="!isRecipeCard && wildcardActivation"
@@ -1135,7 +1135,7 @@ onBeforeUnmount(() => {
           data-testid="card-wildcard-toggle"
           @click="onWildcardToggleClick"
         >
-          <Zap :size="14" :stroke-width="1.7" :fill="model.active ? 'currentColor' : 'none'" aria-hidden="true" />
+          <Zap :size="14" :stroke-width="1.8" :fill="model.active ? 'currentColor' : 'none'" aria-hidden="true" />
         </button>
         <button
           v-if="isRecipeCard || showSendButton"
@@ -1147,7 +1147,7 @@ onBeforeUnmount(() => {
           data-testid="card-send"
           @click="onSendClick"
         >
-          <Send :size="14" :stroke-width="1.7" aria-hidden="true" />
+          <Send :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <button
           v-if="isRecipeCard || showCopyButton"
@@ -1158,7 +1158,7 @@ onBeforeUnmount(() => {
           data-testid="card-copy-syntax"
           @click="onCopySyntax"
         >
-          <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
+          <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <button
           v-if="nsfwBlurred && !blurActive"
@@ -1169,7 +1169,7 @@ onBeforeUnmount(() => {
           data-testid="card-nsfw-reblur"
           @click="reblurNsfw"
         >
-          <EyeOff :size="14" :stroke-width="1.7" aria-hidden="true" />
+          <EyeOff :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -1189,7 +1189,7 @@ onBeforeUnmount(() => {
             class="flex items-center gap-1 text-success"
             :title="t('recipes.resources.inLibrary', {})"
           >
-            <Check :size="11" :stroke-width="2.6" aria-hidden="true" />
+            <Check :size="12" :stroke-width="2" aria-hidden="true" />
             <span class="font-mono tabular-nums">{{ recipeLoraAvail.total }}</span>
           </span>
           <span
@@ -1197,7 +1197,7 @@ onBeforeUnmount(() => {
             class="flex items-center gap-1 text-amber"
             :title="recipeLoraTitle"
           >
-            <TriangleAlert :size="11" :stroke-width="2.1" aria-hidden="true" />
+            <TriangleAlert :size="12" :stroke-width="2" aria-hidden="true" />
             <span class="font-mono tabular-nums">{{ recipeLoraAvail.ready }}/{{ recipeLoraAvail.total }}</span>
           </span>
         </span>
@@ -1270,7 +1270,7 @@ onBeforeUnmount(() => {
           @click.stop="onTouchMenuClick"
         >
           <span class="lm-card-touch-menu-inner" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+            <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
           </span>
         </button>
   </article>

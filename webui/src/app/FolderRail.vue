@@ -291,7 +291,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
           data-testid="folder-new-root"
           @click="openNewFolderInline()"
         >
-          <FolderPlus :size="14" :stroke-width="1.7" aria-hidden="true" />
+          <FolderPlus :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <DropdownMenuRoot v-model:open="viewOptionsOpen">
           <DropdownMenuTrigger as-child>
@@ -306,7 +306,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
               @keydown="onViewOptionsTriggerKeydown"
               @pointerdown="onViewOptionsTriggerPointerdown"
             >
-              <SlidersHorizontal :size="13" :stroke-width="1.8" aria-hidden="true" />
+              <SlidersHorizontal :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuPortal>
@@ -325,8 +325,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                   data-testid="view-mode-tree"
                   @select="setViewMode('tree')"
                 >
-                  <Check v-if="viewMode === 'tree'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
-                  <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                  <Check v-if="viewMode === 'tree'" :size="14" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
+                  <span v-else class="size-3.5 flex-none" aria-hidden="true" />
                   {{ t('sidebar.treeView', {}) }}
                 </DropdownMenuRadioItem>
                 <DropdownMenuRadioItem
@@ -335,8 +335,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                   data-testid="view-mode-list"
                   @select="setViewMode('list')"
                 >
-                  <Check v-if="viewMode === 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
-                  <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                  <Check v-if="viewMode === 'list'" :size="14" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
+                  <span v-else class="size-3.5 flex-none" aria-hidden="true" />
                   {{ t('sidebar.listView', {}) }}
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
@@ -349,8 +349,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                 @select.prevent
                 @update:model-value="toggleViewRecursive"
               >
-                <Check v-if="filters.recursive && viewMode !== 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
-                <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                <Check v-if="filters.recursive && viewMode !== 'list'" :size="14" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
+                <span v-else class="size-3.5 flex-none" aria-hidden="true" />
                 {{ t('sidebar.recursiveOn', {}) }}
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
@@ -360,8 +360,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                 @select.prevent
                 @update:model-value="toggleShowEmptyFolders"
               >
-                <Check v-if="showEmptyFolders" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
-                <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                <Check v-if="showEmptyFolders" :size="14" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
+                <span v-else class="size-3.5 flex-none" aria-hidden="true" />
                 {{ t('sidebar.showEmptyFolders', {}) }}
               </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
@@ -408,7 +408,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
       @contextmenu="handleRootContextMenu"
       @click="selectFolder('')"
     >
-      <House :size="15" :stroke-width="1.7" :class="filters.folder === '' ? 'text-accent' : 'text-subtle'" aria-hidden="true" />
+      <House :size="14" :stroke-width="1.8" :class="filters.folder === '' ? 'text-accent' : 'text-subtle'" aria-hidden="true" />
       <span class="min-w-0 flex-1 truncate">{{ rootLabel }}</span>
       <span
         v-if="!folderQuery.isPending.value"
@@ -425,7 +425,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
 
       <div v-else-if="folderQuery.isError.value" class="mx-1 mt-1 rounded-lg border border-line px-3 py-3">
         <div class="flex items-center gap-1.5 lm-t-label text-danger">
-          <TriangleAlert :size="12" :stroke-width="1.8" aria-hidden="true" />
+          <TriangleAlert :size="12" :stroke-width="2" aria-hidden="true" />
           {{ t('sidebar.foldersFailed', {}) }}
         </div>
         <button :disabled="folderQuery.isFetching.value"
@@ -433,7 +433,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
           class="mt-2 flex items-center gap-1.5 lm-t-label font-medium text-accent hover:text-accent-strong"
           @click="folderQuery.refetch()"
         >
-          <RefreshCw :size="11" :stroke-width="1.8" aria-hidden="true" />
+          <RefreshCw :size="12" :stroke-width="2" aria-hidden="true" />
           {{ t('common.actions.retry', {}) }}
         </button>
       </div>
@@ -446,7 +446,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
           data-testid="folder-empty-new-button"
           @click="openNewFolderInline('')"
         >
-          <FolderPlus :size="12" :stroke-width="1.8" aria-hidden="true" />
+          <FolderPlus :size="12" :stroke-width="2" aria-hidden="true" />
           {{ t('sidebar.createFolder', {}) }}
         </button>
       </div>
@@ -469,7 +469,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                 v-else
                 :is="folderInline.mode === 'new-sub' ? FolderPlus : Pencil"
                 :size="14"
-                :stroke-width="1.7"
+                :stroke-width="1.8"
                 class="flex-none text-accent"
                 aria-hidden="true"
               />
@@ -507,7 +507,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                 @mousedown.prevent
                 @click.stop="closeFolderInline(true)"
               >
-                <X :size="13" :stroke-width="2" aria-hidden="true" />
+                <X :size="14" :stroke-width="1.8" aria-hidden="true" />
               </button>
             </div>
             <div
@@ -580,7 +580,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
               <component
                 :is="row.isExpanded && row.hasChildren ? FolderOpen : Folder"
                 :size="14"
-                :stroke-width="1.6"
+                :stroke-width="1.8"
                 class="folder-icon flex-none"
                 :class="[
                   filters.folder === row.node.path ? 'text-accent' : 'text-faint group-hover:text-subtle',
@@ -609,7 +609,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
       class="mt-2 flex flex-none items-center gap-1.5 rounded-lg border border-accent-border bg-surface px-2 py-1.5 lm-t-label font-medium text-accent shadow-sm"
       data-testid="folder-drag-hint"
     >
-      <FolderInput :size="13" :stroke-width="1.9" class="flex-none" aria-hidden="true" />
+      <FolderInput :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
       <span class="min-w-0 flex-1 leading-snug">
         {{ t('webui.folder.dropToMoveHint', { count: dragPathCount }) }}
       </span>

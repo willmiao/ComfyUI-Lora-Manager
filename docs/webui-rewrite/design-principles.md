@@ -6,7 +6,7 @@
 > - `F10` `FinalDownloadClean.dc.html`：Download Wizard 三步减法版（取代画板 25 噪声与 F07 M4 冲突文案）
 > - `F11` `FinalDialogsClean.dc.html`：Auto-organize / Filter Inspector / Duplicates 减法样板
 >
-> 配套文档：`design-final-v1.md`（历史拍板与接口契约基准）。本文**不推翻任何用户锁定的红线**，只在其骨架内做文案减法、层级梳理与视觉去灰盒。
+> 配套文档：`design-final-v1.md`（历史拍板与接口契约基准）；图标尺寸、线宽、菜单槽位与语义映射契约见 [`../webui-iconography.md`](../webui-iconography.md)。本文**不推翻任何用户锁定的红线**，只在其骨架内做文案减法、层级梳理与视觉去灰盒。
 
 ---
 

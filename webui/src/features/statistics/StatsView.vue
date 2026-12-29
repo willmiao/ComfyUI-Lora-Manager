@@ -138,7 +138,7 @@ async function refreshAll(): Promise<void> {
           :disabled="refreshing"
           @click="refreshAll"
         >
-          <RefreshCw :size="14" :class="refreshing ? 'animate-spin' : ''" aria-hidden="true" />
+          <RefreshCw :size="14" :stroke-width="1.8" :class="refreshing ? 'animate-spin' : ''" aria-hidden="true" />
         </button>
       </div>
     </div>

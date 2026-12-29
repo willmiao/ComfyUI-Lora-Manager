@@ -73,7 +73,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         <div class="flex items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
           <h3 class="lm-t-dialog font-semibold text-ink-strong">{{ t('webui.settings.helpTitle', {}) }}</h3>
           <button ref="closeBtnEl" type="button" class="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink" :aria-label="t('common.actions.close', {})" data-testid="help-close" @click="emit('close')">
-            <X :size="16" />
+            <X :size="16" :stroke-width="1.8" />
           </button>
         </div>
 
@@ -103,7 +103,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 :data-testid="`help-link-${link.url.split('/').pop()}`"
               >
                 <span>{{ t(link.labelKey, {}) }}</span>
-                <ExternalLink :size="13" class="shrink-0 text-subtle" aria-hidden="true" />
+                <ExternalLink :size="14" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
               </a>
             </div>
           </section>

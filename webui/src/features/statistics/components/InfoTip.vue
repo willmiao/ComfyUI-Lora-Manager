@@ -11,6 +11,6 @@ defineProps<{ text: string }>()
     :title="text"
     :aria-label="text"
   >
-    <Info :size="13" :stroke-width="1.8" aria-hidden="true" />
+    <Info :size="14" :stroke-width="1.8" aria-hidden="true" />
   </button>
 </template>

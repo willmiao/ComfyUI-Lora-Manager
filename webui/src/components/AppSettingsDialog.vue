@@ -43,6 +43,7 @@ import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
 import { fetchMetadataArchiveStatus, fetchOtherRootsBySubtype, fetchPriorityTagSuggestions, fetchRootList, migrateSidecars, openSidecarLocation, removeMetadataArchive, startMetadataArchiveDownload, type OtherSubType, type RootKind, type SidecarMigrationPayload } from '@/api/settingsExtras'
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
+import BrandIcon from './icons/BrandIcon.vue'
 import { copyText } from '@/lib/clipboard'
 import { useUiStore } from '@/stores/ui'
 import { useAppUpdateStore } from '@/stores/appUpdate'
@@ -2017,13 +2018,13 @@ onBeforeUnmount(() => {
         <div class="flex h-[68px] shrink-0 items-center gap-4 border-b border-line bg-surface px-5 max-[959px]:h-[60px] max-[959px]:px-3">
           <div class="flex shrink-0 items-center gap-3">
             <span class="grid size-9 place-items-center rounded-[11px] border border-accent-border bg-accent-soft text-accent" aria-hidden="true">
-              <SlidersHorizontal :size="17" :stroke-width="1.8" />
+              <SlidersHorizontal :size="16" :stroke-width="1.8" />
             </span>
             <h2 class="hidden lm-t-dialog font-semibold tracking-[-0.02em] text-ink-strong sm:block">{{ t('common.actions.settings', {}) }}</h2>
           </div>
 
           <div class="relative mx-auto w-full max-w-[360px]">
-            <Search :size="15" :stroke-width="1.8" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+            <Search :size="14" :stroke-width="1.8" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
             <input
               ref="searchInputEl"
               v-model="searchQuery"
@@ -2065,7 +2066,7 @@ onBeforeUnmount(() => {
               data-testid="app-settings-close"
               @click="requestClose"
             >
-              <X :size="18" :stroke-width="1.8" aria-hidden="true" />
+              <X :size="16" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -2091,7 +2092,7 @@ onBeforeUnmount(() => {
                   @click="activeSection = sec.id"
                 >
                   <span v-if="activeSection === sec.id" class="hidden absolute -left-[15px] top-2.5 bottom-2.5 w-[3px] rounded-r bg-accent min-[960px]:block" aria-hidden="true" />
-                  <component :is="sec.icon" :size="16" :stroke-width="1.7" class="hidden shrink-0 min-[960px]:block" aria-hidden="true" />
+                  <component :is="sec.icon" :size="16" :stroke-width="1.8" class="hidden shrink-0 min-[960px]:block" aria-hidden="true" />
                   <span class="whitespace-nowrap">{{ sec.label }}</span>
               </button>
             </nav>
@@ -2108,7 +2109,7 @@ onBeforeUnmount(() => {
                 >
                   <span v-if="shortAppVersion" data-testid="settings-rail-version">{{ shortAppVersion }}</span>
                   <span v-else class="font-sans">LoRA Manager</span>
-                  <RefreshCw :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+                  <RefreshCw :size="12" :stroke-width="2" class="shrink-0 text-subtle" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -2118,7 +2119,7 @@ onBeforeUnmount(() => {
                   data-testid="settings-rail-location"
                   @click="onOpenSettingsLocation"
                 >
-                  <FolderOpen :size="14" :stroke-width="1.7" aria-hidden="true" />
+                  <FolderOpen :size="14" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
               <p
@@ -2151,7 +2152,7 @@ onBeforeUnmount(() => {
                     >
                       <option v-for="loc in AVAILABLE_LOCALES" :key="loc.code" :value="loc.code">{{ loc.nativeName }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
               </div>
@@ -2180,7 +2181,7 @@ onBeforeUnmount(() => {
                         data-testid="settings-eye-civitai"
                         @click="showCivitai = !showCivitai"
                       >
-                        <component :is="showCivitai ? EyeOff : Eye" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                        <component :is="showCivitai ? EyeOff : Eye" :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </div>
                     <span v-if="ui.settings.civitai_api_key_set && !secretDraft.civitai_api_key" class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-2.5 lm-t-label font-medium text-success">{{ t('settings.civitaiApiKeyConfigured', {}) }}</span>
@@ -2208,7 +2209,7 @@ onBeforeUnmount(() => {
                         data-testid="settings-eye-hf"
                         @click="showHf = !showHf"
                       >
-                        <component :is="showHf ? EyeOff : Eye" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                        <component :is="showHf ? EyeOff : Eye" :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </div>
                     <span v-if="ui.settings.huggingface_api_key_set && !secretDraft.huggingface_api_key" class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-2.5 lm-t-label font-medium text-success">{{ t('settings.huggingfaceApiKeyConfigured', {}) }}</span>
@@ -2225,7 +2226,7 @@ onBeforeUnmount(() => {
                 @click="toggleAdvanced('general')"
               >
                 <span class="inline-flex items-center gap-1.5">
-                  <ChevronRight :size="14" :stroke-width="1.9" class="transition-transform" :class="advancedOpen.general ? 'rotate-90' : ''" aria-hidden="true" />
+                  <ChevronRight :size="14" :stroke-width="1.8" class="transition-transform" :class="advancedOpen.general ? 'rotate-90' : ''" aria-hidden="true" />
                   <span>{{ t('webui.settings.advancedSettings', {}) }}</span>
                 </span>
                 <span class="shrink-0 lm-t-label font-normal text-subtle">{{ t('webui.settings.advancedOptionsCount', { count: ADVANCED_OPTION_COUNTS.general }) }}</span>
@@ -2247,7 +2248,7 @@ onBeforeUnmount(() => {
                     >
                       <option v-for="p in AI_PROVIDERS" :key="p.id" :value="p.id">{{ t(`settings.aiProvider.providerOptions.${p.id}`, {}) }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
 
@@ -2292,7 +2293,7 @@ onBeforeUnmount(() => {
                         data-testid="settings-eye-llm"
                         @click="showLlmKey = !showLlmKey"
                       >
-                        <component :is="showLlmKey ? EyeOff : Eye" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                        <component :is="showLlmKey ? EyeOff : Eye" :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </div>
                     <span v-if="ui.settings.llm_api_key_set && !secretDraft.llm_api_key" class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-2.5 lm-t-label font-medium text-success">{{ t('settings.aiProvider.apiKeyConfigured', {}) }}</span>
@@ -2330,7 +2331,7 @@ onBeforeUnmount(() => {
                       <option value="civitai.com">{{ t('settings.civitaiHost.options.com', {}) }}</option>
                       <option value="civitai.red">{{ t('settings.civitaiHost.options.red', {}) }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
                 <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5" :class="draft.download_backend === 'aria2' ? 'border-b border-line' : ''">
@@ -2346,7 +2347,7 @@ onBeforeUnmount(() => {
                       <option value="python">{{ t('settings.downloadBackend.options.python', {}) }}</option>
                       <option value="aria2">{{ t('settings.downloadBackend.options.aria2', {}) }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
                 <div v-if="draft.download_backend === 'aria2'" class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5">
@@ -2398,7 +2399,7 @@ onBeforeUnmount(() => {
                         <option value="socks4">SOCKS4</option>
                         <option value="socks5">SOCKS5</option>
                       </select>
-                      <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                      <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                     </div>
                   </div>
                   <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
@@ -2436,7 +2437,7 @@ onBeforeUnmount(() => {
                           @input="proxyPasswordCleared = false"
                         />
                         <button type="button" class="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-subtle hover:bg-hover hover:text-ink" :aria-label="showProxyPwd ? 'Hide password' : 'Show password'" data-testid="settings-eye-proxy" @click="showProxyPwd = !showProxyPwd">
-                          <component :is="showProxyPwd ? EyeOff : Eye" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                          <component :is="showProxyPwd ? EyeOff : Eye" :size="14" :stroke-width="1.8" aria-hidden="true" />
                         </button>
                       </div>
                       <span v-if="proxyPasswordCleared" class="lm-t-label font-medium text-amber">{{ t('webui.settings.proxyPwdWillClear', {}) }}</span>
@@ -2482,7 +2483,7 @@ onBeforeUnmount(() => {
                     <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-3 lm-t-label font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50" :disabled="backupBusy" data-testid="settings-backup-export" @click="onExportBackup">{{ t('settings.backup.exportButton', {}) }}</button>
                     <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-3 lm-t-label font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50" :disabled="backupBusy" data-testid="settings-backup-import" @click="backupFileInput?.click()">{{ t('settings.backup.importButton', {}) }}</button>
                     <button type="button" class="grid size-9 place-items-center rounded-[9px] border border-line text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50" :aria-label="t('settings.backup.openFolderButton', {})" :title="t('settings.backup.openFolderButton', {})" :disabled="backupBusy" data-testid="settings-backup-open-location" @click="onOpenBackupLocation">
-                      <FolderOpen :size="15" :stroke-width="1.8" aria-hidden="true" />
+                      <FolderOpen :size="14" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <input ref="backupFileInput" type="file" accept=".zip,application/zip" class="hidden" data-testid="settings-backup-file-input" @change="onBackupFilePicked" />
                   </div>
@@ -2530,7 +2531,7 @@ onBeforeUnmount(() => {
                       :class="ui.themeMode === m.id ? 'bg-accent-soft font-semibold text-accent' : 'font-medium text-muted hover:text-ink'"
                       @click="ui.setThemeMode(m.id)"
                     >
-                      <component :is="m.icon" :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <component :is="m.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
                       <span>{{ t(m.labelKey, {}) }}</span>
                     </button>
                   </div>
@@ -2555,7 +2556,7 @@ onBeforeUnmount(() => {
                       <option value="medium">{{ t('settings.layoutSettings.displayDensityOptions.medium', {}) }}</option>
                       <option value="compact">{{ t('settings.layoutSettings.displayDensityOptions.compact', {}) }}</option>
                     </select>
-                    <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
 
@@ -2592,7 +2593,7 @@ onBeforeUnmount(() => {
                 @click="toggleAdvanced('interface')"
               >
                 <span class="inline-flex items-center gap-1.5">
-                  <ChevronRight :size="14" :stroke-width="1.9" class="transition-transform" :class="advancedOpen.interface ? 'rotate-90' : ''" aria-hidden="true" />
+                  <ChevronRight :size="14" :stroke-width="1.8" class="transition-transform" :class="advancedOpen.interface ? 'rotate-90' : ''" aria-hidden="true" />
                   <span>{{ t('webui.settings.advancedSettings', {}) }}</span>
                 </span>
                 <span class="shrink-0 lm-t-label font-normal text-subtle">{{ t('webui.settings.advancedOptionsCount', { count: ADVANCED_OPTION_COUNTS.interface }) }}</span>
@@ -2611,7 +2612,7 @@ onBeforeUnmount(() => {
                     <select :id="`settings-field-${row.key}`" :value="String(draft[row.key])" @change="onSelectDraft(row.key, $event)" :data-testid="`settings-field-${row.key}`" class="w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 pr-9 lm-t-label text-ink outline-none h-10 focus:border-accent">
                       <option v-for="o in row.options" :key="o.value" :value="o.value">{{ o.label }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                   <button
                     v-else
@@ -2658,7 +2659,7 @@ onBeforeUnmount(() => {
                     <select :id="`settings-field-${cell.key}`" :value="String(draft[cell.key])" :disabled="cell.key === 'card_preview_cycle_interval' && !draft.card_preview_cycle" @change="onSelectDraft(cell.key, $event)" :data-testid="`settings-field-${cell.key}`" :class="[compactSelectCls, 'disabled:cursor-not-allowed']">
                       <option v-for="o in cell.options" :key="o.value" :value="o.value">{{ o.label }}</option>
                     </select>
-                    <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                   <button
                     v-else
@@ -2704,7 +2705,7 @@ onBeforeUnmount(() => {
                       <option value="" class="font-sans">{{ t('settings.folderSettings.noDefault', {}) }}</option>
                       <option v-for="o in r.opts" :key="o" :value="o">{{ o }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
                 <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
@@ -2714,7 +2715,7 @@ onBeforeUnmount(() => {
                       <option value="diffusion_model">{{ t('settings.unknownBaseModelRouting.options.diffusionModel', {}) }}</option>
                       <option value="checkpoint">{{ t('settings.unknownBaseModelRouting.options.checkpoint', {}) }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
               </div>
@@ -2802,7 +2803,7 @@ onBeforeUnmount(() => {
                       <option value="clipboard">{{ t('settings.exampleImages.openModeOptions.clipboard', {}) }}</option>
                       <option value="uri_template">{{ t('settings.exampleImages.openModeOptions.uriTemplate', {}) }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
 
@@ -2852,7 +2853,7 @@ onBeforeUnmount(() => {
                     <select :id="`settings-field-${row.key}`" :value="String(draft[row.key])" @change="onSelectDraft(row.key, $event)" :data-testid="`settings-field-${row.key}`" :class="['w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-3 pr-9 lm-t-label text-ink outline-none h-10 focus:border-accent', fieldRingClass(row.key)]">
                       <option v-for="o in row.options" :key="o.value" :value="o.value">{{ o.label }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                   <button
                     v-else
@@ -2879,7 +2880,7 @@ onBeforeUnmount(() => {
                 @click="toggleAdvanced('library')"
               >
                 <span class="inline-flex items-center gap-1.5">
-                  <ChevronRight :size="14" :stroke-width="1.9" class="transition-transform" :class="advancedOpen.library ? 'rotate-90' : ''" aria-hidden="true" />
+                  <ChevronRight :size="14" :stroke-width="1.8" class="transition-transform" :class="advancedOpen.library ? 'rotate-90' : ''" aria-hidden="true" />
                   <span>{{ t('webui.settings.advancedSettings', {}) }}</span>
                 </span>
                 <span class="shrink-0 lm-t-label font-normal text-subtle">{{ t('webui.settings.advancedOptionsCount', { count: ADVANCED_OPTION_COUNTS.library }) }}</span>
@@ -2936,7 +2937,7 @@ onBeforeUnmount(() => {
                           <option value="" class="font-sans">{{ t('settings.folderSettings.noDefault', {}) }}</option>
                           <option v-for="root in otherRootChoices(key)" :key="root" :value="root">{{ root }}</option>
                         </select>
-                        <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                        <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                       </div>
                     </div>
                   </div>
@@ -2980,7 +2981,7 @@ onBeforeUnmount(() => {
                     <select :id="`settings-field-${row.key}`" :value="String(draft[row.key])" @change="onSelectDraft(row.key, $event)" :data-testid="`settings-field-${row.key}`" :class="['w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-3 pr-9 lm-t-label text-ink outline-none h-10 focus:border-accent', fieldRingClass(row.key)]">
                       <option v-for="o in row.options" :key="o.value" :value="o.value">{{ o.label }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                   <button
                     v-else
@@ -3039,7 +3040,7 @@ onBeforeUnmount(() => {
                       <option value="alongside">{{ t('settings.sidecarStorage.modeOptions.alongside', {}) }}</option>
                       <option value="centralized">{{ t('settings.sidecarStorage.modeOptions.centralized', {}) }}</option>
                     </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
                 <div v-if="draft.sidecar_storage_mode === 'centralized'" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
@@ -3074,7 +3075,7 @@ onBeforeUnmount(() => {
                     >
                       <option v-for="o in pathPresetOptions" :key="o.value || 'flat'" :value="o.value">{{ o.label }}</option>
                     </select>
-                    <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                   <input
                     :id="`settings-field-path_tpl_${tab.key}`"
@@ -3115,7 +3116,7 @@ onBeforeUnmount(() => {
                 @click="toggleAdvanced('organization')"
               >
                 <span class="inline-flex items-center gap-1.5">
-                  <ChevronRight :size="14" :stroke-width="1.9" class="transition-transform" :class="advancedOpen.organization ? 'rotate-90' : ''" aria-hidden="true" />
+                  <ChevronRight :size="14" :stroke-width="1.8" class="transition-transform" :class="advancedOpen.organization ? 'rotate-90' : ''" aria-hidden="true" />
                   <span>{{ t('webui.settings.advancedSettings', {}) }}</span>
                 </span>
                 <span class="shrink-0 lm-t-label font-normal text-subtle">{{ t('webui.settings.advancedOptionsCount', { count: ADVANCED_OPTION_COUNTS.organization }) }}</span>
@@ -3141,7 +3142,7 @@ onBeforeUnmount(() => {
                     <span data-testid="settings-skip-base-chips" class="contents">
                       <span v-for="name in skipBaseModels" :key="name" class="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-0.5 lm-t-label text-ink">
                         <span>{{ name }}</span>
-                        <button type="button" class="ml-0.5 text-subtle hover:text-danger" :aria-label="'Remove ' + name" :data-testid="`settings-skip-base-remove-${name}`" @click="removeSkipBase(name)"><X :size="11" :stroke-width="2" /></button>
+                        <button type="button" class="ml-0.5 text-subtle hover:text-danger" :aria-label="'Remove ' + name" :data-testid="`settings-skip-base-remove-${name}`" @click="removeSkipBase(name)"><X :size="12" :stroke-width="2" /></button>
                       </span>
                     </span>
                     <div class="relative">
@@ -3149,7 +3150,7 @@ onBeforeUnmount(() => {
                         <option value="">+ {{ t('common.actions.add', {}) }}</option>
                         <option v-for="name in remainingBaseOptions" :key="name" :value="name">{{ name }}</option>
                       </select>
-                      <ChevronDown :size="12" class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                      <ChevronDown :size="12" :stroke-width="2" class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                     </div>
                   </div>
                 </div>
@@ -3165,7 +3166,7 @@ onBeforeUnmount(() => {
                     <span class="text-muted">→</span>
                     <input v-model="row.to" type="text" placeholder="Folder name" class="w-[180px] flex-1 min-w-[120px]" :class="inputMonoCls" :data-testid="`settings-mapping-to-${idx}`" />
                     <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-subtle hover:border-danger/40 hover:text-danger" :aria-label="t('settings.downloadRootRules.removeRule', {})" :data-testid="`settings-mapping-remove-${idx}`" @click="removeMappingRow(idx)">
-                      <X :size="13" :stroke-width="1.8" />
+                      <X :size="14" :stroke-width="1.8" />
                     </button>
                   </div>
                   <datalist id="settings-base-model-datalist">
@@ -3251,13 +3252,13 @@ onBeforeUnmount(() => {
                     </select>
                     <div class="flex items-center gap-1">
                       <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-muted hover:bg-hover disabled:opacity-40" :disabled="rIdx === 0" :title="t('settings.downloadRootRules.moveUp', {})" :aria-label="t('settings.downloadRootRules.moveUp', {})" :data-testid="`settings-rr-up-${rIdx}`" @click="moveRootRule(rIdx, -1)">
-                        <ChevronUp :size="14" />
+                        <ChevronUp :size="14" :stroke-width="1.8" />
                       </button>
                       <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-muted hover:bg-hover disabled:opacity-40" :disabled="rIdx === rrDraft[rrActiveType].length - 1" :title="t('settings.downloadRootRules.moveDown', {})" :aria-label="t('settings.downloadRootRules.moveDown', {})" :data-testid="`settings-rr-down-${rIdx}`" @click="moveRootRule(rIdx, 1)">
-                        <ChevronDown :size="14" />
+                        <ChevronDown :size="14" :stroke-width="1.8" />
                       </button>
                       <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-muted hover:text-danger" :title="t('settings.downloadRootRules.removeRule', {})" :aria-label="t('settings.downloadRootRules.removeRule', {})" :data-testid="`settings-rr-remove-${rIdx}`" @click="removeRootRule(rIdx)">
-                        <X :size="14" />
+                        <X :size="14" :stroke-width="1.8" />
                       </button>
                     </div>
                   </div>
@@ -3428,28 +3429,28 @@ onBeforeUnmount(() => {
                       <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><LifeBuoy :size="16" :stroke-width="1.8" /></span>
                       <span class="lm-t-base font-medium text-ink">{{ t('common.actions.help', {}) }}</span>
                     </span>
-                    <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                    <ChevronRight :size="14" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                   </button>
                   <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-doctor" @click="ui.openDoctor()">
                     <span class="flex min-w-0 items-center gap-3">
                       <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Stethoscope :size="16" :stroke-width="1.8" /></span>
                       <span class="lm-t-base font-medium text-ink">{{ t('doctor.title', {}) }}</span>
                     </span>
-                    <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                    <ChevronRight :size="14" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                   </button>
                   <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-update" @click="appUpdate.openDialog()">
                     <span class="flex min-w-0 items-center gap-3">
                       <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><RefreshCw :size="16" :stroke-width="1.8" /></span>
                       <span class="lm-t-base font-medium text-ink">{{ t('update.tabs.updates', {}) }}</span>
                     </span>
-                    <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                    <ChevronRight :size="14" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                   </button>
                   <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-extension" @click="ui.openExtension('settings_about')">
                     <span class="flex min-w-0 items-center gap-3">
                       <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Puzzle :size="16" :stroke-width="1.8" /></span>
                       <span class="truncate lm-t-base font-medium text-ink">{{ t('extension.title', {}) }}</span>
                     </span>
-                    <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                    <ChevronRight :size="14" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -3493,12 +3494,11 @@ onBeforeUnmount(() => {
                       :data-testid="link.testid"
                       class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 lm-t-label font-medium text-muted transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
                     >
-                      <svg v-if="link.key === 'github'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
-                      <svg v-else-if="link.key === 'discord'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.9 5.6A16.3 16.3 0 0 0 15 4.5l-.5 1a14.6 14.6 0 0 0-5 0l-.5-1a16.3 16.3 0 0 0-3.9 1.1C2.7 9.6 2 13.5 2.3 17.3a16.6 16.6 0 0 0 5 2.5l1-1.7c-.6-.2-1.1-.5-1.6-.8l.4-.3a11.8 11.8 0 0 0 10 0l.4.3c-.5.3-1 .6-1.6.8l1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.4-.7-8.2-2.9-11.7Z"/><circle cx="9" cy="12.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12.5" r="1.2" fill="currentColor" stroke="none"/></svg>
-                      <Bug v-else-if="link.key === 'report'" :size="13" :stroke-width="1.8" aria-hidden="true" />
-                      <BookOpen v-else :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <BrandIcon v-if="link.key === 'github' || link.key === 'discord'" :name="link.key" :size="14" />
+                      <Bug v-else-if="link.key === 'report'" :size="14" :stroke-width="1.8" aria-hidden="true" />
+                      <BookOpen v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
                       <span>{{ t(link.labelKey, {}) }}</span>
-                      <ExternalLink :size="11" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                      <ExternalLink :size="12" :stroke-width="2" class="text-subtle" aria-hidden="true" />
                     </a>
                   </div>
                 </div>

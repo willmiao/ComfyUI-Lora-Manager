@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, ChevronUp, Search, X } from '@lucide/vue'
+import { Check, ChevronDown, ChevronUp, Minus, Search, X } from '@lucide/vue'
 import { i18nState, t } from '@/i18n'
 import { formatCompactCount, formatCountTitle } from '@/lib/format'
 import { readStorage, writeStorage } from '@/runtime/theme'
@@ -306,10 +306,10 @@ function triChipClass(state: FacetState): string {
   return `${CHIP_BASE} border-line bg-transparent text-ink-soft hover:bg-hover hover:text-ink`
 }
 
-function triMarker(state: FacetState): string {
-  if (state === 'include') return '✓'
-  if (state === 'exclude') return '−'
-  return ''
+function triMarkerIcon(state: FacetState) {
+  if (state === 'include') return Check
+  if (state === 'exclude') return Minus
+  return null
 }
 
 function triStateLabel(state: FacetState): string {
@@ -722,7 +722,7 @@ onBeforeUnmount(() => {
           class="inline-flex size-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-hover hover:text-ink"
           @click="emit('close')"
         >
-          <X :size="15" aria-hidden="true" />
+          <X :size="16" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
     </header>
@@ -771,7 +771,7 @@ onBeforeUnmount(() => {
               :class="activePreset === p.name ? 'text-ink-strong' : 'text-ink-soft hover:text-ink'"
               @click="applyPreset(p)"
             >
-              <span v-if="activePreset === p.name" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
+              <Check v-if="activePreset === p.name" :size="12" :stroke-width="2" class="flex-none text-accent" aria-hidden="true" />
               <span class="max-w-[96px] truncate" :title="p.name">{{ p.name }}</span>
             </button>
             <button
@@ -781,11 +781,12 @@ onBeforeUnmount(() => {
               :data-confirm="deleteConfirmName === p.name ? 'true' : 'false'"
               :aria-label="presetDeleteLabel(p.name)"
               :title="presetDeleteLabel(p.name)"
-              class="mr-1 rounded-[5px] px-1 lm-t-label transition-opacity"
+              class="mr-1 inline-flex items-center justify-center rounded-[5px] px-1 lm-t-label transition-opacity"
               :class="deleteConfirmName === p.name ? 'whitespace-nowrap bg-danger/20 font-semibold text-danger' : 'text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus:opacity-100 hover:text-danger hover:opacity-100'"
               @click.stop="onPresetDeleteClick(p.name)"
             >
-              {{ deleteConfirmName === p.name ? t('common.actions.confirm', {}) : '×' }}
+              <template v-if="deleteConfirmName === p.name">{{ t('common.actions.confirm', {}) }}</template>
+              <X v-else :size="12" :stroke-width="2" aria-hidden="true" />
             </button>
           </div>
 
@@ -799,7 +800,7 @@ onBeforeUnmount(() => {
               @click="togglePresetMore"
             >
               <span>{{ t('webui.filter.morePresets', {}) }}</span>
-              <span aria-hidden="true">▾</span>
+              <ChevronDown :size="12" :stroke-width="2" aria-hidden="true" />
             </button>
             <div
               v-if="presetMoreOpen"
@@ -823,7 +824,7 @@ onBeforeUnmount(() => {
                   class="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-1 text-left lm-t-label font-medium text-ink-soft hover:text-ink"
                   @click="applyOverflowPreset(p)"
                 >
-                  <span v-if="activePreset === p.name" aria-hidden="true" class="lm-t-micro leading-none text-accent">✓</span>
+                  <span class="w-3.5 flex-none" aria-hidden="true"><Check v-if="activePreset === p.name" :size="12" :stroke-width="2" class="text-accent" /></span>
                   <span class="truncate">{{ p.name }}</span>
                 </button>
                 <button
@@ -833,11 +834,12 @@ onBeforeUnmount(() => {
                   :data-confirm="deleteConfirmName === p.name ? 'true' : 'false'"
                   :aria-label="presetDeleteLabel(p.name)"
                   :title="presetDeleteLabel(p.name)"
-                  class="shrink-0 rounded-[5px] px-1.5 py-0.5 lm-t-label"
+                  class="inline-flex shrink-0 items-center justify-center rounded-[5px] px-1.5 py-0.5 lm-t-label"
                   :class="deleteConfirmName === p.name ? 'bg-danger/20 font-semibold text-danger' : 'text-muted hover:text-danger'"
                   @click.stop="onPresetDeleteClick(p.name)"
                 >
-                  {{ deleteConfirmName === p.name ? t('common.actions.confirm', {}) : '×' }}
+                  <template v-if="deleteConfirmName === p.name">{{ t('common.actions.confirm', {}) }}</template>
+                  <X v-else :size="12" :stroke-width="2" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -902,7 +904,7 @@ onBeforeUnmount(() => {
           >{{ filters.baseModels.length }}</span>
         </div>
         <div class="flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-ground px-2.5 focus-within:border-accent">
-          <Search :size="13" class="shrink-0 text-muted" aria-hidden="true" />
+          <Search :size="14" :stroke-width="1.8" class="shrink-0 text-muted" aria-hidden="true" />
           <input
             v-model="baseQuery"
             type="text"
@@ -924,7 +926,7 @@ onBeforeUnmount(() => {
             :class="isBaseSelected(item.name) ? triChipClass('include') : triChipClass('off')"
             @click="toggleBaseModel(item.name)"
           >
-            <span v-if="isBaseSelected(item.name)" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
+            <Check v-if="isBaseSelected(item.name)" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
             {{ item.name === '__unknown__' ? t('common.status.unknown', {}) : item.name }}
             <span
               v-if="item.count !== undefined"
@@ -983,7 +985,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-ground px-2.5 focus-within:border-accent">
-          <Search :size="13" class="shrink-0 text-muted" aria-hidden="true" />
+          <Search :size="14" :stroke-width="1.8" class="shrink-0 text-muted" aria-hidden="true" />
           <input
             ref="tagInputEl"
             v-model="tagQuery"
@@ -1008,7 +1010,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(stateOfTag(tag))"
             @click="toggleTag(tag)"
           >
-            <span v-if="triMarker(stateOfTag(tag))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(stateOfTag(tag)) }}</span>
+            <component :is="triMarkerIcon(stateOfTag(tag))" v-if="triMarkerIcon(stateOfTag(tag))" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
             {{ tag }}
             <span
               v-if="tagCountMap.get(tag) !== undefined"
@@ -1027,7 +1029,7 @@ onBeforeUnmount(() => {
             :class="[triChipClass(stateOfTag(NO_TAGS_FILTER_KEY)), 'border-dashed']"
             @click="toggleTag(NO_TAGS_FILTER_KEY)"
           >
-            <span v-if="triMarker(stateOfTag(NO_TAGS_FILTER_KEY))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(stateOfTag(NO_TAGS_FILTER_KEY)) }}</span>
+            <component :is="triMarkerIcon(stateOfTag(NO_TAGS_FILTER_KEY))" v-if="triMarkerIcon(stateOfTag(NO_TAGS_FILTER_KEY))" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
             {{ t('header.filter.noTags', {}) }}
           </button>
         </div>
@@ -1059,7 +1061,7 @@ onBeforeUnmount(() => {
               :class="filters.modelTypes.includes(item.type) ? triChipClass('include') : triChipClass('off')"
               @click="toggleModelType(item.type)"
             >
-              <span v-if="filters.modelTypes.includes(item.type)" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
+              <Check v-if="filters.modelTypes.includes(item.type)" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
               {{ modelTypeLabel(item.type) }}
               <span
                 v-if="item.count !== undefined"
@@ -1087,7 +1089,7 @@ onBeforeUnmount(() => {
               :class="triChipClass(autoState(opt))"
               @click="toggleAutoTag(opt)"
             >
-              <span v-if="triMarker(autoState(opt))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(autoState(opt)) }}</span>
+              <component :is="triMarkerIcon(autoState(opt))" v-if="triMarkerIcon(autoState(opt))" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
               {{ opt }}
             </button>
           </div>
@@ -1110,7 +1112,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(filters.loraAvail?.includes(opt.value) ? 'include' : 'off')"
             @click="toggleLoraAvail(opt.value)"
           >
-            <span v-if="filters.loraAvail?.includes(opt.value)" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
+            <Check v-if="filters.loraAvail?.includes(opt.value)" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
             {{ t(opt.labelKey, {}) }}
           </button>
         </div>
@@ -1122,7 +1124,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(filters.hasWorkflow ? 'include' : 'off')"
             @click="applyManual({ hasWorkflow: !filters.hasWorkflow })"
           >
-            <span v-if="filters.hasWorkflow" aria-hidden="true" class="lm-t-micro leading-none">✓</span>
+            <Check v-if="filters.hasWorkflow" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
             {{ t('webui.recipes.embeddedWorkflowLabel', {}) }}
           </button>
         </div>
@@ -1147,8 +1149,8 @@ onBeforeUnmount(() => {
               data-testid="filter-license-more-count"
               class="rounded bg-accent-soft px-1 font-mono lm-t-micro text-accent"
             >{{ advancedActiveCount }}</span>
-            <ChevronUp v-if="moreLicensesOpen" :size="13" aria-hidden="true" />
-            <ChevronDown v-else :size="13" aria-hidden="true" />
+            <ChevronUp v-if="moreLicensesOpen" :size="14" :stroke-width="1.8" aria-hidden="true" />
+            <ChevronDown v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </div>
         <div class="flex flex-wrap gap-1.5">
@@ -1165,7 +1167,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(licenseState(item.key))"
             @click="toggleLicense(item.key)"
           >
-            <span v-if="triMarker(licenseState(item.key))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(licenseState(item.key)) }}</span>
+            <component :is="triMarkerIcon(licenseState(item.key))" v-if="triMarkerIcon(licenseState(item.key))" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
             {{ t(item.labelKey, {}, item.fallback) }}
           </button>
           <template v-if="moreLicensesOpen">
@@ -1182,7 +1184,7 @@ onBeforeUnmount(() => {
               :class="triChipClass(licenseState(key))"
               @click="toggleLicense(key)"
             >
-              <span v-if="triMarker(licenseState(key))" aria-hidden="true" class="lm-t-micro leading-none">{{ triMarker(licenseState(key)) }}</span>
+              <component :is="triMarkerIcon(licenseState(key))" v-if="triMarkerIcon(licenseState(key))" :size="12" :stroke-width="2" class="flex-none" aria-hidden="true" />
               {{ t(ADVANCED_LICENSE_LABELS[key].labelKey, {}, ADVANCED_LICENSE_LABELS[key].fallback) }}
             </button>
           </template>

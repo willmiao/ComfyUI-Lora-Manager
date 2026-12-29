@@ -352,7 +352,7 @@ onBeforeUnmount(() => {
         <div class="flex items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
           <h3 id="app-update-dialog-title" class="lm-t-dialog font-semibold text-ink-strong">{{ t('webui.settings.updatesTitle', {}) }}</h3>
           <button type="button" class="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink disabled:opacity-50" :disabled="busy" :aria-label="t('common.actions.close', {})" data-testid="app-update-close" @click="close">
-            <X :size="16" />
+            <X :size="16" :stroke-width="1.8" />
           </button>
         </div>
 
@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
 
           <!-- Channel switch notice stays above the changelog so it is never below the fold -->
           <div v-if="channelChanged && confirmMode !== 'channel'" class="lm-t-label flex items-start gap-2.5 rounded-[12px] border border-amber/30 bg-amber/10 px-3.5 py-2.5 leading-relaxed text-amber" data-testid="app-update-channel-notice">
-            <TriangleAlert :size="15" class="mt-0.5 shrink-0" />
+            <TriangleAlert :size="14" :stroke-width="1.8" class="mt-0.5 shrink-0" />
             <p class="flex-1">{{ t('webui.settings.channelSwitchWarning', {}) }}</p>
           </div>
 
@@ -402,7 +402,7 @@ onBeforeUnmount(() => {
               <span v-else-if="result && result.update_available" class="lm-t-label inline-flex items-center rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent" data-testid="app-update-available-badge">{{ t('webui.settings.updateAvailableLabel', {}) }}</span>
               <span v-else-if="result && !checkError" class="lm-t-label inline-flex items-center rounded-full bg-success/12 px-2.5 py-1 font-medium text-success" data-testid="app-update-uptodate-badge">{{ t('webui.settings.upToDate', {}) }}</span>
               <button type="button" class="lm-t-label ml-auto inline-flex h-7 items-center gap-1.5 rounded-lg border border-line px-2.5 text-muted hover:bg-hover hover:text-ink disabled:opacity-50" :disabled="checking || busy" data-testid="app-update-recheck" @click="runCheck(true)">
-                <RefreshCw :size="12" :class="checking ? 'animate-spin' : ''" />
+                <RefreshCw :size="12" :stroke-width="2" :class="checking ? 'animate-spin' : ''" />
                 <span>{{ t('webui.settings.checkAgain', {}) }}</span>
               </button>
             </div>
