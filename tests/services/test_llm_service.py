@@ -711,10 +711,14 @@ class TestModelCatalog:
         llm_module._catalog_cache = None
         llm_module._model_output_limits = {}
         llm_module._catalog_last_failure = None
+        llm_module._live_models_cache.clear()
+        llm_module._live_models_last_failure.clear()
         yield
         llm_module._catalog_cache = None
         llm_module._model_output_limits = {}
         llm_module._catalog_last_failure = None
+        llm_module._live_models_cache.clear()
+        llm_module._live_models_last_failure.clear()
 
     @pytest.mark.asyncio
     async def test_load_model_catalog_falls_back_on_unicode_decode_error(self):
@@ -820,3 +824,128 @@ class TestModelCatalog:
 
         assert len(created) == 1
         assert all(r == {"openai": ["gpt-4o"]} for r in results)
+
+    @pytest.mark.asyncio
+    async def test_trustedrouter_models_come_from_live_list(self):
+        """The public list is fetched once, without credentials."""
+        response = MockResponse(
+            200,
+            json_data={
+                "data": [
+                    {"id": "anthropic/claude-sonnet-5.5"},
+                    {"id": "deepseek/deepseek-v4-flash"},
+                    {"name": "row without id"},
+                    {
+                        "id": "google/gemini-3.1-flash-image",
+                        "trustedrouter": {"supports_chat": False},
+                    },
+                ]
+            },
+        )
+        session = MockGetSession(response)
+
+        with mock.patch("aiohttp.ClientSession", return_value=session) as client:
+            models = await llm_module.get_provider_model_ids("trustedrouter")
+            again = await llm_module.get_provider_model_ids("trustedrouter")
+
+        assert models == ["anthropic/claude-sonnet-5.5", "deepseek/deepseek-v4-flash"]
+        assert again == models
+        assert client.call_count == 1
+        assert session.last_url == (
+            "https://api.trustedrouter.com/v1/models?output_modalities=text"
+        )
+        assert session.last_headers == {"Accept-Encoding": "gzip, deflate"}
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "response",
+        [
+            MockResponse(503),
+            MockResponse(200, json_data=[]),
+            MockResponse(200, json_data={"data": None}),
+            MockResponse(200, json_data={"data": 123}),
+            CorruptJsonResponse(200),
+        ],
+    )
+    async def test_trustedrouter_models_fall_back_to_catalog(self, response):
+        """When the live list fails, the model catalog is used instead."""
+        llm_module._catalog_cache = {"trustedrouter": ["catalog/model"]}
+
+        with mock.patch(
+            "aiohttp.ClientSession", return_value=MockGetSession(response)
+        ):
+            models = await llm_module.get_provider_model_ids("trustedrouter")
+
+        assert models == ["catalog/model"]
+        assert llm_module._live_models_cache == {}
+
+    @pytest.mark.asyncio
+    async def test_failed_live_list_is_retried_only_after_cooldown(self):
+        """A failed live fetch is negatively cached, like the catalog."""
+        llm_module._catalog_cache = {"trustedrouter": ["catalog/model"]}
+        bad = MockGetSession(MockResponse(503))
+        with mock.patch("aiohttp.ClientSession", return_value=bad) as client:
+            await llm_module.get_provider_model_ids("trustedrouter")
+            await llm_module.get_provider_model_ids("trustedrouter")
+        assert client.call_count == 1
+
+        llm_module._live_models_last_failure["trustedrouter"] -= (
+            llm_module._CATALOG_FAILURE_COOLDOWN + 1
+        )
+        good = MockGetSession(
+            MockResponse(200, json_data={"data": [{"id": "live/model"}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=good):
+            models = await llm_module.get_provider_model_ids("trustedrouter")
+        assert models == ["live/model"]
+
+    @pytest.mark.asyncio
+    async def test_concurrent_live_list_fetches_are_deduplicated(self):
+        """Concurrent callers share a single in-flight live fetch."""
+        session = MockGetSession(
+            SlowResponse(200, json_data={"data": [{"id": "live/model"}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=session) as client:
+            results = await asyncio.gather(
+                *(llm_module.get_provider_model_ids("trustedrouter") for _ in range(3))
+            )
+        assert client.call_count == 1
+        assert results == [["live/model"]] * 3
+
+
+class TestTrustedRouterRequest:
+    """Tests for the TrustedRouter preset."""
+
+    @staticmethod
+    async def _call(provider):
+        service = LLMService(
+            MockSettings(
+                llm_provider=provider,
+                llm_api_key="sk-test-key",
+                llm_model="deepseek/deepseek-v4-flash",
+            )
+        )
+        session = MockSession(
+            MockResponse(200, json_data={"choices": [{"message": {"content": "ok"}}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=session):
+            await service.chat_completion(messages=[{"role": "user", "content": "hi"}])
+        return session
+
+    @pytest.mark.asyncio
+    async def test_uses_preset_url_and_app_title(self):
+        session = await self._call("trustedrouter")
+
+        assert session.last_url == "https://api.trustedrouter.com/v1/chat/completions"
+        assert session.last_headers == {
+            "Content-Type": "application/json",
+            "X-Title": "ComfyUI LoRA Manager",
+            "Authorization": "Bearer sk-test-key",
+        }
+
+    @pytest.mark.asyncio
+    async def test_other_providers_get_no_app_title(self):
+        session = await self._call("openrouter")
+
+        assert session.last_url == "https://openrouter.ai/api/v1/chat/completions"
+        assert "X-Title" not in session.last_headers

@@ -979,11 +979,11 @@ export class SettingsManager {
             if (data.success && data.models) {
                 this._providerModels = data.models;
                 // Refresh model combobox if the settings modal is still open.
-                // Skip when provider is Ollama — it fetches its own live list
-                // from the local Ollama API and we must not overwrite it.
+                // Skip when the provider's own live list is shown (Ollama, or
+                // TrustedRouter once loaded) — we must not overwrite it.
                 const llmProviderSelect = document.getElementById('llmProvider');
                 const provider = llmProviderSelect ? llmProviderSelect.value : 'openai';
-                if (this._llmModelCombobox && provider !== 'ollama') {
+                if (this._llmModelCombobox && provider !== 'ollama' && !this._liveModels?.[provider]) {
                     this._llmModelCombobox.updatePresets(this._providerModels[provider] || []);
                 }
             }
@@ -1032,6 +1032,7 @@ export class SettingsManager {
         // Load provider presets from the JSON script tag embedded in the template
         this._providerPresets = {};
         this._providerModels = {};
+        this._liveModels = {};
         const presetsScript = document.getElementById('llmProviderPresets');
         if (presetsScript) {
             try {
@@ -1115,6 +1116,22 @@ export class SettingsManager {
                     }
                 } catch (_) {}
                 this._llmModelCombobox.updatePresets([]);
+            } else if (provider === 'trustedrouter') {
+                // Full live list; the server falls back to the model catalog.
+                this._llmModelCombobox.updatePresets(this._providerModels[provider] || []);
+                try {
+                    const resp = await fetch('/api/lm/llm/models?provider=trustedrouter');
+                    const data = resp.ok ? await resp.json() : null;
+                    if (data?.success && data.models?.length) {
+                        this._liveModels[provider] = data.models;
+                    }
+                } catch (_) {}
+                if (llmProviderSelect?.value === provider) {
+                    // Read the catalog again: it may have loaded meanwhile.
+                    this._llmModelCombobox?.updatePresets(
+                        this._liveModels[provider] || this._providerModels[provider] || []
+                    );
+                }
             } else {
                 this._llmModelCombobox.updatePresets(this._providerModels[provider] || []);
             }

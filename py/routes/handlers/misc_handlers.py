@@ -2211,8 +2211,9 @@ class SettingsHandler:
         """Return the model list for a provider.
 
         For ``ollama`` the list is fetched live from the local Ollama API
-        (only models actually pulled locally are shown).  For all other
-        providers the opencode model catalog is used.
+        (only models actually pulled locally are shown).  TrustedRouter's
+        list is fetched from its public API.  For all other providers the
+        opencode model catalog is used.
 
         Query parameters:
             provider (required): Internal provider id (``openai``, ``ollama``, etc.).
