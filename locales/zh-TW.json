@@ -358,7 +358,12 @@
             "dark": "深色",
             "auto": "自動",
             "showAllPresets": "顯示全部 {count} 個",
-            "showLessPresets": "顯示較少"
+            "showLessPresets": "顯示較少",
+            "customAccent": "自訂強調色",
+            "customAccentHint": "覆寫目前主題預設的強調色，並自動調整對比度。",
+            "customAccentPicker": "選擇自訂強調色",
+            "customAccentReset": "重設",
+            "customAccentSeed": "自訂強調色 {color}"
         },
         "actions": {
             "checkUpdates": "檢查更新",

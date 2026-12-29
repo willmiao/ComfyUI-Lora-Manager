@@ -742,6 +742,24 @@ and must be normalized. `en` = keep the English word as-is.
 | hash | 哈希 (哈希值 variant OK) | 雜湊 ✓ |
 | register | 你 (fix 5×您 → 你) | 您 (fix 18×你 → 您) |
 
+### Theme accent color (custom accent feature)
+
+Accent color is a new Studio Console theme term (distinct from `header.theme.presets`,
+which keeps each locale's established theme-preset noun). Reuse these renderings in
+all accent-related labels, hints and accessible names; `he` / `ar` are omitted per
+the community-maintained policy.
+
+| Locale | Accent color | Custom accent |
+|---|---|---|
+| zh-CN | 强调色 | 自定义强调色 |
+| zh-TW | 強調色 | 自訂強調色 |
+| ja | アクセントカラー | カスタムアクセントカラー |
+| ko | 강조 색상 | 사용자 지정 강조 색상 |
+| de | Akzentfarbe | Eigene Akzentfarbe |
+| fr | Couleur d'accentuation | Couleur d'accentuation personnalisée |
+| es | Color de acento | Color de acento personalizado |
+| ru | акцентный цвет (declines by case) | Свой акцентный цвет |
+
 ### Other Models feature (VAE / Upscaler / Text Encoder / CLIP Vision / ControlNet)
 
 The `other` model type exposes five sub_types. They are **model-type names**, so they follow

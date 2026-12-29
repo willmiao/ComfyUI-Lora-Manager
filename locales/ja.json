@@ -358,7 +358,12 @@
             "dark": "ダーク",
             "auto": "自動",
             "showAllPresets": "すべて表示（{count}）",
-            "showLessPresets": "折りたたむ"
+            "showLessPresets": "折りたたむ",
+            "customAccent": "カスタムアクセントカラー",
+            "customAccentHint": "現在のテーマプリセットのアクセントカラーを上書きし、コントラストを自動調整します。",
+            "customAccentPicker": "カスタムアクセントカラーを選択",
+            "customAccentReset": "リセット",
+            "customAccentSeed": "カスタムアクセントカラー {color}"
         },
         "actions": {
             "checkUpdates": "更新確認",

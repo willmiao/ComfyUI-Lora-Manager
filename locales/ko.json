@@ -358,7 +358,12 @@
             "dark": "다크",
             "auto": "자동",
             "showAllPresets": "모두 보기 ({count})",
-            "showLessPresets": "간단히 보기"
+            "showLessPresets": "간단히 보기",
+            "customAccent": "사용자 지정 강조 색상",
+            "customAccentHint": "현재 테마 프리셋의 강조 색상을 재정의하고 대비를 자동으로 조정합니다.",
+            "customAccentPicker": "사용자 지정 강조 색상 선택",
+            "customAccentReset": "초기화",
+            "customAccentSeed": "사용자 지정 강조 색상 {color}"
         },
         "actions": {
             "checkUpdates": "업데이트 확인",

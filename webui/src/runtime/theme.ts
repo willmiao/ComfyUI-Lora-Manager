@@ -3,9 +3,14 @@
  * theme choices and folder/sort preferences survive the migration.
  */
 
+import { applyCustomAccentOverlay } from './customAccent'
+import { THEME_PRESETS } from './themePresets'
+
 export const STORAGE_PREFIX = 'lora_manager_'
 export const THEME_KEY = `${STORAGE_PREFIX}theme`
 export const THEME_PRESET_KEY = `${STORAGE_PREFIX}theme_preset`
+
+const VALID_PRESET_IDS = new Set<string>(THEME_PRESETS.map((preset) => preset.id))
 
 export type ThemeMode = 'auto' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
@@ -49,7 +54,11 @@ export function readThemeMode(): ThemeMode {
 }
 
 export function readThemePreset(): string {
-  return readStorage('theme_preset') || 'default'
+  return normalizeThemePreset(readStorage('theme_preset'))
+}
+
+export function normalizeThemePreset(value: string | null | undefined): string {
+  return value && VALID_PRESET_IDS.has(value) ? value : 'default'
 }
 
 export function prefersDark(): boolean {
@@ -65,11 +74,14 @@ export function resolveTheme(mode: ThemeMode, systemPrefersDark = prefersDark())
 
 export function applyTheme(mode: ThemeMode, preset = readThemePreset()): ResolvedTheme {
   const resolved = resolveTheme(mode)
+  const normalizedPreset = normalizeThemePreset(preset)
   if (typeof document !== 'undefined') {
     const root = document.documentElement
     root.setAttribute('data-theme', resolved)
-    if (preset && preset !== 'default') root.setAttribute('data-theme-preset', preset)
+    if (normalizedPreset !== 'default') root.setAttribute('data-theme-preset', normalizedPreset)
     else root.removeAttribute('data-theme-preset')
+    const presetMeta = THEME_PRESETS.find((item) => item.id === normalizedPreset) ?? THEME_PRESETS[0]
+    applyCustomAccentOverlay(root, resolved, presetMeta)
   }
   return resolved
 }

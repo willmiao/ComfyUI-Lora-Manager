@@ -358,7 +358,12 @@
             "dark": "深色",
             "auto": "自动",
             "showAllPresets": "显示全部 {count} 个",
-            "showLessPresets": "收起"
+            "showLessPresets": "收起",
+            "customAccent": "自定义强调色",
+            "customAccentHint": "覆盖当前主题预设的强调色，并自动调整对比度。",
+            "customAccentPicker": "选择自定义强调色",
+            "customAccentReset": "重置",
+            "customAccentSeed": "自定义强调色 {color}"
         },
         "actions": {
             "checkUpdates": "检查更新",

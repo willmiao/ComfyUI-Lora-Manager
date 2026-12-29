@@ -51,6 +51,7 @@
         var STORAGE_PREFIX = 'lora_manager_';
         var savedTheme = localStorage.getItem(STORAGE_PREFIX + 'theme') || 'auto';
         var savedPreset = localStorage.getItem(STORAGE_PREFIX + 'theme_preset') || 'default';
+        var legacyPresets = ['default', 'nord', 'midnight', 'monokai', 'dracula', 'solarized'];
         var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         
         if (savedTheme === 'dark' || (savedTheme === 'auto' && prefersDark)) {
@@ -60,7 +61,8 @@
         }
 
         if (savedPreset && savedPreset !== 'default') {
-          document.documentElement.setAttribute('data-theme-preset', savedPreset);
+          var effectivePreset = savedPreset === 'gruvbox' ? 'midnight' : (legacyPresets.indexOf(savedPreset) >= 0 ? savedPreset : 'default');
+          document.documentElement.setAttribute('data-theme-preset', effectivePreset);
         }
       })();
     </script>

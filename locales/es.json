@@ -358,7 +358,12 @@
             "dark": "Oscuro",
             "auto": "Auto",
             "showAllPresets": "Mostrar todos ({count})",
-            "showLessPresets": "Mostrar menos"
+            "showLessPresets": "Mostrar menos",
+            "customAccent": "Color de acento personalizado",
+            "customAccentHint": "Reemplaza el color de acento del preajuste de tema activo y ajusta el contraste automáticamente.",
+            "customAccentPicker": "Seleccionar un color de acento personalizado",
+            "customAccentReset": "Restablecer",
+            "customAccentSeed": "Color de acento personalizado {color}"
         },
         "actions": {
             "checkUpdates": "Comprobar actualizaciones",

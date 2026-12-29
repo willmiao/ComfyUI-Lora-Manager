@@ -358,7 +358,12 @@
             "dark": "Dunkel",
             "auto": "Auto",
             "showAllPresets": "Alle {count} anzeigen",
-            "showLessPresets": "Weniger anzeigen"
+            "showLessPresets": "Weniger anzeigen",
+            "customAccent": "Eigene Akzentfarbe",
+            "customAccentHint": "Überschreibt die Akzentfarbe der aktiven Theme-Voreinstellung und passt den Kontrast automatisch an.",
+            "customAccentPicker": "Eigene Akzentfarbe auswählen",
+            "customAccentReset": "Zurücksetzen",
+            "customAccentSeed": "Eigene Akzentfarbe {color}"
         },
         "actions": {
             "checkUpdates": "Updates prüfen",

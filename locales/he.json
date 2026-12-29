@@ -358,7 +358,12 @@
             "dark": "כהה",
             "auto": "אוטומטי",
             "showAllPresets": "[TODO: Translate] Show all {count}",
-            "showLessPresets": "[TODO: Translate] Show less"
+            "showLessPresets": "[TODO: Translate] Show less",
+            "customAccent": "[TODO: Translate] Custom accent",
+            "customAccentHint": "[TODO: Translate] Overrides the accent color on the active preset and adjusts contrast automatically.",
+            "customAccentPicker": "[TODO: Translate] Choose a custom accent color",
+            "customAccentReset": "[TODO: Translate] Reset",
+            "customAccentSeed": "[TODO: Translate] Custom accent {color}"
         },
         "actions": {
             "checkUpdates": "בדוק עדכונים",

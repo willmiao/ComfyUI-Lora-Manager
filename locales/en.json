@@ -358,7 +358,12 @@
       "dark": "Dark",
       "auto": "Auto",
       "showAllPresets": "Show all {count}",
-      "showLessPresets": "Show less"
+      "showLessPresets": "Show less",
+      "customAccent": "Custom accent",
+      "customAccentHint": "Overrides the accent color on the active preset and adjusts contrast automatically.",
+      "customAccentPicker": "Choose a custom accent color",
+      "customAccentReset": "Reset",
+      "customAccentSeed": "Custom accent {color}"
     },
     "actions": {
       "checkUpdates": "Check Updates",

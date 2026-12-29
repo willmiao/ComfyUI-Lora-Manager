@@ -358,7 +358,12 @@
             "dark": "Тёмный",
             "auto": "Авто",
             "showAllPresets": "Показать все ({count})",
-            "showLessPresets": "Свернуть"
+            "showLessPresets": "Свернуть",
+            "customAccent": "Свой акцентный цвет",
+            "customAccentHint": "Переопределяет акцентный цвет текущего пресета темы и автоматически корректирует контраст.",
+            "customAccentPicker": "Выбрать свой акцентный цвет",
+            "customAccentReset": "Сбросить",
+            "customAccentSeed": "Свой акцентный цвет {color}"
         },
         "actions": {
             "checkUpdates": "Проверить обновления",

@@ -4,6 +4,7 @@ import type { AppSettings } from '@/api/types'
 import {
   applyTheme,
   initTheme,
+  normalizeThemePreset,
   readStorage,
   readThemeMode,
   readThemePreset,
@@ -13,6 +14,7 @@ import {
   type ResolvedTheme,
   type ThemeMode,
 } from '@/runtime/theme'
+import { readCustomAccentSeed, writeCustomAccentSeed } from '@/runtime/customAccent'
 import { STORAGE_KEYS } from '@/lib/storageKeys'
 
 export interface SearchOptions {
@@ -54,6 +56,7 @@ export const useUiStore = defineStore('ui', () => {
   const themeMode = ref<ThemeMode>(readThemeMode())
   const resolvedTheme = ref<ResolvedTheme>(resolveTheme(themeMode.value))
   const themePreset = ref(readThemePreset())
+  const customAccent = ref<string | null>(readCustomAccentSeed())
   const settings = ref<AppSettings>({})
   const settingsLoaded = ref(false)
   const searchOptions = ref<SearchOptions>(readSearchOptions())
@@ -87,6 +90,7 @@ export const useUiStore = defineStore('ui', () => {
     themeMode.value = initial.mode
     resolvedTheme.value = initial.resolved
     themePreset.value = readThemePreset()
+    customAccent.value = readCustomAccentSeed()
     if (!mediaListenerBound && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       const query = window.matchMedia('(prefers-color-scheme: dark)')
       query.addEventListener?.('change', syncSystemTheme)
@@ -159,8 +163,13 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   function setThemePreset(preset: string): void {
-    themePreset.value = preset || 'default'
+    themePreset.value = normalizeThemePreset(preset)
     writeStorage('theme_preset', themePreset.value)
+    resolvedTheme.value = applyTheme(themeMode.value, themePreset.value)
+  }
+
+  function setCustomAccent(seed: string | null): void {
+    customAccent.value = writeCustomAccentSeed(seed)
     resolvedTheme.value = applyTheme(themeMode.value, themePreset.value)
   }
 
@@ -181,6 +190,7 @@ export const useUiStore = defineStore('ui', () => {
     themeMode,
     resolvedTheme,
     themePreset,
+    customAccent,
     settings,
     settingsLoaded,
     searchOptions,
@@ -217,6 +227,7 @@ export const useUiStore = defineStore('ui', () => {
     init,
     setThemeMode,
     setThemePreset,
+    setCustomAccent,
     setSettings,
     setSearchOption,
     syncSystemTheme,

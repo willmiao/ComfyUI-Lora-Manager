@@ -1,5 +1,5 @@
 import { updateService } from '../managers/UpdateService.js';
-import { toggleTheme, setPreset, CYCLE_ORDER, PRESET_NAMES } from '../utils/uiHelpers.js';
+import { toggleTheme, setPreset, CYCLE_ORDER, PRESET_NAMES, resolveLegacyPreset } from '../utils/uiHelpers.js';
 import { SearchManager } from '../managers/SearchManager.js';
 import { FilterManager } from '../managers/FilterManager.js';
 import { initPageState } from '../state/index.js';
@@ -224,13 +224,14 @@ export class HeaderManager {
     updatePopoverActiveStates(theme, preset) {
       const popover = document.getElementById('themePopover');
       if (!popover) return;
+      const activePreset = resolveLegacyPreset(preset);
 
       popover.querySelectorAll('.theme-mode-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.mode === theme);
       });
 
       popover.querySelectorAll('.theme-preset-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.preset === preset);
+        btn.classList.toggle('active', btn.dataset.preset === activePreset);
       });
     }
 

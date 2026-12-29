@@ -358,7 +358,12 @@
             "dark": "Sombre",
             "auto": "Auto",
             "showAllPresets": "Afficher tout ({count})",
-            "showLessPresets": "Afficher moins"
+            "showLessPresets": "Afficher moins",
+            "customAccent": "Couleur d'accentuation personnalisée",
+            "customAccentHint": "Remplace la couleur d'accentuation du préréglage de thème actif et ajuste automatiquement le contraste.",
+            "customAccentPicker": "Choisir une couleur d'accentuation personnalisée",
+            "customAccentReset": "Réinitialiser",
+            "customAccentSeed": "Couleur d'accentuation personnalisée {color}"
         },
         "actions": {
             "checkUpdates": "Vérifier les mises à jour",
