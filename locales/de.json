@@ -205,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "Beispielbilder herunterladen",
             "missingPath": "Bitte legen Sie einen Speicherort fest, bevor Sie Beispielbilder herunterladen.",
             "unavailable": "Beispielbild-Downloads sind noch nicht verfügbar. Versuchen Sie es erneut, nachdem die Seite vollständig geladen ist."
         },
         "checkModelUpdates": {
-            "label": "Auf Updates prüfen",
             "loading": "Prüfe auf {type}-Updates...",
             "success": "{count} Update(s) für {type} gefunden",
             "none": "Alle {type} sind auf dem neuesten Stand",
@@ -220,7 +218,6 @@
                 "newGate": "{count} Version(en) sind jetzt kostenpflichtig"
             }
         },
-        "applyFilenameTemplate": "Dateinamen-Vorlage auf alle Modelle anwenden",
         "cleanupExampleImages": {
             "label": "Beispielbild-Ordner bereinigen",
             "success": "{count} Ordner wurden in den Papierkorb verschoben",
@@ -1143,33 +1140,13 @@
         },
         "bulkOperations": {
             "selected": "{count} ausgewählt",
-            "selectedSuffix": "ausgewählt",
-            "viewSelected": "Auswahl anzeigen",
-            "addTags": "Allen Tags hinzufügen",
-            "setBaseModel": "Basismodell für alle festlegen",
-            "setContentRating": "Inhaltsbewertung für alle festlegen",
-            "copyAll": "Alle Syntax kopieren",
-            "refreshAll": "Alle Metadaten aktualisieren",
-            "rematchMetadata": "Ausgewählte mit lokalen Modellen abgleichen",
-            "reimportMetadata": "Aus Quelle neu importieren",
-            "checkUpdates": "Auswahl auf Updates prüfen",
-            "moveAll": "Alle in Ordner verschieben",
-            "autoOrganize": "Automatisch organisieren",
-            "applyFilenameTemplate": "Dateinamen-Vorlage auf Auswahl anwenden",
             "filenameTemplateScope": {
                 "selected": "die Auswahl",
                 "folder": "diesen Ordner"
             },
-            "skipMetadataRefresh": "Metadaten-Aktualisierung für ausgewählte Modelle überspringen",
-            "resumeMetadataRefresh": "Metadaten-Aktualisierung für ausgewählte Modelle fortsetzen",
             "setFavorite": "Als Favorit setzen",
             "setFavoriteCount": "Als Favorit setzen ({favorited}/{total})",
             "unfavorite": "Aus Favoriten entfernen",
-            "deleteAll": "Ausgewählte löschen",
-            "downloadMissingLoras": "Fehlende LoRAs herunterladen",
-            "downloadExamples": "Beispielbilder herunterladen",
-            "downloadMissingExamples": "Fehlende herunterladen",
-            "reprocessExamples": "Alle erneut verarbeiten",
             "clear": "Auswahl löschen",
             "skipMetadataRefreshCount": "Überspringen({count} Modelle)",
             "resumeMetadataRefreshCount": "Fortsetzen({count} Modelle)",
@@ -1613,8 +1590,6 @@
         "bulk": {
             "noSelection": "Keine Wildcards ausgewählt",
             "activationSection": "Aktivierung",
-            "activateAll": "Auswahl aktivieren",
-            "deactivateAll": "Auswahl deaktivieren",
             "updating": "{count} Wildcard-Ressourcen werden aktualisiert...",
             "activated": "{count} Wildcard-Ressourcen aktiviert.",
             "deactivated": "{count} Wildcard-Ressourcen deaktiviert.",
@@ -2207,7 +2182,7 @@
         "checkUpdates": {
             "title": "Alle {typePlural} auf Updates prüfen?",
             "message": "Damit werden alle {typePlural} in Ihrer Bibliothek auf Updates geprüft. Bei großen Sammlungen kann das etwas länger dauern.",
-            "tip": "Möchten Sie in Etappen prüfen? Wechseln Sie in den Massenmodus, wählen Sie die benötigten Modelle aus und nutzen Sie anschließend \"Auswahl auf Updates prüfen\".",
+            "tip": "Möchten Sie in Etappen prüfen? Wechseln Sie in den Massenmodus, wählen Sie die benötigten Modelle aus, klicken Sie dann mit der rechten Maustaste auf eine ausgewählte Karte und wählen Sie \"Updates prüfen\".",
             "action": "Alles prüfen"
         },
         "filenameTemplateConfirm": {
@@ -4286,8 +4261,6 @@
             "unfavoriteDone": "Aus Favoriten entfernt: {count}",
             "updatesChecked": "Gefundene Updates: {count}",
             "deleteCount": "{count} Modelle löschen...",
-            "autoOrganize": "Automatisch organisieren...",
-            "copyAllSyntax": "Gesamte Syntax kopieren",
             "resumeRefresh": "Metadatenaktualisierung fortsetzen",
             "setBaseModel": "Basismodell festlegen...",
             "skipRefresh": "Metadatenaktualisierung überspringen",
@@ -4307,7 +4280,6 @@
             "title": "Modellaktionen",
             "metadataRefreshFailed": "Metadaten konnten nicht aktualisiert werden",
             "metadataRefreshed": "Metadaten von CivitAI aktualisiert",
-            "refreshMetadata": "Metadaten aktualisieren",
             "standaloneShort": "Standalone"
         },
         "detail": {

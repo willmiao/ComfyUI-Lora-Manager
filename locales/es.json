@@ -205,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "Descargar imágenes de ejemplo",
             "missingPath": "Establece una ubicación de descarga antes de descargar imágenes de ejemplo.",
             "unavailable": "Las descargas de imágenes de ejemplo aún no están disponibles. Intenta de nuevo después de que la página termine de cargar."
         },
         "checkModelUpdates": {
-            "label": "Buscar actualizaciones",
             "loading": "Buscando actualizaciones de {type}...",
             "success": "Se encontraron {count} actualización(es) para {type}",
             "none": "Todos los {type} están actualizados",
@@ -220,7 +218,6 @@
                 "newGate": "{count} versión(es) ahora son de pago"
             }
         },
-        "applyFilenameTemplate": "Aplicar la plantilla de nombres de archivo a todos los modelos",
         "cleanupExampleImages": {
             "label": "Limpiar carpetas de imágenes de ejemplo",
             "success": "Se movieron {count} carpeta(s) a la carpeta de eliminados",
@@ -1143,33 +1140,13 @@
         },
         "bulkOperations": {
             "selected": "{count} seleccionados",
-            "selectedSuffix": "seleccionados",
-            "viewSelected": "Ver seleccionados",
-            "addTags": "Añadir etiquetas a todos",
-            "setBaseModel": "Establecer modelo base para todos",
-            "setContentRating": "Establecer clasificación de contenido para todos",
-            "copyAll": "Copiar toda la sintaxis",
-            "refreshAll": "Actualizar todos los metadatos",
-            "rematchMetadata": "Reasociar los seleccionados con modelos locales",
-            "reimportMetadata": "Reimportar desde origen",
-            "checkUpdates": "Comprobar actualizaciones para la selección",
-            "moveAll": "Mover todos a carpeta",
-            "autoOrganize": "Auto-organizar seleccionados",
-            "applyFilenameTemplate": "Aplicar la plantilla de nombres de archivo a la selección",
             "filenameTemplateScope": {
                 "selected": "la selección",
                 "folder": "esta carpeta"
             },
-            "skipMetadataRefresh": "Omitir actualización de metadatos para seleccionados",
-            "resumeMetadataRefresh": "Reanudar actualización de metadatos para seleccionados",
             "setFavorite": "Marcar como favorito",
             "setFavoriteCount": "Marcar como favorito ({favorited}/{total})",
             "unfavorite": "Quitar de favoritos",
-            "deleteAll": "Eliminar seleccionados",
-            "downloadMissingLoras": "Descargar LoRAs faltantes",
-            "downloadExamples": "Descargar imágenes de ejemplo",
-            "downloadMissingExamples": "Descargar faltantes",
-            "reprocessExamples": "Reprocesar todo",
             "clear": "Limpiar selección",
             "skipMetadataRefreshCount": "Omitir({count} modelos)",
             "resumeMetadataRefreshCount": "Reanudar({count} modelos)",
@@ -1613,8 +1590,6 @@
         "bulk": {
             "noSelection": "No hay comodines seleccionados",
             "activationSection": "Activación",
-            "activateAll": "Activar seleccionados",
-            "deactivateAll": "Desactivar seleccionados",
             "updating": "Actualizando {count} recursos de comodines...",
             "activated": "Se activaron {count} recursos de comodines.",
             "deactivated": "Se desactivaron {count} recursos de comodines.",
@@ -2207,7 +2182,7 @@
         "checkUpdates": {
             "title": "¿Comprobar actualizaciones para todos los {typePlural}?",
             "message": "Esto comprobará las actualizaciones de todos los {typePlural} de tu biblioteca. En colecciones grandes puede tardar un poco más.",
-            "tip": "¿Quieres hacerlo por partes? Activa el modo por lotes, selecciona los modelos que necesites y usa \"Comprobar actualizaciones para la selección\".",
+            "tip": "¿Quieres hacerlo por partes? Activa el modo por lotes, selecciona los modelos que necesites, haz clic derecho en una tarjeta seleccionada y elige \"Comprobar actualizaciones\".",
             "action": "Comprobar todo"
         },
         "filenameTemplateConfirm": {
@@ -4286,8 +4261,6 @@
             "unfavoriteDone": "Eliminados de favoritos: {count}",
             "updatesChecked": "Actualizaciones encontradas: {count}",
             "deleteCount": "Eliminar {count} modelos...",
-            "autoOrganize": "Organizar automáticamente...",
-            "copyAllSyntax": "Copiar toda la sintaxis",
             "resumeRefresh": "Reanudar actualización de metadatos",
             "setBaseModel": "Establecer modelo base...",
             "skipRefresh": "Omitir actualización de metadatos",
@@ -4307,7 +4280,6 @@
             "title": "Acciones del modelo",
             "metadataRefreshFailed": "No se pudieron actualizar los metadatos",
             "metadataRefreshed": "Metadatos actualizados desde CivitAI",
-            "refreshMetadata": "Actualizar metadatos",
             "standaloneShort": "Independiente"
         },
         "detail": {

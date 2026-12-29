@@ -205,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "下载示例图片",
             "missingPath": "请先设置下载位置后再下载示例图片。",
             "unavailable": "示例图片下载当前不可用。请在页面加载完成后重试。"
         },
         "checkModelUpdates": {
-            "label": "检查更新",
             "loading": "正在检查 {type} 更新...",
             "success": "找到 {count} 条 {type} 更新",
             "none": "所有 {type} 均已是最新版本",
@@ -220,7 +218,6 @@
                 "newGate": "{count} 个版本已变为付费"
             }
         },
-        "applyFilenameTemplate": "将文件名模板应用到所有模型",
         "cleanupExampleImages": {
             "label": "清理示例图片文件夹",
             "success": "已将 {count} 个文件夹移动到已删除文件夹",
@@ -1143,33 +1140,13 @@
         },
         "bulkOperations": {
             "selected": "已选中 {count} 项",
-            "selectedSuffix": "已选中",
-            "viewSelected": "查看已选中",
-            "addTags": "为所选中添加标签",
-            "setBaseModel": "为所选中设置基础模型",
-            "setContentRating": "为所选中设置内容评级",
-            "copyAll": "复制所选中语法",
-            "refreshAll": "刷新所选中元数据",
-            "rematchMetadata": "将所选中重新匹配到本地模型",
-            "reimportMetadata": "从源重新导入",
-            "checkUpdates": "检查所选更新",
-            "moveAll": "移动所选中到文件夹",
-            "autoOrganize": "自动整理所选模型",
-            "applyFilenameTemplate": "将文件名模板应用到所选模型",
             "filenameTemplateScope": {
                 "selected": "所选模型",
                 "folder": "此文件夹"
             },
-            "skipMetadataRefresh": "跳过所选模型的元数据刷新",
-            "resumeMetadataRefresh": "恢复所选模型的元数据刷新",
             "setFavorite": "设为收藏",
             "setFavoriteCount": "设为收藏 ({favorited}/{total})",
             "unfavorite": "取消收藏",
-            "deleteAll": "删除已选",
-            "downloadMissingLoras": "下载缺失的 LoRAs",
-            "downloadExamples": "下载示例图片",
-            "downloadMissingExamples": "下载缺失的",
-            "reprocessExamples": "重新处理全部",
             "clear": "清除选择",
             "skipMetadataRefreshCount": "跳过（{count} 个模型）",
             "resumeMetadataRefreshCount": "恢复（{count} 个模型）",
@@ -1613,8 +1590,6 @@
         "bulk": {
             "noSelection": "未选择通配符",
             "activationSection": "启用",
-            "activateAll": "启用所选项",
-            "deactivateAll": "停用所选项",
             "updating": "正在更新 {count} 个通配符资源...",
             "activated": "已启用 {count} 个通配符资源。",
             "deactivated": "已停用 {count} 个通配符资源。",
@@ -2207,7 +2182,7 @@
         "checkUpdates": {
             "title": "检查所有 {typePlural} 的更新？",
             "message": "这会检查库中的每个 {typePlural} 的更新，大型集合可能需要一些时间。",
-            "tip": "想分批进行？切换到批量模式，选中需要的模型，然后使用“检查所选更新”。",
+            "tip": "想分批进行？切换到批量模式，选中需要的模型，然后右键点击已选卡片并选择“检查更新”。",
             "action": "检查全部"
         },
         "filenameTemplateConfirm": {
@@ -4286,8 +4261,6 @@
             "unfavoriteDone": "已从收藏移除：{count} 个",
             "updatesChecked": "发现更新：{count} 个",
             "deleteCount": "删除 {count} 个模型...",
-            "autoOrganize": "自动整理...",
-            "copyAllSyntax": "复制所有语法",
             "resumeRefresh": "恢复元数据刷新",
             "setBaseModel": "设置基础模型...",
             "skipRefresh": "跳过元数据刷新",
@@ -4307,7 +4280,6 @@
             "title": "模型操作",
             "metadataRefreshFailed": "无法刷新元数据",
             "metadataRefreshed": "已从 CivitAI 刷新元数据",
-            "refreshMetadata": "刷新元数据",
             "standaloneShort": "独立模式"
         },
         "detail": {

@@ -205,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "例画像をダウンロード",
             "missingPath": "例画像をダウンロードする前にダウンロード場所を設定してください。",
             "unavailable": "例画像のダウンロードはまだ利用できません。ページの読み込みが完了してから再度お試しください。"
         },
         "checkModelUpdates": {
-            "label": "アップデートを確認",
             "loading": "{type} のアップデートを確認中...",
             "success": "{type} のアップデートが {count} 件見つかりました",
             "none": "すべての {type} は最新です",
@@ -220,7 +218,6 @@
                 "newGate": "{count} バージョンが有料になりました"
             }
         },
-        "applyFilenameTemplate": "すべてのモデルにファイル名テンプレートを適用",
         "cleanupExampleImages": {
             "label": "例画像フォルダをクリーンアップ",
             "success": "{count} 個のフォルダを削除フォルダに移動しました",
@@ -1143,33 +1140,13 @@
         },
         "bulkOperations": {
             "selected": "{count} 選択中",
-            "selectedSuffix": "選択中",
-            "viewSelected": "選択中を表示",
-            "addTags": "すべてにタグを追加",
-            "setBaseModel": "すべてにベースモデルを設定",
-            "setContentRating": "すべてのモデルのコンテンツレーティングを設定",
-            "copyAll": "すべての構文をコピー",
-            "refreshAll": "すべてのメタデータを更新",
-            "rematchMetadata": "選択したモデルをローカルモデルに再マッチング",
-            "reimportMetadata": "ソースから再インポート",
-            "checkUpdates": "選択項目の更新を確認",
-            "moveAll": "すべてをフォルダに移動",
-            "autoOrganize": "自動整理を実行",
-            "applyFilenameTemplate": "選択したモデルにファイル名テンプレートを適用",
             "filenameTemplateScope": {
                 "selected": "選択中のモデル",
                 "folder": "このフォルダ"
             },
-            "skipMetadataRefresh": "選択したモデルのメタデータ更新をスキップ",
-            "resumeMetadataRefresh": "選択したモデルのメタデータ更新を再開",
             "setFavorite": "お気に入りに設定",
             "setFavoriteCount": "お気に入りに設定 ({favorited}/{total})",
             "unfavorite": "お気に入りから削除",
-            "deleteAll": "選択したものを削除",
-            "downloadMissingLoras": "不足している LoRA をダウンロード",
-            "downloadExamples": "例画像をダウンロード",
-            "downloadMissingExamples": "不足分をダウンロード",
-            "reprocessExamples": "すべて再処理",
             "clear": "選択をクリア",
             "skipMetadataRefreshCount": "スキップ（{count}モデル）",
             "resumeMetadataRefreshCount": "再開（{count}モデル）",
@@ -1613,8 +1590,6 @@
         "bulk": {
             "noSelection": "ワイルドカードが選択されていません",
             "activationSection": "有効化",
-            "activateAll": "選択項目を有効化",
-            "deactivateAll": "選択項目を無効化",
             "updating": "{count} 件のワイルドカードリソースを更新中...",
             "activated": "{count} 件のワイルドカードリソースを有効化しました。",
             "deactivated": "{count} 件のワイルドカードリソースを無効化しました。",
@@ -2207,7 +2182,7 @@
         "checkUpdates": {
             "title": "すべての{typePlural}の更新を確認しますか？",
             "message": "ライブラリ内のすべての{typePlural}で更新を確認します。コレクションが大きい場合は時間がかかることがあります。",
-            "tip": "少しずつ確認したい場合は一括モードに切り替え、必要なモデルを選んで「選択項目の更新を確認」を使ってください。",
+            "tip": "少しずつ確認したい場合は一括モードに切り替え、必要なモデルを選んで、選択したカードを右クリックして「更新確認」を選択してください。",
             "action": "すべて確認"
         },
         "filenameTemplateConfirm": {
@@ -4286,8 +4261,6 @@
             "unfavoriteDone": "お気に入りから削除：{count}",
             "updatesChecked": "見つかった更新：{count}",
             "deleteCount": "{count} 個のモデルを削除...",
-            "autoOrganize": "自動整理...",
-            "copyAllSyntax": "すべての構文をコピー",
             "resumeRefresh": "メタデータの更新を再開",
             "setBaseModel": "ベースモデルを設定...",
             "skipRefresh": "メタデータの更新をスキップ",
@@ -4307,7 +4280,6 @@
             "title": "モデルの操作",
             "metadataRefreshFailed": "メタデータを更新できませんでした",
             "metadataRefreshed": "CivitAI からメタデータを更新しました",
-            "refreshMetadata": "メタデータを更新",
             "standaloneShort": "スタンドアロン"
         },
         "detail": {

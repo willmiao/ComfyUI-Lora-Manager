@@ -74,8 +74,8 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
 
   const items: ContextMenuActionItem[] = [
     // 0. Metadata
-    item('bulk-refresh', 'webui.menu.refreshMetadata', 'Refresh metadata', 0, RefreshCw),
-    item('bulk-check-updates', 'loras.bulkOperations.checkUpdates', 'Check updates for selected', 0, RotateCw),
+    item('bulk-refresh', 'loras.contextMenu.refreshMetadata', 'Refresh CivitAI data', 0, RefreshCw),
+    item('bulk-check-updates', 'loras.contextMenu.checkUpdates', 'Check updates', 0, RotateCw),
   ]
 
   const skipCount = state.skipCount ?? 0
@@ -90,7 +90,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       }),
     )
   }
-  items.push(item('bulk-enrich-ai', 'loras.bulkOperations.enrichHfAgent', 'Enrich Metadata with AI', 0, WandSparkles))
+  items.push(item('bulk-enrich-ai', 'loras.contextMenu.enrichHfAgent', 'Enrich metadata with AI', 0, WandSparkles))
 
   // 1. Workflow
   if (state.wildcardBulk) {
@@ -164,8 +164,8 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       },
       item(
         'bulk-copy-all',
-        state.libraryKind === 'embeddings' ? 'webui.library.copyEmbeddingSyntaxLabel' : 'webui.bulk.copyAllSyntax',
-        'Copy all syntax',
+        state.libraryKind === 'embeddings' ? 'webui.library.copyEmbeddingSyntaxLabel' : 'loras.contextMenu.copySyntax',
+        'Copy LoRA syntax',
         1,
         Copy,
         {
@@ -197,7 +197,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
         testid: 'bulk-menu-bulk-favorite',
       }),
       item('bulk-rating', 'loras.contextMenu.setContentRating', 'Set content rating…', 1, Shield),
-      item('bulk-download-missing-loras', 'loras.bulkOperations.downloadMissingLoras', 'Download missing LoRAs', 2, Download),
+      item('bulk-download-missing-loras', 'loras.contextMenu.downloadMissingLoras', 'Download missing LoRAs', 2, Download),
       item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 3, FolderInput),
       item('bulk-delete', 'webui.bulk.deleteCount', 'Delete…', 5, Trash2, {
         label: deleteLabel,
@@ -241,7 +241,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
     )
   }
   items.push(
-    item('bulk-auto-organize', 'webui.bulk.autoOrganize', 'Auto-organize…', 4, FolderTree),
+    item('bulk-auto-organize', 'webui.autoOrganize.title', 'Auto-organize…', 4, FolderTree),
     item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 4, FolderInput),
   )
 

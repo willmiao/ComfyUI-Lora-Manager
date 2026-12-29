@@ -205,12 +205,10 @@
   },
   "globalContextMenu": {
     "downloadExampleImages": {
-      "label": "Download example images",
       "missingPath": "Set a download location before downloading example images.",
       "unavailable": "Example image downloads aren't available yet. Try again after the page finishes loading."
     },
     "checkModelUpdates": {
-      "label": "Check for updates",
       "loading": "Checking for {type} updates...",
       "success": "Found {count} update(s) for {type}s",
       "none": "All {type}s are up to date",
@@ -220,7 +218,6 @@
         "newGate": "{count} version(s) are now paid"
       }
     },
-    "applyFilenameTemplate": "Apply filename template to all",
     "cleanupExampleImages": {
       "label": "Clean up example image folders",
       "success": "Moved {count} folder(s) to the deleted folder",
@@ -1143,33 +1140,13 @@
     },
     "bulkOperations": {
       "selected": "{count} selected",
-      "selectedSuffix": "selected",
-      "viewSelected": "View selected",
-      "addTags": "Add tags to selected",
-      "setBaseModel": "Set base model for selected",
-      "setContentRating": "Set content rating for selected",
-      "copyAll": "Copy selected syntax",
-      "refreshAll": "Refresh selected metadata",
-      "rematchMetadata": "Rematch selected to local models",
-      "reimportMetadata": "Re-import from Source",
-      "checkUpdates": "Check updates for selected",
-      "moveAll": "Move selected to folder",
-      "autoOrganize": "Auto-organize selected",
-      "applyFilenameTemplate": "Apply filename template to selected",
       "filenameTemplateScope": {
         "selected": "the selection",
         "folder": "this folder"
       },
-      "skipMetadataRefresh": "Skip metadata refresh for selected",
-      "resumeMetadataRefresh": "Resume metadata refresh for selected",
       "setFavorite": "Set as favorite",
       "setFavoriteCount": "Set as favorite ({favorited}/{total})",
       "unfavorite": "Remove from favorites",
-      "deleteAll": "Delete selected",
-      "downloadMissingLoras": "Download missing LoRAs",
-      "downloadExamples": "Download example images",
-      "downloadMissingExamples": "Download missing",
-      "reprocessExamples": "Re-process all",
       "clear": "Clear",
       "skipMetadataRefreshCount": "Skip ({count} models)",
       "resumeMetadataRefreshCount": "Resume ({count} models)",
@@ -1613,8 +1590,6 @@
     "bulk": {
       "noSelection": "No wildcards selected",
       "activationSection": "Activation",
-      "activateAll": "Activate selected",
-      "deactivateAll": "Deactivate selected",
       "updating": "Updating {count} wildcard resources...",
       "activated": "Activated {count} wildcard resources.",
       "deactivated": "Deactivated {count} wildcard resources.",
@@ -2207,7 +2182,7 @@
     "checkUpdates": {
       "title": "Check updates for all {typePlural}?",
       "message": "This checks every {typePlural} in your library for updates. Large collections may take a little longer.",
-      "tip": "To work in smaller batches, switch to bulk mode, choose the ones you need, then use \"Check Updates for Selected\".",
+      "tip": "To work in smaller batches, switch to bulk mode, pick the ones you need, then right-click a selected card and choose \"Check updates\".",
       "action": "Check All"
     },
     "filenameTemplateConfirm": {
@@ -4286,8 +4261,6 @@
       "unfavoriteDone": "Removed from favorites: {count}",
       "updatesChecked": "Updates found: {count}",
       "deleteCount": "Delete {count} models…",
-      "autoOrganize": "Auto-organize…",
-      "copyAllSyntax": "Copy all syntax",
       "resumeRefresh": "Resume metadata refresh",
       "setBaseModel": "Set base model…",
       "skipRefresh": "Skip metadata refresh",
@@ -4307,7 +4280,6 @@
       "title": "Model actions",
       "metadataRefreshFailed": "Could not refresh metadata",
       "metadataRefreshed": "Metadata refreshed from CivitAI",
-      "refreshMetadata": "Refresh metadata",
       "standaloneShort": "Standalone"
     },
     "detail": {

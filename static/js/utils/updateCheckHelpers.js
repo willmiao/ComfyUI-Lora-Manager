@@ -307,7 +307,7 @@ async function ensureCheckUpdatesConfirmation(displayName) {
         tipElement.textContent = translate(
             'modals.checkUpdates.tip',
             { type: displayName, typePlural },
-            'To work in smaller batches, switch to bulk mode, pick the ones you need, then use "Check Updates for Selected".'
+            'To work in smaller batches, switch to bulk mode, pick the ones you need, then right-click a selected card and choose "Check updates".'
         );
     }
 

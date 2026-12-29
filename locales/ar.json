@@ -205,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "تنزيل صور الأمثلة",
             "missingPath": "عيّن مسار تنزيل قبل تنزيل صور الأمثلة.",
             "unavailable": "تنزيل صور الأمثلة غير متاح بعد. حاول مرة أخرى بعد اكتمال عرض الصفحة."
         },
         "checkModelUpdates": {
-            "label": "التحقق من التحديثات",
             "loading": "جارٍ التحقق من تحديثات {type}...",
             "success": "عدد التحديثات المتاحة لـ {type}: {count}",
             "none": "جميع {type} محدّثة",
@@ -220,7 +218,6 @@
                 "newGate": "إصدارات أصبحت مدفوعة الآن: {count}"
             }
         },
-        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
         "cleanupExampleImages": {
             "label": "تنظيف مجلدات صور الأمثلة",
             "success": "تم نقل المجلدات ({count}) إلى مجلد المحذوفات",
@@ -1143,33 +1140,13 @@
         },
         "bulkOperations": {
             "selected": "المحدد: {count}",
-            "selectedSuffix": "محدد",
-            "viewSelected": "عرض المحدد",
-            "addTags": "إضافة وسوم إلى المحدد",
-            "setBaseModel": "تعيين النموذج الأساسي للمحدد",
-            "setContentRating": "تعيين تصنيف المحتوى للمحدد",
-            "copyAll": "نسخ صيغة المحدد",
-            "refreshAll": "تحديث البيانات الوصفية للمحدد",
-            "rematchMetadata": "إعادة مطابقة المحدد مع النماذج المحلية",
-            "reimportMetadata": "إعادة الاستيراد من المصدر",
-            "checkUpdates": "التحقق من التحديثات للمحدد",
-            "moveAll": "نقل المحدد إلى مجلد",
-            "autoOrganize": "تنظيم المحدد تلقائياً",
-            "applyFilenameTemplate": "تطبيق قالب اسم الملف على المحدد",
             "filenameTemplateScope": {
                 "selected": "التحديد",
                 "folder": "هذا المجلد"
             },
-            "skipMetadataRefresh": "تخطي تحديث البيانات الوصفية للمحدد",
-            "resumeMetadataRefresh": "استئناف تحديث البيانات الوصفية للمحدد",
             "setFavorite": "تعيين كمفضلة",
             "setFavoriteCount": "تعيين كمفضلة ({favorited}/{total})",
             "unfavorite": "إزالة من المفضلة",
-            "deleteAll": "حذف المحدد",
-            "downloadMissingLoras": "تنزيل نماذج LoRA المفقودة",
-            "downloadExamples": "تنزيل صور الأمثلة",
-            "downloadMissingExamples": "تنزيل المفقود",
-            "reprocessExamples": "إعادة معالجة الكل",
             "clear": "مسح التحديد",
             "skipMetadataRefreshCount": "تخطي (النماذج: {count})",
             "resumeMetadataRefreshCount": "استئناف (النماذج: {count})",
@@ -1613,8 +1590,6 @@
         "bulk": {
             "noSelection": "لم يتم تحديد أي Wildcard",
             "activationSection": "التفعيل",
-            "activateAll": "تفعيل المحدد",
-            "deactivateAll": "تعطيل المحدد",
             "updating": "جارٍ تحديث موارد Wildcard: {count}...",
             "activated": "تم تفعيل موارد Wildcard: {count}.",
             "deactivated": "تم تعطيل موارد Wildcard: {count}.",
@@ -4286,8 +4261,6 @@
             "unfavoriteDone": "[TODO: Translate] Removed from favorites: {count}",
             "updatesChecked": "[TODO: Translate] Updates found: {count}",
             "deleteCount": "[TODO: Translate] Delete {count} models…",
-            "autoOrganize": "[TODO: Translate] Auto-organize…",
-            "copyAllSyntax": "[TODO: Translate] Copy all syntax",
             "resumeRefresh": "[TODO: Translate] Resume metadata refresh",
             "setBaseModel": "[TODO: Translate] Set base model…",
             "skipRefresh": "[TODO: Translate] Skip metadata refresh",
@@ -4307,7 +4280,6 @@
             "title": "[TODO: Translate] Model actions",
             "metadataRefreshFailed": "[TODO: Translate] Could not refresh metadata",
             "metadataRefreshed": "[TODO: Translate] Metadata refreshed from CivitAI",
-            "refreshMetadata": "[TODO: Translate] Refresh metadata",
             "standaloneShort": "[TODO: Translate] Standalone"
         },
         "detail": {

@@ -873,8 +873,8 @@ const globalMenuItems = computed<ContextMenuActionItem[]>(() => {
           { id: 'global-examples-force', label: t('loras.contextMenu.reprocessExamples', {}), group: 0, icon: RefreshCw, testid: 'global-menu-global-examples-force' },
       ],
     },
-      { id: 'global-check-updates', label: t('webui.updates.checkAll', {}), group: 0, icon: RotateCw },
-    { id: 'global-apply-template', label: t('globalContextMenu.applyFilenameTemplate', {}), group: 0, icon: FileText },
+      { id: 'global-check-updates', label: t('loras.contextMenu.checkUpdates', {}), group: 0, icon: RotateCw },
+    { id: 'global-apply-template', label: t('webui.bulk.applyFilenameTemplateSelected', {}), group: 0, icon: FileText },
     { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}), group: 0, icon: Shield },
       { id: 'global-cleanup-folders', label: t('webui.cleanupExamples.menuItem', {}), group: 0, icon: FolderX },
     { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}), group: 0, icon: CloudDownload },
@@ -5309,6 +5309,7 @@ function clearFilters(): void {
       :x="bulkMenu?.x ?? 0"
       :y="bulkMenu?.y ?? 0"
       :items="bulkMenuItems"
+      :title="t('loras.bulkOperations.selected', { count: selection.count })"
       :menu-test-id="'bulk-context-menu'"
       :test-id-prefix="'bulk-menu'"
       :width="248"

@@ -205,12 +205,10 @@
     },
     "globalContextMenu": {
         "downloadExampleImages": {
-            "label": "הורד תמונות דוגמה",
             "missingPath": "הגדר מיקום הורדה לפני הורדת תמונות דוגמה.",
             "unavailable": "הורדות תמונות דוגמה אינן זמינות עדיין. נסה שוב לאחר שהדף מסיים להיטען."
         },
         "checkModelUpdates": {
-            "label": "בדוק עדכונים",
             "loading": "בודק עדכונים עבור {type}...",
             "success": "נמצאו {count} עדכונים עבור {type}",
             "none": "כל ה-{type} מעודכנים",
@@ -220,7 +218,6 @@
                 "newGate": "{count} גרסאות דורשות כעת תשלום"
             }
         },
-        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
         "cleanupExampleImages": {
             "label": "נקה תיקיות תמונות דוגמה",
             "success": "הועברו {count} תיקיות לתיקיית המחוקים",
@@ -1143,33 +1140,13 @@
         },
         "bulkOperations": {
             "selected": "{count} נבחרו",
-            "selectedSuffix": "נבחרו",
-            "viewSelected": "הצג נבחרים",
-            "addTags": "הוסף תגיות לכל",
-            "setBaseModel": "הגדר מודל בסיס לכל",
-            "setContentRating": "הגדר דירוג תוכן לכל המודלים",
-            "copyAll": "העתק את כל התחבירים",
-            "refreshAll": "רענן את כל המטא-נתונים",
-            "rematchMetadata": "התאמה מחדש של הנבחרים למודלים מקומיים",
-            "reimportMetadata": "ייבא מחדש ממקור",
-            "checkUpdates": "בדוק עדכונים לבחירה",
-            "moveAll": "העבר הכל לתיקייה",
-            "autoOrganize": "ארגן אוטומטית נבחרים",
-            "applyFilenameTemplate": "החל תבנית שם קובץ על הנבחרים",
             "filenameTemplateScope": {
                 "selected": "הבחירה",
                 "folder": "התיקייה הזו"
             },
-            "skipMetadataRefresh": "דילוג על רענון מטא-נתונים לנבחרים",
-            "resumeMetadataRefresh": "המשך רענון מטא-נתונים לנבחרים",
             "setFavorite": "הגדר כמועדף",
             "setFavoriteCount": "הגדר כמועדף ({favorited}/{total})",
             "unfavorite": "הסר ממועדפים",
-            "deleteAll": "מחק נבחרים",
-            "downloadMissingLoras": "הורדת LoRAs חסרים",
-            "downloadExamples": "הורד תמונות דוגמה",
-            "downloadMissingExamples": "הורדת חסרים",
-            "reprocessExamples": "עיבוד מחדש של הכול",
             "clear": "נקה בחירה",
             "skipMetadataRefreshCount": "דילוג({count} מודלים)",
             "resumeMetadataRefreshCount": "המשך({count} מודלים)",
@@ -1613,8 +1590,6 @@
         "bulk": {
             "noSelection": "לא נבחרו ויילדקארדים",
             "activationSection": "הפעלה",
-            "activateAll": "הפעל את הנבחרים",
-            "deactivateAll": "השבת את הנבחרים",
             "updating": "מעדכן {count} משאבי ויילדקארד...",
             "activated": "הופעלו {count} משאבי ויילדקארד.",
             "deactivated": "הושבתו {count} משאבי ויילדקארד.",
@@ -4286,8 +4261,6 @@
             "unfavoriteDone": "[TODO: Translate] Removed from favorites: {count}",
             "updatesChecked": "[TODO: Translate] Updates found: {count}",
             "deleteCount": "[TODO: Translate] Delete {count} models…",
-            "autoOrganize": "[TODO: Translate] Auto-organize…",
-            "copyAllSyntax": "[TODO: Translate] Copy all syntax",
             "resumeRefresh": "[TODO: Translate] Resume metadata refresh",
             "setBaseModel": "[TODO: Translate] Set base model…",
             "skipRefresh": "[TODO: Translate] Skip metadata refresh",
@@ -4307,7 +4280,6 @@
             "title": "[TODO: Translate] Model actions",
             "metadataRefreshFailed": "[TODO: Translate] Could not refresh metadata",
             "metadataRefreshed": "[TODO: Translate] Metadata refreshed from CivitAI",
-            "refreshMetadata": "[TODO: Translate] Refresh metadata",
             "standaloneShort": "[TODO: Translate] Standalone"
         },
         "detail": {
