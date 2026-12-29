@@ -4,9 +4,14 @@
  * tracked production build output (static/webui/).
  *
  * Usage:
- *   node scripts/check_webui_build.mjs --staged        # fast git-index check that staged changes are source-only or artifact-only
- *   node scripts/check_webui_build.mjs --verify        # clean build into temp dir + byte diff
+ *   node scripts/check_webui_build.mjs --staged        # fast git-index check that static/webui/ is not staged (Ubuntu CI builds it)
+ *   node scripts/check_webui_build.mjs --verify        # optional clean build into temp dir + byte diff on this host
  *   node scripts/check_webui_build.mjs --verify --root <dir>   # run against another checkout
+ *
+ * Note: Vite/rolldown JS chunk hashes differ between Windows and Linux builds,
+ * so --verify is only a byte-exact check on the platform/build env that produced
+ * static/webui. Normal CI flow: PRs push source only; Ubuntu CI rebuilds and
+ * commits static/webui on main automatically.
  */
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -62,20 +67,19 @@ function runStaged(repoRoot) {
   const artifacts = staged.filter((p) => p.startsWith(ARTIFACT_PREFIX))
   const nonArtifacts = staged.filter((p) => !p.startsWith(ARTIFACT_PREFIX))
 
-  // Source commits stay code-only; artifact commits stage static/webui only.
-  if (artifacts.length > 0 && nonArtifacts.length > 0) {
-    const preview = staged.slice(0, 15).map((f) => `  - ${f}`).join('\n')
-    const more = staged.length > 15 ? `\n  ... and ${staged.length - 15} more` : ''
+  // Local commits never stage static/webui; Ubuntu CI builds and commits it on main.
+  if (artifacts.length > 0) {
+    const preview = artifacts.slice(0, 15).map((f) => `  - ${f}`).join('\n')
+    const more = artifacts.length > 15 ? `\n  ... and ${artifacts.length - 15} more` : ''
     console.error(
       [
-        'Error: staged changes mix static/webui artifacts with non-artifact files.',
+        'Error: staged changes include static/webui/ build artifacts.',
+        '',
+        'Ubuntu CI builds and commits static/webui/ on main. Unstage it and commit source only:',
+        '  git restore --staged static/webui',
         '',
         'Staged paths:',
         preview + more,
-        '',
-        'Commit source and test files first, then run `npm run webui:build-commit` from the repository root',
-        'to create a separate artifact-only commit (or `npm run webui:build-push` to push directly).',
-        '',
       ].join('\n'),
     )
     process.exitCode = 1
@@ -83,9 +87,7 @@ function runStaged(repoRoot) {
   }
 
   console.log(
-    artifacts.length > 0
-      ? `check_webui_build: staged check OK (artifact-only: ${artifacts.length} artifact file(s)).`
-      : `check_webui_build: staged check OK (source-only: ${nonArtifacts.length} non-artifact file(s), ${inputs.length} build-input file(s)).`,
+    `check_webui_build: staged check OK (no static/webui files staged; ${nonArtifacts.length} non-artifact file(s), ${inputs.length} build-input file(s)).`,
   )
 }
 
@@ -157,8 +159,9 @@ function runVerify(repoRoot) {
           section('Missing from static/webui', missing),
           section('Extra / stale files in static/webui', extra),
           '',
-          'Commit source changes only, then run `npm run webui:build-push` (or `npm run webui:build-commit`) from the repository root:',
-          '  npm run webui:build-push',
+          'Note: static/webui byte hashes differ between Windows and Linux builds. Normal PR commits',
+          'contain webui/ source and tests only (leave local `npm run build` output uncommitted);',
+          'Ubuntu CI rebuilds and commits static/webui on main automatically.',
           '',
         ].filter((line) => line !== null).join('\n'),
       )
