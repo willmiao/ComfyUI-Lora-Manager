@@ -25,7 +25,7 @@ import {
  *
  * Floating menu for a single example in the detail gallery: set as preview,
  * copy prompt, change content rating (an inline rating view), open original
- * and delete (custom examples only). Rendered at the pointer position and
+ * and delete (custom examples and archived historical examples). Rendered at the pointer position and
  * clamped to the viewport; a transparent backdrop dismisses it. Keyboard
  * handling mirrors `ModelContextMenu` (arrow/Home/End/Tab roving focus,
  * Escape/backdrop/scroll/resize close, focus restored on close).
@@ -95,6 +95,9 @@ let backdropDismissed = false
 
 const exampleKey = computed(() => props.example?.key || props.targetKey || '')
 const isCustom = computed(() => props.example?.source === 'custom')
+const canDeleteExample = computed(
+  () => isCustom.value || Boolean(props.example?.archivedFromCivitai),
+)
 const showSendImage = computed(() =>
   Boolean(props.canSendImage && props.example && !props.example.isVideo),
 )
@@ -149,7 +152,7 @@ const estimatedHeight = computed(() => {
     view.value === 'rating'
       ? ratingOptions.value.length + 1
       : 4 +
-        (isCustom.value ? 1 : 0) +
+        (canDeleteExample.value ? 1 : 0) +
         (showSendImage.value ? 1 : 0) +
         (showCreateRecipe.value ? 1 : 0)
   return rows * ITEM_HEIGHT + MENU_CHROME_HEIGHT
@@ -408,7 +411,7 @@ function onOpenOriginal(): void {
 
 function onDelete(): void {
   const example = props.example
-  if (!example || example.source !== 'custom' || !props.canManage) return
+  if (!example || !canDeleteExample.value || !props.canManage) return
   emit('delete', example.key)
   emit('close')
 }
@@ -559,7 +562,7 @@ onBeforeUnmount(() => {
           </button>
 
           <button
-            v-if="isCustom"
+            v-if="canDeleteExample"
             type="button"
             role="menuitem"
             class="flex h-[34px] w-full items-center gap-[9px] rounded-lg px-2.5 text-left lm-t-menu text-danger transition-colors outline-none hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 disabled:pointer-events-none disabled:opacity-40"

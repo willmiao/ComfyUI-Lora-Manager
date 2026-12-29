@@ -312,7 +312,7 @@ async def test_v2_to_v3_migration_repairs_video_dimensions(tmp_path, monkeypatch
     # Remote-backed entry is untouched.
     assert payload["civitai"]["images"][0]["width"] == 512
 
-    assert json.loads(progress_path.read_text())["naming_version"] == 3
+    assert json.loads(progress_path.read_text())["naming_version"] == 4
 
 
 @pytest.mark.asyncio

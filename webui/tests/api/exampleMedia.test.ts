@@ -115,6 +115,17 @@ describe('example media API helpers', () => {
     })
   })
 
+  it('deletes an archived example by local file without short_id', async () => {
+    const post = vi.fn().mockResolvedValue({ success: true })
+    await deleteExampleImage('hash', null, mockClient({ post }), {
+      localFile: 'image_5.jpg',
+      url: 'https://remote/5.jpg',
+    })
+    expect(post).toHaveBeenCalledWith('/api/lm/delete-example-image', {
+      body: { model_hash: 'hash', local_file: 'image_5.jpg', url: 'https://remote/5.jpg' },
+    })
+  })
+
   it('imports files with multipart form data and appends hash, path and each file', async () => {
     const postForm = vi.fn().mockResolvedValue({ success: true, files: [] })
     const files = [

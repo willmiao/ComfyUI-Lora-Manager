@@ -184,6 +184,28 @@ describe('normalizeModelDetail', () => {
     expect(custom.localFileName).toBe('custom_abc123.png')
   })
 
+  it('pairs regular images by localFile over index and marks archived entries', () => {
+    const civitai = {
+      ...rawDetails.civitai,
+      customImages: [],
+      images: [
+        { url: 'https://remote/a.jpg', localFile: 'image_3.jpeg' },
+        { url: 'https://remote/old.jpg', localFile: 'image_0.jpeg', archivedFromCivitai: true },
+        { url: 'https://remote/unbound-arch.jpg', archivedFromCivitai: true },
+      ],
+    }
+    const examples = extractExamples(civitai, localFiles)
+    expect(examples).toHaveLength(3)
+    expect(examples[0]!.localFileName).toBe('image_3.jpeg')
+    expect(examples[0]!.url).toBe('/example_images_static/models/abc/image_3.jpeg')
+    expect(examples[0]!.archivedFromCivitai).toBe(false)
+    expect(examples[1]!.localFileName).toBe('image_0.jpeg')
+    expect(examples[1]!.archivedFromCivitai).toBe(true)
+    // Archived entry without a localFile falls back to its own remote URL, never index.
+    expect(examples[2]!.localFileName).toBe('')
+    expect(examples[2]!.url).toBe('https://remote/unbound-arch.jpg')
+  })
+
   it('parses generation metadata from meta, with size fallbacks', () => {
     const first = normalizeModelDetail(listModel, rawDetails)!.examples[0]!
     expect(first.meta).toMatchObject({

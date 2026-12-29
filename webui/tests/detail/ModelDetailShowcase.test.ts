@@ -954,6 +954,75 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     expect(toastMessages(toast)).toContain('Example deleted')
   })
 
+  it('shows archived examples in showcase with History badge and deletes them on confirm', async () => {
+    const activeImage: CivitaiImage = {
+      url: 'https://image.civitai.com/active/1.jpeg',
+      localFile: 'image_0.jpeg',
+      nsfwLevel: 1,
+      type: 'image',
+    }
+    const archivedUrl = 'https://image.civitai.com/removed/9.jpeg'
+    const archivedImage: CivitaiImage = {
+      url: archivedUrl,
+      localFile: 'image_2.jpeg',
+      archivedFromCivitai: true,
+      nsfwLevel: 1,
+      type: 'image',
+    }
+    const filesWithoutArchived = LOCAL_FILES.filter((file) => file.name !== 'image_2.jpeg')
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    const { toast } = await mountReady(buildMetadata({ images: [activeImage, archivedImage] }), {
+      settings: LOCAL_SETTINGS,
+    })
+
+    await click(q('detail-gallery-open'))
+
+    // Select the archived tile and verify pairing/badge.
+    await click(exampleTile('civitai:1'))
+
+    const archivedBadge = qa('detail-example-source-badge').find(
+      (el) => el.getAttribute('data-archived') === 'true',
+    )
+    expect(archivedBadge).toBeTruthy()
+    expect(textOf(archivedBadge!)).toBe('HISTORY')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    expect(textOf(q('detail-example-meta'))).toContain('History')
+
+    await click(moreButton('civitai:1'))
+    expect(qExists('example-menu-delete')).toBe(true)
+    await click(q('example-menu-delete'))
+    expect(qExists('example-delete-dialog')).toBe(true)
+    expect(textOf(q('example-delete-dialog'))).toContain('image_2.jpeg')
+    expect(textOf(q('example-delete-dialog'))).toContain('Delete this historical example?')
+
+    api.deleteExampleImage.mockResolvedValueOnce({
+      success: true,
+      regular_images: [activeImage],
+      custom_images: [],
+    })
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: buildMetadata({ images: [activeImage] }),
+    })
+    api.fetchExampleImageFiles.mockResolvedValue(filesWithoutArchived)
+    await click(q('example-delete-confirm'))
+    await settle()
+
+    expect(api.deleteExampleImage).toHaveBeenCalledWith(
+      HASH,
+      null,
+      expect.anything(),
+      { localFile: 'image_2.jpeg', url: archivedUrl },
+    )
+    expect(qExists('example-delete-dialog')).toBe(false)
+    expect(qa('detail-example-tile')).toHaveLength(1)
+    expect(toastMessages(toast)).toContain('Example deleted')
+
+    // Remaining active civitai image still has no delete menu item.
+    await click(moreButton('civitai:0'))
+    expect(qExists('example-menu-delete')).toBe(false)
+  })
+
   it('keeps the local preview independent (no source tile) when its custom source is deleted', async () => {
     api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
     const first = await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), {

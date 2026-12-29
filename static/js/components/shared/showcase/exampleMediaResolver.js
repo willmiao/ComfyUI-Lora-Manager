@@ -9,8 +9,9 @@
  * URL has to pair the entry with its file first.
  *
  * Local file names encode the entry they belong to:
+ *   - explicit `img.localFile` basename when recorded on the entry
  *   - `custom_<id>.<ext>` for `customImages` entries (matched by `img.id`)
- *   - `image_<index>.<ext>` for CivitAI `images` entries (matched by position)
+ *   - `image_<index>.<ext>` for legacy CivitAI `images` entries (matched by position)
  *
  * Kept in its own module (rather than in MediaRenderers) so lightweight
  * consumers such as the card preview cycler do not pull in the whole showcase
@@ -29,6 +30,15 @@ import { isVideoPreviewUrl } from '../../../utils/mediaTypes.js';
  */
 export function findLocalFile(img, index, exampleFiles) {
     if (!exampleFiles || exampleFiles.length === 0) return null;
+
+    if (typeof img?.localFile === 'string' && img.localFile) {
+        return exampleFiles.find(file => file.name === img.localFile) ?? null;
+    }
+    if (img?.archivedFromCivitai) {
+        // Archived entries only pair with their recorded localFile; a bare
+        // index could now point at a different active image's local file.
+        return null;
+    }
 
     let localFile = null;
 
