@@ -7,9 +7,11 @@ This file contains the persistent rules for coding assistants working in this re
 - Plugin entry: `__init__.py`; route registration: `py/lora_manager.py`.
 - Services: `py/services/`; route handlers: `py/routes/handlers/`.
 - Recipe system: `py/recipes/`; custom nodes: `py/nodes/`.
-- Legacy Web UI: `static/js/` and `templates/`; new Studio Console SPA: `webui/src/` (Vue 3 + Vite), built into the git-tracked production bundle `static/webui/` and served on migrated page routes (opt in during Beta via the brand-menu New UI switch, which writes the `lm_ui_mode=next` cookie).
+- Legacy Web UI: `static/js/` and `templates/`; New UI SPA: `webui/src/` (Vue 3 + Vite), built into the git-tracked production bundle `static/webui/` and served on migrated page routes (opt in during Beta via the brand-menu New UI switch, which writes the `lm_ui_mode=next` cookie).
 - ComfyUI widgets: `web/comfyui/`; Vue source: `vue-widgets/`.
 - Architecture details: `docs/architecture/overview.md`.
+
+"Studio Console" was an early design codename and is not the UI's product name. Use **New UI** while both UIs coexist and **LoRA Manager UI** after the Classic UI is retired.
 
 ## Essential Commands
 
@@ -22,7 +24,7 @@ npm run typecheck
 npm test
 ```
 
-Studio Console SPA (`webui/`; note root `npm test` does not cover `webui/`):
+New UI SPA (`webui/`; note root `npm test` does not cover `webui/`):
 
 ```bash
 cd webui
@@ -58,7 +60,7 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 - Use `app.registerExtension()` and `node.addDOMWidget(...)` for ComfyUI widgets; shared utilities live in `web/comfyui/utils.js`.
 - See `docs/dom_widget_dev_guide.md` and `docs/comfyui-dual-mode-widgets.md` before changing widget integration or dual-mode rendering.
 
-### Studio Console SPA (`webui/`)
+### New UI SPA (`webui/`)
 
 - Production serves `static/webui/` (resolved via `static/webui/manifest.json`) when the `lm_ui_mode=next` cookie is set or `DEFAULT_UI_MODE` is `next`, **not** `webui/src/`. `static/webui/` is tracked in git and its tip on `main` must match `webui/` sources because nightly users pull `main` directly. **Ubuntu CI owns `static/webui/` commits on `main`**: commit only `webui/` source and test files locally (plus tests/docs/locales as appropriate), and never commit `static/webui/` in local feature or PR commits. Vite/rolldown JS chunk hashes differ between Windows and Linux builds, so locally built bundles must not be pushed as the canonical bundle.
 - After any change to `webui/**` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `package*.json`, `vite.config.*`, `tsconfig*.json`), run `cd webui && npm run build` before browser verification **and before reporting the task as verified/done**. Local verification leaves `static/webui/` dirty; leave those generated files uncommitted across iterations and leave them unstaged/uncommitted when pushing. Locale JSON files in `locales/` are fetched at runtime and do not require a rebuild on their own.
@@ -71,7 +73,7 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
   git config core.hooksPath .githooks
   ```
 
-### UI Typography (Studio Console SPA)
+### UI Typography (New UI SPA)
 
 - Use the semantic type utilities (`lm-t-*`) or shared type tokens from `webui/src/styles/main.css`; do not add arbitrary `text-[Npx]` sizes. `webui/tests/typography/typographyGuardrails.test.ts` caps the existing arbitrary-size count, and the budget may only decrease.
 - Reading blocks inside the detail inspector (description, notes, prompt/negative) stay on the UI base size. Do not enlarge prose locally; build hierarchy with weight, color and spacing, and keep section headings on the same scale.

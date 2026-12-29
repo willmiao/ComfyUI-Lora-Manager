@@ -521,7 +521,7 @@ predate this policy.
 > placeholder remains in these keys; unrelated pre-existing placeholders such as
 > `widget.samplingProgress` are unchanged.
 
-> **Status (2026-12, centralized library nouns):** the Studio Console's shared library frame
+> **Status (2026-12, centralized library nouns):** the new UI's shared library frame
 > replaced model-specific copy with noun-aware strings, adding 35 keys across
 > `header.filter.titleNoun`, `webui.search.placeholderNoun`,
 > `webui.recipes.{menu.viewDetails,bulkDeleteOne,bulkDeleteCount,bulkDeleteCta,bulkDoneSummary}`,
@@ -744,7 +744,7 @@ and must be normalized. `en` = keep the English word as-is.
 
 ### Theme accent color (custom accent feature)
 
-Accent color is a new Studio Console theme term (distinct from `header.theme.presets`,
+Accent color is a New UI theme term (distinct from `header.theme.presets`,
 which keeps each locale's established theme-preset noun). Reuse these renderings in
 all accent-related labels, hints and accessible names; `he` / `ar` are omitted per
 the community-maintained policy.
@@ -1052,7 +1052,7 @@ scope never needs a second grammatical case.
 
 ### Logs viewer (`webui.logs.*`)
 
-Runtime log viewer opened from the Studio Console brand menu. Log severity names in
+Runtime log viewer opened from the New UI brand menu. Log severity names in
 level filters stay compact and recognizable; `LoRA Manager` is never translated (R3).
 
 | Term | Rendering (maintained locales) |
@@ -1820,8 +1820,8 @@ locales (the sibling `creditRequired` has always been translated).
 4. If the bug is in `en.json` itself (R9), fix the source first, then re-sync and update all
    maintained locales.
 
-### Studio Console (WebUI rewrite) batch — completed 2026-12-27
-All **1,075** pending keys introduced for the new Studio Console SPA (`webui.*` plus the
+### WebUI rewrite batch — completed 2026-12-27
+All **1,075** pending keys introduced for the new UI SPA (`webui.*` plus the
 new `sidebar.*`, `header.*`, `modals.*`, `common.*`, `toast.*`, `uiHelpers.*` and
 `settings.*` leaves; `webui.support.note` was already localized) were translated in the
 8 maintained locales (`zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru` — 8,600

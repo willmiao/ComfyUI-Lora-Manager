@@ -16,7 +16,7 @@ Headless checks are allowed only under these rules:
 - Prefer a static harness or sandboxed instance over the instance the user is currently running.
 - Report what was verified and how (viewport, flow, screenshots, measured sizes) separately from what was inferred from source.
 
-## Studio Console SPA (`webui/`)
+## New UI SPA (`webui/`)
 
 The new web UI (`webui/src/`, Vue 3 + Vite) is served in production from the git-tracked build output `static/webui/`, resolved through `static/webui/manifest.json`, when the `lm_ui_mode=next` preference cookie selects it (or `DEFAULT_UI_MODE` is `next`). The backend reads `manifest.json` from disk per request and sends `Cache-Control: no-store` for the shell HTML, so a page refresh picks up a new build without restarting the backend (hard-refresh if an older shell page is open).
 
@@ -41,7 +41,7 @@ If a cross-layer issue needs a live server, use the sandboxed helpers in `script
 - Never kill a process you did not start. `start_server.py` tracks its own PIDs through a pidfile and refuses to touch unrelated processes on the port.
 - Abort after about 30 minutes or three consecutive tool failures. Report `BLOCKED` with the observed state instead of retrying blindly. Clean up the sandbox and server afterward.
 
-### Studio Console sandbox fast path
+### New UI sandbox fast path
 
 - Seed `<sandbox>/settings/settings.json` with `folder_paths` under `/tmp`, `"onboarding_completed": true` and `"initial_scan_completed": true`, then start a free port with `python scripts/e2e/start_server.py --port <port> --settings-path <sandbox>/settings --detach --wait --timeout 60`.
 - Drive the browser with root `playwright-core` (see `scripts/e2e/windows_spelling/verify.mjs`); do not hand-roll a CDP client for a normal screenshot check.

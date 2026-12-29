@@ -1,4 +1,4 @@
-# Studio Console Iconography Contract
+# New UI Iconography Contract
 
 `webui/` uses `@lucide/vue` as its interface icon set. This contract keeps action metaphors, optical weight, and alignment consistent across toolbars, menus, cards, forms, and dialogs.
 

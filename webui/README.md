@@ -1,15 +1,19 @@
-# LoRA Manager · Studio Console SPA
+# LoRA Manager · New UI SPA
 
 The next-generation WebUI for LoRA Manager. This package is a standalone
 Vue 3 + TypeScript + Vite SPA. It builds to `../static/webui/` and is served by
 the existing aiohttp server through `py/routes/webui_next.py`; it is **not** a
 Node production runtime and does not touch `web/` or `vue-widgets/`.
 
+> Terminology: "Studio Console" was an early design codename, not the product
+> name. Use **New UI** while the Classic UI is available and **LoRA Manager UI**
+> once only this interface remains.
+
 ## Status — LoRA Library + detail focus view
 
 Implemented and verified against the live API and a sandbox library:
 
-- Studio Console shell: top navigation, search + search options, theme menu
+- New UI shell: top navigation, search + search options, theme menu
   (light / dark / auto, preserving the legacy `lora_manager_theme*` keys),
   folder rail with counts, library status popover, responsive layouts.
 - **Wide-screen calibration**: role-based type tokens (`--lm-fs-*` / `.lm-t-*`)
@@ -21,7 +25,7 @@ Implemented and verified against the live API and a sandbox library:
   (filename / model name / tags by default; creator and trigger words opt-in),
   sort menu, Favorites / Updates filters, active search chip, empty / error /
   loading states, incremental loading (60/page, intersection observer + Load
-  more), and a fixed-height Studio Console card.
+  more), and a fixed-height library card.
 - Card: 4:5 cover, title overlaid at the bottom (3-line clamp, short 38% bottom
   fade + strong title shadow so the artwork stays visible), type
   badge (`LORA` / `DORA` / `LYCORIS`), update chip, mature-content blur with
@@ -153,7 +157,7 @@ webui/src/
   app/           AppHeader, FolderRail, FolderPicker (narrow viewports)
   components/    ToastHost and shared UI
   router/        Vue Router history mode + library URL-state seeding
-  styles/        Studio Console tokens (dark + light), responsive type tokens,
+  styles/        New UI tokens (dark + light), responsive type tokens,
                  Tailwind v4 theme mapping
 ```
 

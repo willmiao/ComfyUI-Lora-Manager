@@ -94,7 +94,11 @@ npm test
 
 Use `npm run dev` for watch-mode builds during widget development. Production output is written to `web/comfyui/vue-widgets/`.
 
-## New web UI (Studio Console SPA, `webui/`)
+## New web UI (`webui/` SPA)
+
+"Studio Console" was an early design codename, not the UI's product name. Use
+**New UI** while both UIs coexist and **LoRA Manager UI** after the Classic UI
+is retired.
 
 From `webui/`:
 

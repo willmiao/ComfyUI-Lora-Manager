@@ -2,7 +2,7 @@
   "name": "lora-manager-webui",
   "version": "0.1.0",
   "private": true,
-  "description": "Studio Console SPA for LoRA Manager",
+  "description": "New UI SPA for LoRA Manager",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
