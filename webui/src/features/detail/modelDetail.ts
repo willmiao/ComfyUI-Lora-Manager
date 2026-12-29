@@ -71,6 +71,8 @@ export interface ModelDetailExample {
   civitaiIndex: number | null
   /** Custom example short id (`civitai.customImages[].id`). */
   customId: string | null
+  /** Original CivitAI/custom image id from `civitai.images` or `customImages`. */
+  imageId?: string | number | null
   /** Displayable media: the local file wins over the remote URL. */
   url: string
   /** Remote original URL when known (CivitAI). */
@@ -88,6 +90,10 @@ export interface ModelDetailExample {
   height?: number
   nsfwLevel: number
   meta: ExampleGenerationMeta | null
+  /** Unmodified `meta` object sent to recipe parsers. */
+  rawMeta?: Record<string, unknown> | null
+  /** Matches legacy showcase Create As Recipe visibility (`hasMeta` or core fields). */
+  hasGenMeta?: boolean
 }
 
 export interface ExampleRatingOption {
@@ -319,6 +325,13 @@ function makeExample(
   const customId = source === 'custom' && typeof image.id === 'string' && image.id ? image.id : null
   if (source === 'custom' && !customId) return null
 
+  const rawMeta =
+    image.meta && typeof image.meta === 'object' && !Array.isArray(image.meta)
+      ? (image.meta as Record<string, unknown>)
+      : null
+  const hasGenMeta = Boolean(
+    image.hasMeta || (rawMeta && (rawMeta.prompt || rawMeta.seed || rawMeta.resources)),
+  )
   const baseThumb = local ? local.path : civitaiThumbnailUrl(remoteUrl, 450) || remoteUrl
   const showcaseThumb = local ? local.path : civitaiThumbnailUrl(remoteUrl, 240) || remoteUrl
   const isVideo = isVideoMedia(image, local, url)
@@ -336,6 +349,10 @@ function makeExample(
           ),
     civitaiIndex,
     customId,
+    imageId:
+      typeof image.id === 'number' || (typeof image.id === 'string' && Boolean(image.id))
+        ? image.id
+        : null,
     url,
     remoteUrl,
     localUrl,
@@ -347,6 +364,8 @@ function makeExample(
     height: dimensionValue(image.height),
     nsfwLevel: Number(image.nsfwLevel ?? 0) || 0,
     meta: parseExampleMetadata(image),
+    rawMeta,
+    hasGenMeta,
   }
 }
 
