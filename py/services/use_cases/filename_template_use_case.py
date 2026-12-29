@@ -129,6 +129,14 @@ class FilenameTemplateUseCase:
 
             models = await self._scoped_models(file_paths, folder_paths)
             result.total = len(models)
+            start_log = logger.debug if dry_run else logger.info
+            start_log(
+                "Filename template apply started (%s): %s models, template=%r, dry_run=%s",
+                self._model_type,
+                result.total,
+                template or "(revert to original)",
+                dry_run,
+            )
 
             if dry_run:
                 # Read-only preview: same target computation as the apply path,
@@ -167,9 +175,26 @@ class FilenameTemplateUseCase:
             if self._scanner.is_cancelled():
                 result.status = "cancelled"
                 await self._emit_progress(progress_callback, result, "cancelled")
+                logger.info(
+                    "Filename template apply cancelled (%s): processed=%s/%s, renamed=%s, skipped=%s, failed=%s",
+                    self._model_type,
+                    result.processed,
+                    result.total,
+                    result.success_count,
+                    result.skipped_count,
+                    result.failure_count,
+                )
                 return result
 
             await self._emit_progress(progress_callback, result, "completed")
+            logger.info(
+                "Filename template apply finished (%s): total=%s, renamed=%s, skipped=%s, failed=%s",
+                self._model_type,
+                result.total,
+                result.success_count,
+                result.skipped_count,
+                result.failure_count,
+            )
             return result
 
         except Exception as exc:
@@ -255,6 +280,7 @@ class FilenameTemplateUseCase:
             if not file_path:
                 self._add_result(result, model_name, False, "No file path found")
                 result.failure_count += 1
+                logger.warning("Filename template failed for %s: no file path found", model_name)
                 return
 
             if not template:
@@ -265,6 +291,17 @@ class FilenameTemplateUseCase:
                 new_stem = calculate_filename_for_model(model, self._model_type)
             if not new_stem:
                 result.skipped_count += 1
+                reason = (
+                    "no original_file_name recorded to revert to"
+                    if not template
+                    else "template rendered an empty filename (check template variables/metadata)"
+                )
+                (logger.debug if dry_run else logger.info)(
+                    "Filename template skipped %s (%s): %s",
+                    model_name,
+                    file_path,
+                    reason,
+                )
                 return
 
             # The fixed stem cap ignores how deep the destination is; trim
@@ -284,6 +321,11 @@ class FilenameTemplateUseCase:
                     "shallower root",
                 )
                 result.skipped_count += 1
+                (logger.debug if dry_run else logger.warning)(
+                    "Filename template skipped %s: target path would exceed OS path length limit (%s)",
+                    model_name,
+                    file_path,
+                )
                 return
             new_stem = fitted_stem
 
@@ -318,6 +360,12 @@ class FilenameTemplateUseCase:
             # without aborting the batch.
             self._add_result(result, model_name, False, str(exc))
             result.failure_count += 1
+            (logger.debug if dry_run else logger.warning)(
+                "Filename template failed for %s (%s): %s",
+                model_name,
+                model.get("file_path") or "no path",
+                exc,
+            )
         except Exception as exc:
             logger.error(
                 "Error applying filename template to %s: %s", model_name, exc,
