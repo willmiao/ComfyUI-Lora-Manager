@@ -912,6 +912,28 @@ class TestModelCatalog:
         assert client.call_count == 1
         assert results == [["live/model"]] * 3
 
+    @pytest.mark.asyncio
+    async def test_martllm_models_come_from_live_list(self):
+        """MartLLM's public list is read without credentials; unavailable rows are dropped."""
+        response = MockResponse(
+            200,
+            json_data={
+                "data": [
+                    {"id": "deepseek/deepseek-v4-flash", "available": True},
+                    {"id": "deepseek/deepseek-chat-v3-0324"},
+                    {"id": "retired/model", "available": False},
+                ]
+            },
+        )
+        session = MockGetSession(response)
+
+        with mock.patch("aiohttp.ClientSession", return_value=session):
+            models = await llm_module.get_provider_model_ids("martllm")
+
+        assert models == ["deepseek/deepseek-v4-flash", "deepseek/deepseek-chat-v3-0324"]
+        assert session.last_url == "https://api.martllm.com/v1/models"
+        assert session.last_headers == {"Accept-Encoding": "gzip, deflate"}
+
 
 class TestTrustedRouterRequest:
     """Tests for the TrustedRouter preset."""
@@ -937,6 +959,17 @@ class TestTrustedRouterRequest:
         session = await self._call("trustedrouter")
 
         assert session.last_url == "https://api.trustedrouter.com/v1/chat/completions"
+        assert session.last_headers == {
+            "Content-Type": "application/json",
+            "X-Title": "ComfyUI LoRA Manager",
+            "Authorization": "Bearer sk-test-key",
+        }
+
+    @pytest.mark.asyncio
+    async def test_martllm_uses_preset_url_and_app_title(self):
+        session = await self._call("martllm")
+
+        assert session.last_url == "https://api.martllm.com/v1/chat/completions"
         assert session.last_headers == {
             "Content-Type": "application/json",
             "X-Title": "ComfyUI LoRA Manager",

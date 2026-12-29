@@ -980,7 +980,7 @@ export class SettingsManager {
                 this._providerModels = data.models;
                 // Refresh model combobox if the settings modal is still open.
                 // Skip when the provider's own live list is shown (Ollama, or
-                // TrustedRouter once loaded) — we must not overwrite it.
+                // TrustedRouter/MartLLM once loaded) — we must not overwrite it.
                 const llmProviderSelect = document.getElementById('llmProvider');
                 const provider = llmProviderSelect ? llmProviderSelect.value : 'openai';
                 if (this._llmModelCombobox && provider !== 'ollama' && !this._liveModels?.[provider]) {
@@ -1116,11 +1116,11 @@ export class SettingsManager {
                     }
                 } catch (_) {}
                 this._llmModelCombobox.updatePresets([]);
-            } else if (provider === 'trustedrouter') {
+            } else if (provider === 'trustedrouter' || provider === 'martllm') {
                 // Full live list; the server falls back to the model catalog.
                 this._llmModelCombobox.updatePresets(this._providerModels[provider] || []);
                 try {
-                    const resp = await fetch('/api/lm/llm/models?provider=trustedrouter');
+                    const resp = await fetch(`/api/lm/llm/models?provider=${provider}`);
                     const data = resp.ok ? await resp.json() : null;
                     if (data?.success && data.models?.length) {
                         this._liveModels[provider] = data.models;

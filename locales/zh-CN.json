@@ -1050,6 +1050,7 @@
                 "groq": "Groq",
                 "openrouter": "OpenRouter",
                 "trustedrouter": "TrustedRouter",
+                "martllm": "MartLLM",
                 "google": "Gemini",
                 "opencode-go": "OpenCode Go",
                 "custom": "自定义（OpenAI 兼容）"

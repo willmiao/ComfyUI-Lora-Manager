@@ -193,6 +193,7 @@ async def fetch_ollama_models(api_base: str) -> List[str]:
 # the model catalog.  Fetched only when the provider is selected.
 _LIVE_MODEL_LIST_URLS: Dict[str, str] = {
     "trustedrouter": "https://api.trustedrouter.com/v1/models?output_modalities=text",
+    "martllm": "https://api.martllm.com/v1/models",
 }
 
 # In-memory cache of live model lists, keyed by provider id.
@@ -211,6 +212,8 @@ _LIVE_MODELS_TIMEOUT = aiohttp.ClientTimeout(total=8)
 
 def _supports_chat(entry: Dict[str, Any]) -> bool:
     """Return ``False`` only when the entry is marked as not usable for chat."""
+    if entry.get("available") is False:
+        return False
     details = entry.get("trustedrouter")
     return not (isinstance(details, dict) and details.get("supports_chat") is False)
 
@@ -341,6 +344,12 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
     "trustedrouter": {
         "name": "TrustedRouter",
         "api_base": "https://api.trustedrouter.com/v1",
+        "requires_key": True,
+        "headers": {"X-Title": "ComfyUI LoRA Manager"},
+    },
+    "martllm": {
+        "name": "MartLLM",
+        "api_base": "https://api.martllm.com/v1",
         "requires_key": True,
         "headers": {"X-Title": "ComfyUI LoRA Manager"},
     },
