@@ -61,6 +61,7 @@ export const useUiStore = defineStore('ui', () => {
   const settingsDialogOpen = ref(false)
   const helpDialogOpen = ref(false)
   const doctorDialogOpen = ref(false)
+  const logsDialogOpen = ref(false)
   const supportDialogOpen = ref(false)
   const extensionDialogOpen = ref(false)
   const extensionDialogSource = ref('support')
@@ -123,6 +124,15 @@ export const useUiStore = defineStore('ui', () => {
     doctorDialogOpen.value = false
   }
 
+  function openLogs(): void {
+    doctorDialogOpen.value = false
+    logsDialogOpen.value = true
+  }
+
+  function closeLogs(): void {
+    logsDialogOpen.value = false
+  }
+
   function openSupport(): void {
     extensionDialogOpen.value = false
     supportDialogOpen.value = true
@@ -182,6 +192,9 @@ export const useUiStore = defineStore('ui', () => {
     doctorDialogOpen,
     openDoctor,
     closeDoctor,
+    logsDialogOpen,
+    openLogs,
+    closeLogs,
     supportDialogOpen,
     openSupport,
     closeSupport,

@@ -17,6 +17,7 @@ import {
   Moon,
   RefreshCw,
   Search,
+  ScrollText,
   Settings,
   Shapes,
   Shuffle,
@@ -602,6 +603,14 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             >
               <Stethoscope :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
               <span>{{ t('webui.settings.doctorTitle', {}) }}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-base text-ink outline-none data-[highlighted]:bg-hover"
+              data-testid="brand-menu-logs"
+              @select="ui.openLogs()"
+            >
+              <ScrollText :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
+              <span>{{ t('webui.logs.title', {}) }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>

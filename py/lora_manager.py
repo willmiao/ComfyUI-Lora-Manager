@@ -28,6 +28,7 @@ from .routes.misc_routes import MiscRoutes
 from .routes.pending_delete_routes import PendingDeleteRoutes
 from .routes.preview_routes import PreviewRoutes
 from .routes.example_images_routes import ExampleImagesRoutes
+from .routes.log_routes import LogRoutes
 from .routes.webui_next import register_webui_next_middleware
 from .services.service_registry import ServiceRegistry
 from .services.settings_manager import get_settings_manager
@@ -195,6 +196,7 @@ class LoraManager:
         PendingDeleteRoutes.setup_routes(app)
         ExampleImagesRoutes.setup_routes(app, ws_manager=ws_manager)
         PreviewRoutes.setup_routes(app)
+        LogRoutes.setup_routes(app)
 
         # Setup WebSocket routes that are shared across all model types
         app.router.add_get("/ws/fetch-progress", ws_manager.handle_connection)

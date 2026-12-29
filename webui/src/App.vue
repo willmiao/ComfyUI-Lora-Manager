@@ -43,6 +43,7 @@ const FilenameTemplateDialog = defineAsyncComponent(
 const AppSettingsDialog = defineAsyncComponent(() => import('@/components/AppSettingsDialog.vue'))
 const HelpDialog = defineAsyncComponent(() => import('@/components/settings/HelpDialog.vue'))
 const DoctorPanelDialog = defineAsyncComponent(() => import('@/components/settings/DoctorPanelDialog.vue'))
+const LogsDialog = defineAsyncComponent(() => import('@/components/LogsDialog.vue'))
 const AppUpdateDialog = defineAsyncComponent(() => import('@/components/settings/AppUpdateDialog.vue'))
 const SupportDialog = defineAsyncComponent(() => import('@/components/support/SupportDialog.vue'))
 const ExtensionDialog = defineAsyncComponent(() => import('@/components/support/ExtensionDialog.vue'))
@@ -78,6 +79,7 @@ const ui = useUiStore()
 const settingsDialogMounted = useEverTrue(computed(() => ui.settingsDialogOpen))
 const helpDialogMounted = useEverTrue(computed(() => ui.helpDialogOpen))
 const doctorDialogMounted = useEverTrue(computed(() => ui.doctorDialogOpen))
+const logsDialogMounted = useEverTrue(computed(() => ui.logsDialogOpen))
 const supportDialogMounted = useEverTrue(computed(() => ui.supportDialogOpen))
 const extensionDialogMounted = useEverTrue(computed(() => ui.extensionDialogOpen))
 const appUpdate = useAppUpdateStore()
@@ -405,6 +407,7 @@ onBeforeUnmount(() => {
       @close="ui.closeDoctor()"
       @open-settings="onDoctorOpenSettings"
     />
+    <LogsDialog v-if="logsDialogMounted" :open="ui.logsDialogOpen" @close="ui.closeLogs()" />
     <SupportDialog v-if="supportDialogMounted" :open="ui.supportDialogOpen" @close="ui.closeSupport()" />
     <ExtensionDialog v-if="extensionDialogMounted" :open="ui.extensionDialogOpen" @close="ui.closeExtension()" />
     <AgentEnrichSetupDialog

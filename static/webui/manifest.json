@@ -1,60 +1,156 @@
 {
-  "_ExampleImportDialog-C1Ey_WHM.js": {
-    "file": "assets/ExampleImportDialog-C1Ey_WHM.js",
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-italic.woff2": {
+    "file": "assets/inter-cyrillic-ext-wght-italic-BS-NB6BZ.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-italic.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-normal.woff2": {
+    "file": "assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-italic.woff2": {
+    "file": "assets/inter-cyrillic-wght-italic-Bf-QbpHw.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-italic.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2": {
+    "file": "assets/inter-cyrillic-wght-normal-2agz58b6.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-italic.woff2": {
+    "file": "assets/inter-greek-ext-wght-italic-CVfm3G83.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-italic.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-normal.woff2": {
+    "file": "assets/inter-greek-ext-wght-normal-B3KD7d9_.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-greek-wght-italic.woff2": {
+    "file": "assets/inter-greek-wght-italic-B4skxgRc.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-greek-wght-italic.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-greek-wght-normal.woff2": {
+    "file": "assets/inter-greek-wght-normal-Cya7PFu9.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-greek-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-italic.woff2": {
+    "file": "assets/inter-latin-ext-wght-italic-DXRc8EdG.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-italic.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2": {
+    "file": "assets/inter-latin-ext-wght-normal-D1UEuuI2.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2": {
+    "file": "assets/inter-latin-wght-italic-DQ8weT7a.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2": {
+    "file": "assets/inter-latin-wght-normal-B-_oQOMI.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-italic.woff2": {
+    "file": "assets/inter-vietnamese-wght-italic-DFmbjeOO.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-italic.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2": {
+    "file": "assets/inter-vietnamese-wght-normal-DhWuCktV.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-cyrillic-wght-normal-D73BlboJ.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-greek-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-greek-wght-normal-Bw9x6K1M.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-greek-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-latin-ext-wght-normal-DBQx-q_a.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-vietnamese-wght-normal-Bt-aOZkq.woff2",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2"
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/reka-ui/dist/PopoverContentModal.js": {
+    "file": "assets/PopoverContentModal-DKZ_2X-C.js",
+    "name": "PopoverContentModal",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/reka-ui/dist/PopoverContentModal.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_PopoverContentImpl-CVUx-uvd.js"
+    ]
+  },
+  "../../ComfyUI-Lora-Manager/webui/node_modules/reka-ui/dist/PopoverContentNonModal.js": {
+    "file": "assets/PopoverContentNonModal-BTKho3Y6.js",
+    "name": "PopoverContentNonModal",
+    "src": "../../ComfyUI-Lora-Manager/webui/node_modules/reka-ui/dist/PopoverContentNonModal.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_PopoverContentImpl-CVUx-uvd.js"
+    ]
+  },
+  "_ExampleImportDialog-CZeSIZF6.js": {
+    "file": "assets/ExampleImportDialog-CZeSIZF6.js",
     "name": "ExampleImportDialog",
     "imports": [
       "index.html",
-      "_film-2tHljuRy.js"
+      "_film-BgPst74i.js"
     ]
   },
-  "_FolderTree-DUgNQLzJ.js": {
-    "file": "assets/FolderTree-DUgNQLzJ.js",
+  "_FolderTree-Bn3ZucsQ.js": {
+    "file": "assets/FolderTree-Bn3ZucsQ.js",
     "name": "FolderTree",
     "imports": [
       "index.html"
+    ]
+  },
+  "_ModelDetailSheet-BAX6INbR.js": {
+    "file": "assets/ModelDetailSheet-BAX6INbR.js",
+    "name": "ModelDetailSheet",
+    "imports": [
+      "index.html",
+      "_plus-Dbx9f65C.js",
+      "_descriptionHtml-CGr5v5yi.js",
+      "_arrow-left-CkPQ4TXq.js",
+      "_ExampleImportDialog-CZeSIZF6.js"
+    ],
+    "css": [
+      "assets/ModelDetailSheet-BcCs0hVW.css"
     ]
   },
   "_ModelDetailSheet-BcCs0hVW.css": {
     "file": "assets/ModelDetailSheet-BcCs0hVW.css",
     "src": "_ModelDetailSheet-BcCs0hVW.css"
   },
-  "_ModelDetailSheet-C0-wKK5k.js": {
-    "file": "assets/ModelDetailSheet-C0-wKK5k.js",
-    "name": "ModelDetailSheet",
-    "imports": [
-      "index.html",
-      "_plus-Cwte60re.js",
-      "_descriptionHtml-CGr5v5yi.js",
-      "_arrow-left-B5zBXL4o.js",
-      "_ExampleImportDialog-C1Ey_WHM.js"
-    ],
-    "css": [
-      "assets/ModelDetailSheet-BcCs0hVW.css"
-    ]
-  },
-  "_PopoverContentImpl-aHsANhnA.js": {
-    "file": "assets/PopoverContentImpl-aHsANhnA.js",
+  "_PopoverContentImpl-CVUx-uvd.js": {
+    "file": "assets/PopoverContentImpl-CVUx-uvd.js",
     "name": "PopoverContentImpl",
     "imports": [
       "index.html"
     ]
   },
-  "_arrow-left-B5zBXL4o.js": {
-    "file": "assets/arrow-left-B5zBXL4o.js",
+  "_arrow-left-CkPQ4TXq.js": {
+    "file": "assets/arrow-left-CkPQ4TXq.js",
     "name": "arrow-left",
     "imports": [
       "index.html"
     ]
   },
-  "_arrow-right-C5QJOYnH.js": {
-    "file": "assets/arrow-right-C5QJOYnH.js",
+  "_arrow-right-__XbJ6b0.js": {
+    "file": "assets/arrow-right-__XbJ6b0.js",
     "name": "arrow-right",
     "imports": [
       "index.html"
     ]
   },
-  "_batchSummaryShared-BL3h0mK8.js": {
-    "file": "assets/batchSummaryShared-BL3h0mK8.js",
+  "_batchSummaryShared-DXhqZtO_.js": {
+    "file": "assets/batchSummaryShared-DXhqZtO_.js",
     "name": "batchSummaryShared",
     "imports": [
       "index.html"
@@ -64,42 +160,42 @@
     "file": "assets/descriptionHtml-CGr5v5yi.js",
     "name": "descriptionHtml"
   },
-  "_film-2tHljuRy.js": {
-    "file": "assets/film-2tHljuRy.js",
+  "_film-BgPst74i.js": {
+    "file": "assets/film-BgPst74i.js",
     "name": "film",
     "imports": [
       "index.html"
     ]
   },
-  "_plus-Cwte60re.js": {
-    "file": "assets/plus-Cwte60re.js",
+  "_plus-Dbx9f65C.js": {
+    "file": "assets/plus-Dbx9f65C.js",
     "name": "plus",
     "imports": [
       "index.html"
     ]
   },
-  "_puzzle-C5_BtVeg.js": {
-    "file": "assets/puzzle-C5_BtVeg.js",
+  "_puzzle-rFslqm4e.js": {
+    "file": "assets/puzzle-rFslqm4e.js",
     "name": "puzzle",
     "imports": [
       "index.html"
     ]
   },
-  "_recipeImportController-BL0nvdSP.js": {
-    "file": "assets/recipeImportController-BL0nvdSP.js",
+  "_recipeImportController-Dzm0CVSd.js": {
+    "file": "assets/recipeImportController-Dzm0CVSd.js",
     "name": "recipeImportController",
     "imports": [
       "index.html"
     ]
   },
   "index.html": {
-    "file": "assets/index-Bt2oFEsS.js",
+    "file": "assets/index-DqqLdYa1.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
     "dynamicImports": [
-      "node_modules/reka-ui/dist/PopoverContentModal.js",
-      "node_modules/reka-ui/dist/PopoverContentNonModal.js",
+      "../../ComfyUI-Lora-Manager/webui/node_modules/reka-ui/dist/PopoverContentModal.js",
+      "../../ComfyUI-Lora-Manager/webui/node_modules/reka-ui/dist/PopoverContentNonModal.js",
       "src/features/library/components/DeleteFolderDialog.vue",
       "src/features/download/components/DownloadWizard.vue",
       "src/features/download/components/DownloadBatchSummaryDialog.vue",
@@ -109,6 +205,7 @@
       "src/components/AppSettingsDialog.vue",
       "src/components/settings/HelpDialog.vue",
       "src/components/settings/DoctorPanelDialog.vue",
+      "src/components/LogsDialog.vue",
       "src/components/settings/AppUpdateDialog.vue",
       "src/components/support/SupportDialog.vue",
       "src/components/support/ExtensionDialog.vue",
@@ -118,14 +215,14 @@
       "src/features/library/components/BulkTagsDialog.vue",
       "src/features/library/components/MoveModelDialog.vue",
       "src/features/library/components/AutoOrganizeDialog.vue",
-      "_ModelDetailSheet-C0-wKK5k.js",
+      "_ModelDetailSheet-BAX6INbR.js",
       "src/features/recipes/components/RecipeDetailSheet.vue",
       "src/features/duplicates/components/DuplicatesWorkspace.vue",
-      "_ExampleImportDialog-C1Ey_WHM.js",
+      "_ExampleImportDialog-CZeSIZF6.js",
       "src/features/statistics/StatsView.vue"
     ],
     "css": [
-      "assets/index-PONOtTDG.css"
+      "assets/index-WCzxExz0.css"
     ],
     "assets": [
       "assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2",
@@ -149,114 +246,27 @@
       "assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2"
     ]
   },
-  "node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-italic.woff2": {
-    "file": "assets/inter-cyrillic-ext-wght-italic-BS-NB6BZ.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-italic.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-normal.woff2": {
-    "file": "assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-italic.woff2": {
-    "file": "assets/inter-cyrillic-wght-italic-Bf-QbpHw.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-italic.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2": {
-    "file": "assets/inter-cyrillic-wght-normal-2agz58b6.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-italic.woff2": {
-    "file": "assets/inter-greek-ext-wght-italic-CVfm3G83.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-italic.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-normal.woff2": {
-    "file": "assets/inter-greek-ext-wght-normal-B3KD7d9_.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-greek-wght-italic.woff2": {
-    "file": "assets/inter-greek-wght-italic-B4skxgRc.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-greek-wght-italic.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-greek-wght-normal.woff2": {
-    "file": "assets/inter-greek-wght-normal-Cya7PFu9.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-greek-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-italic.woff2": {
-    "file": "assets/inter-latin-ext-wght-italic-DXRc8EdG.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-italic.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2": {
-    "file": "assets/inter-latin-ext-wght-normal-D1UEuuI2.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2": {
-    "file": "assets/inter-latin-wght-italic-DQ8weT7a.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2": {
-    "file": "assets/inter-latin-wght-normal-B-_oQOMI.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-italic.woff2": {
-    "file": "assets/inter-vietnamese-wght-italic-DFmbjeOO.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-italic.woff2"
-  },
-  "node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2": {
-    "file": "assets/inter-vietnamese-wght-normal-DhWuCktV.woff2",
-    "src": "node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-wght-normal.woff2": {
-    "file": "assets/jetbrains-mono-cyrillic-wght-normal-D73BlboJ.woff2",
-    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-greek-wght-normal.woff2": {
-    "file": "assets/jetbrains-mono-greek-wght-normal-Bw9x6K1M.woff2",
-    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-greek-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2": {
-    "file": "assets/jetbrains-mono-latin-ext-wght-normal-DBQx-q_a.woff2",
-    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2": {
-    "file": "assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2",
-    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2"
-  },
-  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2": {
-    "file": "assets/jetbrains-mono-vietnamese-wght-normal-Bt-aOZkq.woff2",
-    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2"
-  },
-  "node_modules/reka-ui/dist/PopoverContentModal.js": {
-    "file": "assets/PopoverContentModal-DRvvOwQw.js",
-    "name": "PopoverContentModal",
-    "src": "node_modules/reka-ui/dist/PopoverContentModal.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "index.html",
-      "_PopoverContentImpl-aHsANhnA.js"
-    ]
-  },
-  "node_modules/reka-ui/dist/PopoverContentNonModal.js": {
-    "file": "assets/PopoverContentNonModal-0dqPNkaN.js",
-    "name": "PopoverContentNonModal",
-    "src": "node_modules/reka-ui/dist/PopoverContentNonModal.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "index.html",
-      "_PopoverContentImpl-aHsANhnA.js"
-    ]
-  },
   "src/components/AppSettingsDialog.vue": {
-    "file": "assets/AppSettingsDialog-C-KRtnBI.js",
+    "file": "assets/AppSettingsDialog-CY44d2ij.js",
     "name": "AppSettingsDialog",
     "src": "src/components/AppSettingsDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_puzzle-C5_BtVeg.js"
+      "_puzzle-rFslqm4e.js"
+    ]
+  },
+  "src/components/LogsDialog.vue": {
+    "file": "assets/LogsDialog-B-mDo-K-.js",
+    "name": "LogsDialog",
+    "src": "src/components/LogsDialog.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
     ]
   },
   "src/components/settings/AppUpdateDialog.vue": {
-    "file": "assets/AppUpdateDialog-C8XO3vsk.js",
+    "file": "assets/AppUpdateDialog-BCvIGReP.js",
     "name": "AppUpdateDialog",
     "src": "src/components/settings/AppUpdateDialog.vue",
     "isDynamicEntry": true,
@@ -266,7 +276,7 @@
     ]
   },
   "src/components/settings/DoctorPanelDialog.vue": {
-    "file": "assets/DoctorPanelDialog-CevCXbTW.js",
+    "file": "assets/DoctorPanelDialog-CiGCk1S9.js",
     "name": "DoctorPanelDialog",
     "src": "src/components/settings/DoctorPanelDialog.vue",
     "isDynamicEntry": true,
@@ -275,7 +285,7 @@
     ]
   },
   "src/components/settings/HelpDialog.vue": {
-    "file": "assets/HelpDialog-CirEB7ZI.js",
+    "file": "assets/HelpDialog-BR0IHN8o.js",
     "name": "HelpDialog",
     "src": "src/components/settings/HelpDialog.vue",
     "isDynamicEntry": true,
@@ -284,61 +294,61 @@
     ]
   },
   "src/components/support/ExtensionDialog.vue": {
-    "file": "assets/ExtensionDialog-DZTT47M8.js",
+    "file": "assets/ExtensionDialog-gf5zPWSF.js",
     "name": "ExtensionDialog",
     "src": "src/components/support/ExtensionDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_puzzle-C5_BtVeg.js"
+      "_puzzle-rFslqm4e.js"
     ]
   },
   "src/components/support/SupportDialog.vue": {
-    "file": "assets/SupportDialog-DKiA64f1.js",
+    "file": "assets/SupportDialog-ConGAHBK.js",
     "name": "SupportDialog",
     "src": "src/components/support/SupportDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_arrow-right-C5QJOYnH.js",
-      "_puzzle-C5_BtVeg.js"
+      "_arrow-right-__XbJ6b0.js",
+      "_puzzle-rFslqm4e.js"
     ],
     "css": [
       "assets/SupportDialog-DpHg3h9s.css"
     ]
   },
   "src/features/download/components/DownloadBatchSummaryDialog.vue": {
-    "file": "assets/DownloadBatchSummaryDialog-FGHNZXgY.js",
+    "file": "assets/DownloadBatchSummaryDialog-DnTpWv9q.js",
     "name": "DownloadBatchSummaryDialog",
     "src": "src/features/download/components/DownloadBatchSummaryDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_batchSummaryShared-BL3h0mK8.js"
+      "_batchSummaryShared-DXhqZtO_.js"
     ]
   },
   "src/features/download/components/DownloadWizard.vue": {
-    "file": "assets/DownloadWizard-DvckGWt4.js",
+    "file": "assets/DownloadWizard-CSB612Yl.js",
     "name": "DownloadWizard",
     "src": "src/features/download/components/DownloadWizard.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_FolderTree-DUgNQLzJ.js"
+      "_FolderTree-Bn3ZucsQ.js"
     ]
   },
   "src/features/duplicates/components/DuplicatesWorkspace.vue": {
-    "file": "assets/DuplicatesWorkspace-Dnxy8Uf9.js",
+    "file": "assets/DuplicatesWorkspace-BOqsd7pz.js",
     "name": "DuplicatesWorkspace",
     "src": "src/features/duplicates/components/DuplicatesWorkspace.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_arrow-left-B5zBXL4o.js"
+      "_arrow-left-CkPQ4TXq.js"
     ]
   },
   "src/features/library/components/AgentEnrichSetupDialog.vue": {
-    "file": "assets/AgentEnrichSetupDialog-CJFv_6Qd.js",
+    "file": "assets/AgentEnrichSetupDialog-B8DLNiuU.js",
     "name": "AgentEnrichSetupDialog",
     "src": "src/features/library/components/AgentEnrichSetupDialog.vue",
     "isDynamicEntry": true,
@@ -347,7 +357,7 @@
     ]
   },
   "src/features/library/components/AutoOrganizeDialog.vue": {
-    "file": "assets/AutoOrganizeDialog-Ck0sE5F5.js",
+    "file": "assets/AutoOrganizeDialog-B5q_eI6p.js",
     "name": "AutoOrganizeDialog",
     "src": "src/features/library/components/AutoOrganizeDialog.vue",
     "isDynamicEntry": true,
@@ -356,7 +366,7 @@
     ]
   },
   "src/features/library/components/BulkTagsDialog.vue": {
-    "file": "assets/BulkTagsDialog-C0rbLdZy.js",
+    "file": "assets/BulkTagsDialog-Tru259py.js",
     "name": "BulkTagsDialog",
     "src": "src/features/library/components/BulkTagsDialog.vue",
     "isDynamicEntry": true,
@@ -365,7 +375,7 @@
     ]
   },
   "src/features/library/components/DeleteFolderDialog.vue": {
-    "file": "assets/DeleteFolderDialog-HG6vxbQi.js",
+    "file": "assets/DeleteFolderDialog-lzy3Ngqg.js",
     "name": "DeleteFolderDialog",
     "src": "src/features/library/components/DeleteFolderDialog.vue",
     "isDynamicEntry": true,
@@ -374,7 +384,7 @@
     ]
   },
   "src/features/library/components/FilenameTemplateDialog.vue": {
-    "file": "assets/FilenameTemplateDialog-CaR4Q66i.js",
+    "file": "assets/FilenameTemplateDialog-CmsB-0C0.js",
     "name": "FilenameTemplateDialog",
     "src": "src/features/library/components/FilenameTemplateDialog.vue",
     "isDynamicEntry": true,
@@ -383,7 +393,7 @@
     ]
   },
   "src/features/library/components/FilterInspector.vue": {
-    "file": "assets/FilterInspector-Bys6YqWa.js",
+    "file": "assets/FilterInspector-GNyp7Nd8.js",
     "name": "FilterInspector",
     "src": "src/features/library/components/FilterInspector.vue",
     "isDynamicEntry": true,
@@ -392,7 +402,7 @@
     ]
   },
   "src/features/library/components/MetadataFetchSummaryModal.vue": {
-    "file": "assets/MetadataFetchSummaryModal-oX9jpMjb.js",
+    "file": "assets/MetadataFetchSummaryModal-C5LtIZHc.js",
     "name": "MetadataFetchSummaryModal",
     "src": "src/features/library/components/MetadataFetchSummaryModal.vue",
     "isDynamicEntry": true,
@@ -401,58 +411,58 @@
     ]
   },
   "src/features/library/components/MoveModelDialog.vue": {
-    "file": "assets/MoveModelDialog-CqLB7EpL.js",
+    "file": "assets/MoveModelDialog-CmIyBjO6.js",
     "name": "MoveModelDialog",
     "src": "src/features/library/components/MoveModelDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_FolderTree-DUgNQLzJ.js"
+      "_FolderTree-Bn3ZucsQ.js"
     ]
   },
   "src/features/recipes/components/RecipeDetailSheet.vue": {
-    "file": "assets/RecipeDetailSheet-DPZDR1ct.js",
+    "file": "assets/RecipeDetailSheet-BxFkAbcH.js",
     "name": "RecipeDetailSheet",
     "src": "src/features/recipes/components/RecipeDetailSheet.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_ModelDetailSheet-C0-wKK5k.js",
-      "_plus-Cwte60re.js"
+      "_ModelDetailSheet-BAX6INbR.js",
+      "_plus-Dbx9f65C.js"
     ]
   },
   "src/features/recipes/components/RecipeImportSummaryDialog.vue": {
-    "file": "assets/RecipeImportSummaryDialog-BHx120FP.js",
+    "file": "assets/RecipeImportSummaryDialog-Bj9miE2j.js",
     "name": "RecipeImportSummaryDialog",
     "src": "src/features/recipes/components/RecipeImportSummaryDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_batchSummaryShared-BL3h0mK8.js",
-      "_recipeImportController-BL0nvdSP.js"
+      "_batchSummaryShared-DXhqZtO_.js",
+      "_recipeImportController-Dzm0CVSd.js"
     ]
   },
   "src/features/recipes/components/RecipeImportWizard.vue": {
-    "file": "assets/RecipeImportWizard-D98rBPAO.js",
+    "file": "assets/RecipeImportWizard-DcAxwK8Y.js",
     "name": "RecipeImportWizard",
     "src": "src/features/recipes/components/RecipeImportWizard.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_film-2tHljuRy.js",
-      "_plus-Cwte60re.js",
-      "_FolderTree-DUgNQLzJ.js",
-      "_recipeImportController-BL0nvdSP.js"
+      "_film-BgPst74i.js",
+      "_plus-Dbx9f65C.js",
+      "_FolderTree-Bn3ZucsQ.js",
+      "_recipeImportController-Dzm0CVSd.js"
     ]
   },
   "src/features/statistics/StatsView.vue": {
-    "file": "assets/StatsView-C5E1jQxM.js",
+    "file": "assets/StatsView-VeApfOdm.js",
     "name": "StatsView",
     "src": "src/features/statistics/StatsView.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_arrow-right-C5QJOYnH.js"
+      "_arrow-right-__XbJ6b0.js"
     ],
     "css": [
       "assets/StatsView-C0qXIKYS.css"
