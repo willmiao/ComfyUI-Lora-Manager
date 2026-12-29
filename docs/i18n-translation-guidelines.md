@@ -1032,6 +1032,19 @@ The two scope strings slot into the progress sentence `Applying filename templat
 (`toast.loras.filenameTemplateScopedSuccess`) deliberately carries only `{count}` so the
 scope never needs a second grammatical case.
 
+### Logs viewer (`webui.logs.*`)
+
+Runtime log viewer opened from the Studio Console brand menu. Log severity names in
+level filters stay compact and recognizable; `LoRA Manager` is never translated (R3).
+
+| Term | Rendering (maintained locales) |
+|---|---|
+| logs (title) | zh-CN 日志 · zh-TW 日誌 · ja ログ · ko 로그 · fr Journaux · de Protokolle · es Registros · ru Журналы |
+| log level | zh-CN 日志级别 · zh-TW 日誌層級 · ja ログレベル · ko 로그 레벨 · fr niveau de journal · de Protokollstufe · es nivel de registro · ru уровень журнала |
+| auto-scroll | zh-CN 自动滚动 · zh-TW 自動捲動 · ja 自動スクロール · ko 자동 스크롤 · fr Défilement auto · de Auto-Scroll · es Auto-desplazar · ru Автопрокрутка |
+| log buffer | zh-CN 日志缓冲区 · zh-TW 日誌緩衝區 · ja ログバッファ · ko 로그 버퍼 · fr tampon de journal · de Protokollspeicher / Puffer · es búfer de registros · ru буфер журнала |
+| live / paused | zh-CN 实时 / 已暂停 · zh-TW 即時 / 已暫停 · ja ライブ / 一時停止中 · ko 실시간 / 일시 중지됨 · fr En direct / En pause · de Live / Pausiert · es En vivo / En pausa · ru В реальном времени / Приостановлено |
+
 ### Chip reordering (model tags / trigger words)
 
 Model tags and trigger-word chips share a single reorder affordance (drag the chip, or its
