@@ -128,6 +128,7 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
   )
 
   function measureLayout() {
+    syncFirstCardObservation()
     const scroll = options.scrollEl.value
     const vh = scroll?.clientHeight ?? 0
     viewportHeightPx.value = vh > 0 ? vh : 2400 // jsdom fallback
@@ -160,6 +161,9 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
   }
 
   let resizeObserver: ResizeObserver | null = null
+  let spacerMutationObserver: MutationObserver | null = null
+  let observedSpacerEl: HTMLElement | null = null
+  let observedFirstCard: HTMLElement | null = null
   let measureQueued = false
   function scheduleMeasure() {
     if (measureQueued) return
@@ -168,6 +172,28 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
       measureQueued = false
       measureLayout()
     })
+  }
+
+  function syncFirstCardObservation(): boolean {
+    const spacer = options.spacerEl.value
+    const firstCard = spacer?.querySelector<HTMLElement>('[data-testid="model-card"]') ?? null
+    if (firstCard === observedFirstCard) return false
+    if (observedFirstCard) resizeObserver?.unobserve(observedFirstCard)
+    observedFirstCard = firstCard
+    if (observedFirstCard) resizeObserver?.observe(observedFirstCard)
+    return true
+  }
+
+  function bindSpacer(spacer: HTMLElement | null): void {
+    if (observedSpacerEl !== spacer) {
+      spacerMutationObserver?.disconnect()
+      observedSpacerEl = spacer
+      if (spacer && spacerMutationObserver) {
+        spacerMutationObserver.observe(spacer, { childList: true, subtree: true })
+      }
+    }
+    syncFirstCardObservation()
+    scheduleMeasure()
   }
 
   const onScroll = () => {
@@ -184,15 +210,24 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
 
   onMounted(() => {
     if (options.scrollEl.value) domScrollPx.value = options.scrollEl.value.scrollTop
-    measureLayout()
     const el = options.scrollEl.value
     if (el) {
       el.addEventListener('scroll', onScroll, { passive: true })
-      if (typeof ResizeObserver !== 'undefined') {
-        resizeObserver = new ResizeObserver(() => measureLayout())
-        resizeObserver.observe(el)
-      }
     }
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => measureLayout())
+      if (el) resizeObserver.observe(el)
+    }
+    if (typeof MutationObserver !== 'undefined') {
+      // The grid lives behind a v-else branch and initially renders skeletons.
+      // When page 1 arrives after a prefetched page already supplied `total`,
+      // neither total nor columns changes as skeletons swap to real cards.
+      spacerMutationObserver = new MutationObserver(() => {
+        if (syncFirstCardObservation()) scheduleMeasure()
+      })
+    }
+    measureLayout()
+    bindSpacer(options.spacerEl.value)
     window.addEventListener('resize', onWindowResize, { passive: true })
     scheduleMeasure()
   })
@@ -201,9 +236,21 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
     const el = options.scrollEl.value
     if (el) el.removeEventListener('scroll', onScroll)
     window.removeEventListener('resize', onWindowResize)
+    spacerMutationObserver?.disconnect()
+    spacerMutationObserver = null
+    observedSpacerEl = null
+    observedFirstCard = null
     resizeObserver?.disconnect()
     resizeObserver = null
   })
+
+  watch(
+    () => options.spacerEl.value,
+    (spacer) => {
+      bindSpacer(spacer)
+    },
+    { flush: 'post' },
+  )
 
   watch([columnsCount, () => options.total.value], scheduleMeasure, { flush: 'post' })
 
