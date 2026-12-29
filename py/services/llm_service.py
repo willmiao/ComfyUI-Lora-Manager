@@ -255,7 +255,7 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         "api_base": "https://opencode.ai/zen/go/v1",
         "requires_key": True,
     },
-    # "custom" is handled specially (no preset api_base, requires user input)
+    "custom": {"name": "Custom", "api_base": "", "requires_key": False},
 }
 
 # Legacy lookup derived from PROVIDER_PRESETS for backward compat.
