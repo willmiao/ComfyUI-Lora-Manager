@@ -167,27 +167,31 @@ class TestLLMServiceConfiguration:
         with pytest.raises(LLMNotConfiguredError):
             service._ensure_configured()
 
-    def test_not_configured_custom_without_api_base(self):
+    @pytest.mark.parametrize("api_key", ["sk-test", ""])
+    def test_not_configured_custom_without_api_base(self, api_key):
         settings = MockSettings(
             llm_enabled=True, llm_provider="custom",
-            llm_api_key="sk-test", llm_api_base="", llm_model="gpt-4o",
+            llm_api_key=api_key, llm_api_base="", llm_model="gpt-4o",
         )
         service = LLMService(settings)
         assert service.is_configured() is False
 
-    def test_custom_configured_with_api_base(self):
+    @pytest.mark.parametrize("api_key", ["sk-test", ""])
+    def test_custom_configured_with_api_base(self, api_key):
         settings = MockSettings(
             llm_enabled=True, llm_provider="custom",
-            llm_api_key="sk-test",
+            llm_api_key=api_key,
             llm_api_base="https://my.api.com/v1", llm_model="gpt-4o",
         )
         service = LLMService(settings)
         assert service.is_configured() is True
+        service._ensure_configured()
 
-    def test_ensure_configured_raises_custom_without_api_base(self):
+    @pytest.mark.parametrize("api_key", ["sk-test", ""])
+    def test_ensure_configured_raises_custom_without_api_base(self, api_key):
         settings = MockSettings(
             llm_enabled=True, llm_provider="custom",
-            llm_api_key="sk-test", llm_api_base="", llm_model="gpt-4o",
+            llm_api_key=api_key, llm_api_base="", llm_model="gpt-4o",
         )
         service = LLMService(settings)
         with pytest.raises(LLMNotConfiguredError, match="API base URL"):
@@ -215,6 +219,22 @@ class TestLLMServiceChatCompletion:
         assert result["content"] == "Hello!"
         assert result["usage"]["total_tokens"] == 10
         assert result["model"] == "gpt-4o-mini"
+
+    @pytest.mark.asyncio
+    async def test_chat_completion_custom_without_api_key(self):
+        service = LLMService(MockSettings(
+            llm_enabled=True, llm_provider="custom", llm_api_key="",
+            llm_api_base="http://localhost:8000/v1", llm_model="local-model",
+        ))
+        mock_session = MockSession(MockResponse(200, json_data={
+            "choices": [{"message": {"content": "Hello!"}}],
+        }))
+
+        with mock.patch("aiohttp.ClientSession", return_value=mock_session):
+            await service.chat_completion(messages=[])
+
+        assert mock_session.last_url == "http://localhost:8000/v1/chat/completions"
+        assert "Authorization" not in mock_session.last_headers
 
     @pytest.mark.asyncio
     async def test_chat_completion_uses_resolved_proxy(self, llm_service, monkeypatch):
