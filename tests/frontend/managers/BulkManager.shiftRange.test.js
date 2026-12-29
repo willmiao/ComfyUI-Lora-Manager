@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, afterEach, expect } from 'vitest';
+import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import { state } from '../../../static/js/state/index.js';
 import { MODEL_TYPES } from '../../../static/js/api/apiConfig.js';
 import { eventManager } from '../../../static/js/utils/EventManager.js';
@@ -171,17 +171,22 @@ describe('BulkManager shift+click range selection', () => {
     expect(state.selectedModels.size).toBe(0);
   });
 
-  it('toggles between selecting all filtered items and clearing without leaving bulk mode', () => {
+  it('toggles between selecting all filtered items and clearing without leaving bulk mode', async () => {
     attachFakeScroller(['/models/a', '/models/b', '/models/c']);
+    const fetchSpy = vi.spyOn(bulk, 'fetchAllMatchingPaths').mockResolvedValue({
+      paths: ['/models/a', '/models/b', '/models/c'],
+      total: 3,
+    });
     bulk.syncSelectAllButton();
 
-    bulk.toggleSelectAllVisibleModels();
+    await bulk.toggleSelectAllVisibleModels();
 
     expect([...state.selectedModels].sort()).toEqual(['/models/a', '/models/b', '/models/c']);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(bulk.selectAllBtn.getAttribute('aria-pressed')).toBe('true');
     expect(bulk.selectAllBtn.querySelector('[data-select-all-label]').textContent).toBe('Deselect all');
 
-    bulk.toggleSelectAllVisibleModels();
+    await bulk.toggleSelectAllVisibleModels();
 
     expect(state.selectedModels.size).toBe(0);
     expect(state.bulkMode).toBe(true);
@@ -189,15 +194,53 @@ describe('BulkManager shift+click range selection', () => {
     expect(bulk.selectAllBtn.querySelector('[data-select-all-label]').textContent).toBe('Select all');
   });
 
-  it('completes a partial selection and hides the button outside bulk mode', () => {
+  it('completes a partial selection and hides the button outside bulk mode', async () => {
     attachFakeScroller(['/models/a', '/models/b']);
+    vi.spyOn(bulk, 'fetchAllMatchingPaths').mockResolvedValue({
+      paths: ['/models/a', '/models/b'],
+      total: 2,
+    });
     const cardA = createCard('/models/a');
     bulk.toggleCardSelection(cardA);
 
-    bulk.toggleSelectAllVisibleModels();
+    await bulk.toggleSelectAllVisibleModels();
     expect(state.selectedModels.size).toBe(2);
 
     bulk.toggleBulkMode();
     expect(bulk.selectAllBtn.closest('.control-group').classList.contains('hidden')).toBe(true);
+  });
+
+  it('select all includes matching paths beyond the loaded scroller window', async () => {
+    attachFakeScroller(['/models/a', '/models/b']);
+    vi.spyOn(bulk, 'fetchAllMatchingPaths').mockResolvedValue({
+      paths: ['/models/a', '/models/b', '/models/c', '/models/d'],
+      total: 4,
+    });
+
+    await bulk.selectAllVisibleModels();
+
+    expect([...state.selectedModels].sort()).toEqual([
+      '/models/a',
+      '/models/b',
+      '/models/c',
+      '/models/d',
+    ]);
+    expect(state.loraMetadataCache.get('/models/a')?.fileName).toBe('a');
+    expect(state.loraMetadataCache.has('/models/c')).toBe(false);
+
+    const itemsSpy = vi.spyOn(bulk, 'fetchAllMatchingItems').mockResolvedValue([
+      {
+        file_path: '/models/c',
+        file_name: 'c',
+        folder: '',
+        usage_tips: '{}',
+        model_name: 'C',
+      },
+    ]);
+    const hydrated = await bulk.hydrateSelectionItems();
+    expect(hydrated.has('/models/a')).toBe(true);
+    expect(hydrated.has('/models/c')).toBe(true);
+    expect(state.loraMetadataCache.get('/models/c')?.fileName).toBe('c');
+    expect(itemsSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -346,6 +346,7 @@ class LLMService:
 
     def __init__(self, settings_service) -> None:
         self._settings = settings_service
+        self._no_temperature_models: set[tuple[str, str]] = set()
 
     # ------------------------------------------------------------------
     # Singleton access
@@ -468,7 +469,7 @@ class LLMService:
         *,
         messages: List[Dict[str, str]],
         model: Optional[str] = None,
-        temperature: float = 0.3,
+        temperature: Optional[float] = 0.3,
         response_format: Optional[Dict[str, Any]] = None,
         max_tokens: Optional[int] = None,
         retry_on_rate_limit: bool = True,
@@ -478,7 +479,7 @@ class LLMService:
         Args:
             messages: OpenAI-format message list
             model: Override the configured model name
-            temperature: Sampling temperature
+            temperature: Sampling temperature (None to omit it)
             response_format: Optional ``{"type": "json_object"}`` for structured output
             max_tokens: Optional max output tokens
             retry_on_rate_limit: Retry once after a 429 with backoff
@@ -528,7 +529,6 @@ class LLMService:
                 # on thinking alone and leave content empty.
                 "think": False,
                 "options": {
-                    "temperature": temperature,
                     # 8K context is sufficient for metadata enrichment
                     # (prompt ~2-5K, output ~0.2-1K tokens).  The old 32K
                     # value was excessive for this use case and increased
@@ -536,16 +536,20 @@ class LLMService:
                     "num_ctx": 8192,
                 },
             }
+            if temperature is not None:
+                payload["options"]["temperature"] = temperature
             if response_format is not None:
                 payload["format"] = "json"
             if max_tokens is not None:
                 payload["options"]["num_predict"] = max_tokens
         else:
+            model_key = (api_base, model_name)
             payload = {
                 "model": model_name,
                 "messages": messages,
-                "temperature": temperature,
             }
+            if temperature is not None and model_key not in self._no_temperature_models:
+                payload["temperature"] = temperature
             if response_format is not None:
                 payload["response_format"] = response_format
             if max_tokens is not None:
@@ -565,6 +569,7 @@ class LLMService:
 
         attempt = 0
         max_attempts = 2 if retry_on_rate_limit else 1
+        temperature_retried = False
         while attempt < max_attempts:
             attempt += 1
             try:
@@ -598,12 +603,36 @@ class LLMService:
 
                         if resp.status != 200:
                             body = await resp.text()
+                            if (
+                                resp.status == 400
+                                and not is_ollama
+                                and not temperature_retried
+                                and "temperature" in payload
+                                and "temperature" in body.lower()
+                            ):
+                                temperature_retried = True
+                                payload = {
+                                    k: v
+                                    for k, v in payload.items()
+                                    if k != "temperature"
+                                }
+                                attempt -= 1
+                                logger.info(
+                                    "Provider rejected temperature for %s; retrying without it. Error: %s",
+                                    model_name,
+                                    body[:300],
+                                )
+                                continue
                             raise LLMResponseError(
                                 f"LLM API returned HTTP {resp.status}: "
                                 f"{body[:500]}"
                             )
 
                         data = await resp.json()
+                        if temperature_retried:
+                            # Only remember the preference once omitting the
+                            # parameter has actually produced a valid response.
+                            self._no_temperature_models.add((api_base, model_name))
 
             except aiohttp.ClientError as exc:
                 raise LLMResponseError(f"Network error calling LLM API: {exc}") from exc
@@ -652,7 +681,7 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
         model: Optional[str] = None,
-        temperature: float = 0.3,
+        temperature: Optional[float] = 0.3,
         max_tokens: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Call the LLM with ``response_format=json_object`` and return parsed JSON.
@@ -669,7 +698,7 @@ class LLMService:
             system_prompt: System-level instructions
             user_prompt: User-level query
             model: Override the configured model name
-            temperature: Sampling temperature
+            temperature: Sampling temperature (None to omit it)
             max_tokens: Optional max output tokens
 
         Returns:

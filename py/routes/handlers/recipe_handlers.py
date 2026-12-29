@@ -119,6 +119,7 @@ class RecipeHandlerSet:
         return {
             "render_page": self.page_view.render_page,
             "list_recipes": self.listing.list_recipes,
+            "list_recipe_paths": self.listing.list_recipe_paths,
             "get_recipe": self.listing.get_recipe,
             "import_remote_recipe": self.management.import_remote_recipe,
             "analyze_uploaded_image": self.analysis.analyze_uploaded_image,
@@ -266,78 +267,8 @@ class RecipeListingHandler:
             if recipe_scanner is None:
                 raise RuntimeError("Recipe scanner unavailable")
 
-            page = int(request.query.get("page", "1"))
-            page_size = int(request.query.get("page_size", "20"))
-            sort_by = request.query.get("sort_by", "date")
-            search = request.query.get("search")
-            folder = request.query.get("folder")
-            recursive = request.query.get("recursive", "true").lower() == "true"
-
-            search_options = {
-                "title": request.query.get("search_title", "true").lower() == "true",
-                "tags": request.query.get("search_tags", "true").lower() == "true",
-                "lora_name": request.query.get("search_lora_name", "true").lower()
-                == "true",
-                "lora_model": request.query.get("search_lora_model", "true").lower()
-                == "true",
-                "prompt": request.query.get("search_prompt", "true").lower() == "true",
-            }
-
-            filters: Dict[str, Any] = {}
-            base_models = request.query.get("base_models")
-            if base_models:
-                filters["base_model"] = base_models.split(",")
-
-            if request.query.get("favorite", "false").lower() == "true":
-                filters["favorite"] = True
-
-            tag_filters: Dict[str, str] = {}
-            legacy_tags = request.query.get("tags")
-            if legacy_tags:
-                for tag in legacy_tags.split(","):
-                    tag = tag.strip()
-                    if tag:
-                        tag_filters[tag] = "include"
-
-            include_tags = request.query.getall("tag_include", [])
-            for tag in include_tags:
-                if tag:
-                    tag_filters[tag] = "include"
-
-            exclude_tags = request.query.getall("tag_exclude", [])
-            for tag in exclude_tags:
-                if tag:
-                    tag_filters[tag] = "exclude"
-
-            if tag_filters:
-                filters["tags"] = tag_filters
-
-            lora_availability = {
-                status.strip()
-                for status in request.query.get("lora_availability", "").split(",")
-                if status.strip() in ("ready", "missing", "deleted")
-            }
-            if lora_availability:
-                filters["lora_availability"] = lora_availability
-
-            if request.query.get("has_workflow", "").lower() == "true":
-                filters["has_workflow"] = True
-
-            lora_hash = request.query.get("lora_hash")
-            checkpoint_hash = request.query.get("checkpoint_hash")
-
-            result = await recipe_scanner.get_paginated_data(
-                page=page,
-                page_size=page_size,
-                sort_by=sort_by,
-                search=search,
-                filters=filters,
-                search_options=search_options,
-                lora_hash=lora_hash,
-                checkpoint_hash=checkpoint_hash,
-                folder=folder,
-                recursive=recursive,
-            )
+            params = self._parse_list_params(request)
+            result = await recipe_scanner.get_paginated_data(**params)
 
             items = result.get("items", [])
             for item in items:
@@ -373,6 +304,101 @@ class RecipeListingHandler:
         except Exception as exc:
             self._logger.error("Error retrieving recipes: %s", exc, exc_info=True)
             return web.json_response({"error": str(exc)}, status=500)
+
+    async def list_recipe_paths(self, request: web.Request) -> web.Response:
+        """Return every recipe id matching the current filters for bulk selection."""
+        try:
+            await self._ensure_dependencies_ready()
+            recipe_scanner = self._recipe_scanner_getter()
+            if recipe_scanner is None:
+                raise RuntimeError("Recipe scanner unavailable")
+
+            params = self._parse_list_params(request)
+            paths_key = request.query.get("key", "id")
+            if paths_key not in ("id", "file_path"):
+                paths_key = "id"
+            result = await recipe_scanner.get_paginated_data(
+                **params, paths_only=True, paths_key=paths_key
+            )
+            paths = result.get("paths", [])
+            return web.json_response({"paths": paths, "total": len(paths)})
+        except Exception as exc:
+            self._logger.error("Error retrieving recipe paths: %s", exc, exc_info=True)
+            return web.json_response({"error": str(exc)}, status=500)
+
+    def _parse_list_params(self, request: web.Request) -> Dict[str, Any]:
+        page = int(request.query.get("page", "1"))
+        page_size = int(request.query.get("page_size", "20"))
+        sort_by = request.query.get("sort_by", "date")
+        search = request.query.get("search")
+        folder = request.query.get("folder")
+        recursive = request.query.get("recursive", "true").lower() == "true"
+
+        search_options = {
+            "title": request.query.get("search_title", "true").lower() == "true",
+            "tags": request.query.get("search_tags", "true").lower() == "true",
+            "lora_name": request.query.get("search_lora_name", "true").lower()
+            == "true",
+            "lora_model": request.query.get("search_lora_model", "true").lower()
+            == "true",
+            "prompt": request.query.get("search_prompt", "true").lower() == "true",
+        }
+
+        filters: Dict[str, Any] = {}
+        base_models = request.query.get("base_models")
+        if base_models:
+            filters["base_model"] = base_models.split(",")
+
+        if request.query.get("favorite", "false").lower() == "true":
+            filters["favorite"] = True
+
+        tag_filters: Dict[str, str] = {}
+        legacy_tags = request.query.get("tags")
+        if legacy_tags:
+            for tag in legacy_tags.split(","):
+                tag = tag.strip()
+                if tag:
+                    tag_filters[tag] = "include"
+
+        include_tags = request.query.getall("tag_include", [])
+        for tag in include_tags:
+            if tag:
+                tag_filters[tag] = "include"
+
+        exclude_tags = request.query.getall("tag_exclude", [])
+        for tag in exclude_tags:
+            if tag:
+                tag_filters[tag] = "exclude"
+
+        if tag_filters:
+            filters["tags"] = tag_filters
+
+        lora_availability = {
+            status.strip()
+            for status in request.query.get("lora_availability", "").split(",")
+            if status.strip() in ("ready", "missing", "deleted")
+        }
+        if lora_availability:
+            filters["lora_availability"] = lora_availability
+
+        if request.query.get("has_workflow", "").lower() == "true":
+            filters["has_workflow"] = True
+
+        lora_hash = request.query.get("lora_hash")
+        checkpoint_hash = request.query.get("checkpoint_hash")
+
+        return {
+            "page": page,
+            "page_size": page_size,
+            "sort_by": sort_by,
+            "search": search,
+            "filters": filters,
+            "search_options": search_options,
+            "lora_hash": lora_hash,
+            "checkpoint_hash": checkpoint_hash,
+            "folder": folder,
+            "recursive": recursive,
+        }
 
     # Generation-parameter fields whose text may carry the legacy Civitai
     # scrape artifact described in _repair_legacy_prompt_ellipsis.

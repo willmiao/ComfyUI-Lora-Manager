@@ -38,8 +38,10 @@ const props = withDefaults(
   defineProps<{
     total?: number
     apiPrefix?: string
+    /** Let the parent handle Escape instead of closing the panel (used by docked bulk selection). */
+    delegateEscape?: boolean
   }>(),
-  { apiPrefix: 'loras' },
+  { apiPrefix: 'loras', delegateEscape: false },
 )
 const modelApi = createModelApi(props.apiPrefix)
 const isRecipe = props.apiPrefix === 'recipes'
@@ -642,6 +644,7 @@ function onWindowKeydown(event: KeyboardEvent): void {
     const editable = targetIsContentEditable(event.target)
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || editable) return
   }
+  if (props.delegateEscape) return
   event.preventDefault()
   event.stopImmediatePropagation()
   emit('close')

@@ -16,6 +16,7 @@ import {
 } from '@/api/workflow'
 import { getWidgetNames } from '@/features/detail/genParams'
 import { loraPath } from '@/lib/model'
+import { isAbsoluteFsPath } from '@/lib/path'
 import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
 import type { CardSendKind, ModelLibraryProfile } from './modelLibraryProfile'
 
@@ -152,7 +153,7 @@ export async function resolveComfyRelativeModelPath(
   modelApi: ModelApi,
   filePath: string,
 ): Promise<string> {
-  if (!filePath || !filePath.startsWith('/')) return filePath
+  if (!filePath || !isAbsoluteFsPath(filePath)) return filePath
   const fileName = filePath.split(/[/\\]/).pop() || ''
   if (!fileName) return filePath
   const searchTerm = fileName.replace(WEIGHT_EXT_RE, '')

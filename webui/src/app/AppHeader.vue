@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
@@ -41,7 +41,7 @@ import {
   PopoverRoot,
   PopoverTrigger,
 } from 'reka-ui'
-import { t } from '@/i18n'
+import { i18nState, t } from '@/i18n'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
 import { useAppUpdateStore } from '@/stores/appUpdate'
 import { useStartupGateStore } from '@/stores/startupGate'
@@ -188,6 +188,108 @@ const filterTitle = computed(() => {
       return t('header.filter.title', {})
     default:
       return t('header.filter.titleNoun', { type: libraryPluralNoun(headerApiPrefix.value) })
+  }
+})
+
+// Collapse nav labels based on measured space instead of a fixed breakpoint so
+// enabled-module count, locale text length, font scaling and zoom all fit safely.
+const MOBILE_NAV_MEDIA = '(max-width: 920px)'
+const EXPAND_LABEL_SLACK_PX = 8
+type NavLayoutMode = 'comfortable' | 'dense' | 'compact'
+const headerEl = ref<HTMLElement | null>(null)
+const navLayoutMode = ref<NavLayoutMode>('comfortable')
+let navMeasureFrame: number | null = null
+let headerResizeObserver: ResizeObserver | null = null
+
+function measureNavTier(
+  header: HTMLElement,
+  tierClass: string,
+): { needed: number; available: number } | null {
+  const leftGroup = header.querySelector<HTMLElement>('.header-left')
+  const rightGroup = header.querySelector<HTMLElement>('.header-right')
+  if (!leftGroup || !rightGroup) return null
+  const style = getComputedStyle(header)
+  const horizontalPadding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+  const columnGap = parseFloat(style.columnGap) || 0
+  const available = header.getBoundingClientRect().width - horizontalPadding
+  if (available <= 0) return null
+
+  // Synchronous measurement restores classes before paint, so there is no flicker.
+  header.classList.add(tierClass)
+  try {
+    const needed =
+      leftGroup.getBoundingClientRect().width +
+      rightGroup.getBoundingClientRect().width +
+      columnGap
+    return { needed, available }
+  } finally {
+    header.classList.remove(tierClass)
+  }
+}
+
+function updateNavLabelMode(): void {
+  const header = headerEl.value
+  if (!header) return
+  if (window.matchMedia(MOBILE_NAV_MEDIA).matches) {
+    navLayoutMode.value = 'comfortable'
+    return
+  }
+  const comfort = measureNavTier(header, 'app-header--measure-comfortable')
+  const dense = measureNavTier(header, 'app-header--measure-dense')
+  if (!comfort || !dense) return
+
+  const mode = navLayoutMode.value
+  if (comfort.needed <= comfort.available - (mode === 'comfortable' ? 0 : EXPAND_LABEL_SLACK_PX)) {
+    navLayoutMode.value = 'comfortable'
+  } else if (dense.needed <= dense.available - (mode === 'compact' ? EXPAND_LABEL_SLACK_PX : 0)) {
+    navLayoutMode.value = 'dense'
+  } else {
+    navLayoutMode.value = 'compact'
+  }
+}
+
+function scheduleNavLabelMeasure(): void {
+  if (navMeasureFrame !== null) return
+  navMeasureFrame = window.requestAnimationFrame(() => {
+    navMeasureFrame = null
+    updateNavLabelMode()
+  })
+}
+
+watch(
+  [
+    navItems,
+    isLibrary,
+    () => route.path,
+    () => ui.duplicatesModeActive,
+    () => ui.excludedModeActive,
+    () => appUpdate.shouldShowUpdateDot,
+    headerFilterCount,
+    () => i18nState.locale,
+    () => i18nState.messages,
+  ],
+  () => {
+    void nextTick(updateNavLabelMode)
+  },
+)
+
+onMounted(() => {
+  updateNavLabelMode()
+  window.addEventListener('resize', scheduleNavLabelMeasure)
+  if (typeof ResizeObserver !== 'undefined' && headerEl.value) {
+    headerResizeObserver = new ResizeObserver(scheduleNavLabelMeasure)
+    headerResizeObserver.observe(headerEl.value)
+  }
+  void document.fonts?.ready.then(scheduleNavLabelMeasure)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', scheduleNavLabelMeasure)
+  headerResizeObserver?.disconnect()
+  headerResizeObserver = null
+  if (navMeasureFrame !== null) {
+    window.cancelAnimationFrame(navMeasureFrame)
+    navMeasureFrame = null
   }
 })
 
@@ -395,8 +497,16 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
 
 <template>
   <!-- Stacking context must sit above card badges (z-40) and touch menu (z-45) so inline header panels like TaskCenter are not overlapped. -->
-  <header class="app-header relative z-[60] flex h-[58px] flex-none items-center justify-between gap-3.5 border-b border-line bg-header px-5">
-    <div class="flex min-w-0 items-center gap-4">
+  <header
+    ref="headerEl"
+    class="app-header relative z-[60] flex h-[58px] flex-none items-center justify-between gap-3.5 border-b border-line bg-header px-5"
+    :class="{
+      'app-header--nav-dense': navLayoutMode === 'dense',
+      'app-header--nav-compact': navLayoutMode === 'compact',
+    }"
+    :data-nav-mode="navLayoutMode"
+  >
+    <div class="header-left flex min-w-0 items-center gap-4">
       <DropdownMenuRoot>
         <DropdownMenuTrigger as-child>
           <button
@@ -491,7 +601,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               @select="ui.openDoctor()"
             >
               <Stethoscope :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-              <span>{{ t('webui.settings.doctorTitle', {}, 'Doctor') }}</span>
+              <span>{{ t('webui.settings.doctorTitle', {}) }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
@@ -824,34 +934,82 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
 }
 
 .header-search {
-  width: clamp(280px, 25vw, 360px);
+  width: clamp(260px, 24vw, 420px);
+  flex: 0 1 auto;
   height: 36px;
 }
 
 @media (min-width: 1600px) {
   .header-search {
-    width: 420px;
     height: 40px;
   }
 }
 
-@media (min-width: 2200px) {
-  .header-search {
-    width: 460px;
+.app-header--nav-compact .header-nav .nav-label {
+  display: none;
+}
+
+.app-header--nav-compact .header-nav .nav-item {
+  padding-inline: 7px;
+}
+
+/* Dense tier keeps all text labels readable at ~1440px logical widths (e.g. 2.8K @ 200%). */
+@media (min-width: 921px) {
+  .app-header--nav-dense .header-left {
+    gap: 12px;
+  }
+
+  .app-header--nav-dense .header-nav .nav-item {
+    padding-inline: 8px;
+  }
+
+  .app-header--nav-dense .header-search {
+    width: clamp(250px, 21vw, 320px);
+  }
+
+  .app-header--nav-dense .search-kbd {
+    display: none;
   }
 }
 
-/* With all 8 module links shown, full labels need ~1420px so they never overlap the search box. */
-@media (max-width: 1420px) {
-  .nav-label {
-    display: none;
-  }
-  .nav-item {
-    padding-inline: 7px;
-  }
-  .header-search {
-    width: min(300px, 28vw);
-  }
+.app-header--measure-comfortable > .header-left,
+.app-header--measure-comfortable .header-right,
+.app-header--measure-comfortable .header-nav,
+.app-header--measure-comfortable .header-search,
+.app-header--measure-dense > .header-left,
+.app-header--measure-dense .header-right,
+.app-header--measure-dense .header-nav,
+.app-header--measure-dense .header-search {
+  flex: none !important;
+}
+
+.app-header--measure-comfortable .header-nav .nav-label,
+.app-header--measure-dense .header-nav .nav-label {
+  display: inline-grid !important;
+}
+
+.app-header--measure-comfortable .header-left {
+  gap: 1rem !important;
+}
+
+.app-header--measure-dense .header-left {
+  gap: 12px !important;
+}
+
+.app-header--measure-comfortable .header-nav .nav-item {
+  padding-inline: 0.625rem !important;
+}
+
+.app-header--measure-dense .header-nav .nav-item {
+  padding-inline: 8px !important;
+}
+
+.app-header--measure-comfortable .header-search {
+  width: clamp(260px, 24vw, 420px) !important;
+}
+
+.app-header--measure-dense .header-search {
+  width: clamp(250px, 21vw, 320px) !important;
 }
 
 .mobile-nav-menu {
@@ -874,6 +1032,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
   .header-search {
     flex: 1;
     width: auto;
+    min-width: 0;
     max-width: 300px;
   }
 }

@@ -10,6 +10,7 @@ import { createScanEtaTracker } from '../utils/scanEtaUtils.js';
 
 const RECIPE_ENDPOINTS = {
     list: '/api/lm/recipes',
+    listPaths: '/api/lm/recipes/list-paths',
     detail: '/api/lm/recipe',
     scan: '/api/lm/recipes/scan',
     update: '/api/lm/recipe',
@@ -76,37 +77,109 @@ export async function sendRecipeWorkflow(recipeId) {
 }
 
 /**
+ * Build the recipe list query shared by the paginated list and the lightweight
+ * key resolver used by Classic Ctrl+A.
+ */
+function buildRecipeListQuery(page = 1, pageSize = 100) {
+    const pageState = getCurrentPageState();
+    const params = new URLSearchParams({
+        page: page,
+        page_size: pageSize || pageState.pageSize || 20,
+        sort_by: pageState.sortBy
+    });
+
+    if (pageState.showFavoritesOnly) {
+        params.append('favorite', 'true');
+    }
+
+    if (pageState.activeFolder !== null && pageState.activeFolder !== undefined) {
+        params.append('folder', pageState.activeFolder);
+        params.append('recursive', pageState.searchOptions?.recursive !== false);
+    } else if (pageState.searchOptions?.recursive !== undefined) {
+        params.append('recursive', pageState.searchOptions.recursive);
+    }
+
+    if (pageState.customFilter?.active && pageState.customFilter?.recipeId) {
+        return { params, customRecipeId: pageState.customFilter.recipeId };
+    }
+
+    // Add custom filter for Lora if present
+    if (pageState.customFilter?.active && pageState.customFilter?.loraHash) {
+        params.append('lora_hash', pageState.customFilter.loraHash);
+        params.append('bypass_filters', 'true');
+    } else if (pageState.customFilter?.active && pageState.customFilter?.checkpointHash) {
+        params.append('checkpoint_hash', pageState.customFilter.checkpointHash);
+        params.append('bypass_filters', 'true');
+    } else {
+        // Normal filtering logic
+
+        // Add search filter if present
+        if (pageState.filters?.search) {
+            params.append('search', pageState.filters.search);
+
+            // Add search option parameters
+            if (pageState.searchOptions) {
+                params.append('search_title', pageState.searchOptions.title.toString());
+                params.append('search_tags', pageState.searchOptions.tags.toString());
+                params.append('search_lora_name', pageState.searchOptions.loraName.toString());
+                params.append('search_lora_model', pageState.searchOptions.loraModel.toString());
+                params.append('search_prompt', (pageState.searchOptions.prompt || false).toString());
+                params.append('fuzzy', 'true');
+            }
+        }
+
+        // Add base model filters
+        if (pageState.filters?.baseModel && pageState.filters.baseModel.length) {
+            // Check for empty wildcard marker - if present, no models should match
+            const EMPTY_WILDCARD_MARKER = '__EMPTY_WILDCARD_RESULT__';
+            if (pageState.filters.baseModel.length === 1 &&
+                pageState.filters.baseModel[0] === EMPTY_WILDCARD_MARKER) {
+                return { params, empty: true };
+            }
+            params.append('base_models', pageState.filters.baseModel.join(','));
+        }
+
+        // Add tag filters
+        if (pageState.filters?.tags && Object.keys(pageState.filters.tags).length) {
+            Object.entries(pageState.filters.tags).forEach(([tag, filterState]) => {
+                if (filterState === 'include') {
+                    params.append('tag_include', tag);
+                } else if (filterState === 'exclude') {
+                    params.append('tag_exclude', tag);
+                }
+            });
+        }
+
+        // Add LoRA availability filter (no statuses selected = no filtering)
+        if (pageState.filters?.loraAvailability && pageState.filters.loraAvailability.length > 0) {
+            params.append('lora_availability', pageState.filters.loraAvailability.join(','));
+        }
+
+        // Add has-workflow filter
+        if (pageState.filters?.hasWorkflow) {
+            params.append('has_workflow', 'true');
+        }
+    }
+
+    return { params };
+}
+
+/**
  * Fetch recipes with pagination for virtual scrolling
  * @param {number} page - Page number to fetch
  * @param {number} pageSize - Number of items per page
  * @returns {Promise<Object>} Object containing items, total count, and pagination info
  */
 export async function fetchRecipesPage(page = 1, pageSize = 100) {
-    const pageState = getCurrentPageState();
 
     try {
-        const params = new URLSearchParams({
-            page: page,
-            page_size: pageSize || pageState.pageSize || 20,
-            sort_by: pageState.sortBy
-        });
-
-        if (pageState.showFavoritesOnly) {
-            params.append('favorite', 'true');
-        }
-
-        if (pageState.activeFolder !== null && pageState.activeFolder !== undefined) {
-            params.append('folder', pageState.activeFolder);
-            params.append('recursive', pageState.searchOptions?.recursive !== false);
-        } else if (pageState.searchOptions?.recursive !== undefined) {
-            params.append('recursive', pageState.searchOptions.recursive);
-        }
+        const { params, customRecipeId, empty } = buildRecipeListQuery(page, pageSize);
 
         // If we have a specific recipe ID to load
-        if (pageState.customFilter?.active && pageState.customFilter?.recipeId) {
+        if (customRecipeId) {
             // Special case: load specific recipe
             const response = await fetch(
-                `${RECIPE_ENDPOINTS.detail}/${encodeURIComponent(pageState.customFilter.recipeId)}`
+                `${RECIPE_ENDPOINTS.detail}/${encodeURIComponent(customRecipeId)}`
             );
 
             if (!response.ok) {
@@ -125,69 +198,14 @@ export async function fetchRecipesPage(page = 1, pageSize = 100) {
             };
         }
 
-        // Add custom filter for Lora if present
-        if (pageState.customFilter?.active && pageState.customFilter?.loraHash) {
-            params.append('lora_hash', pageState.customFilter.loraHash);
-            params.append('bypass_filters', 'true');
-        } else if (pageState.customFilter?.active && pageState.customFilter?.checkpointHash) {
-            params.append('checkpoint_hash', pageState.customFilter.checkpointHash);
-            params.append('bypass_filters', 'true');
-        } else {
-            // Normal filtering logic
-
-            // Add search filter if present
-            if (pageState.filters?.search) {
-                params.append('search', pageState.filters.search);
-
-                // Add search option parameters
-                if (pageState.searchOptions) {
-                    params.append('search_title', pageState.searchOptions.title.toString());
-                    params.append('search_tags', pageState.searchOptions.tags.toString());
-                    params.append('search_lora_name', pageState.searchOptions.loraName.toString());
-                    params.append('search_lora_model', pageState.searchOptions.loraModel.toString());
-                    params.append('search_prompt', (pageState.searchOptions.prompt || false).toString());
-                    params.append('fuzzy', 'true');
-                }
-            }
-
-            // Add base model filters
-            if (pageState.filters?.baseModel && pageState.filters.baseModel.length) {
-                // Check for empty wildcard marker - if present, no models should match
-                const EMPTY_WILDCARD_MARKER = '__EMPTY_WILDCARD_RESULT__';
-                if (pageState.filters.baseModel.length === 1 && 
-                    pageState.filters.baseModel[0] === EMPTY_WILDCARD_MARKER) {
-                    // Wildcard resolved to no matches - return empty results
-                    return {
-                        items: [],
-                        totalItems: 0,
-                        totalPages: 0,
-                        currentPage: page,
-                        hasMore: false
-                    };
-                }
-                params.append('base_models', pageState.filters.baseModel.join(','));
-            }
-
-            // Add tag filters
-            if (pageState.filters?.tags && Object.keys(pageState.filters.tags).length) {
-                Object.entries(pageState.filters.tags).forEach(([tag, state]) => {
-                    if (state === 'include') {
-                        params.append('tag_include', tag);
-                    } else if (state === 'exclude') {
-                        params.append('tag_exclude', tag);
-                    }
-                });
-            }
-
-            // Add LoRA availability filter (no statuses selected = no filtering)
-            if (pageState.filters?.loraAvailability && pageState.filters.loraAvailability.length > 0) {
-                params.append('lora_availability', pageState.filters.loraAvailability.join(','));
-            }
-
-            // Add has-workflow filter
-            if (pageState.filters?.hasWorkflow) {
-                params.append('has_workflow', 'true');
-            }
+        if (empty) {
+            return {
+                items: [],
+                totalItems: 0,
+                totalPages: 0,
+                currentPage: page,
+                hasMore: false
+            };
         }
 
         // Fetch recipes
@@ -211,6 +229,42 @@ export async function fetchRecipesPage(page = 1, pageSize = 100) {
         showToast('toast.recipes.fetchFailed', { message: error.message }, 'error');
         throw error;
     }
+}
+
+/**
+ * Resolve every recipe file path matching the active filters. Used by the
+ * Classic UI Ctrl+A / Select all action so it covers results beyond the pages
+ * the virtual scroller has loaded. The virtual scroller keys recipe selections
+ * by item.file_path (not recipe id), so request that identity explicitly.
+ */
+export async function fetchAllRecipePaths() {
+    const { params, customRecipeId, empty } = buildRecipeListQuery(1, 100);
+    if (empty) {
+        return { paths: [], total: 0 };
+    }
+    if (customRecipeId) {
+        const response = await fetch(`${RECIPE_ENDPOINTS.detail}/${encodeURIComponent(customRecipeId)}`);
+        if (!response.ok) {
+            throw new Error(`Failed to load recipe: ${response.statusText}`);
+        }
+        const recipe = await response.json();
+        const path = typeof recipe?.file_path === 'string' ? recipe.file_path : '';
+        return { paths: path ? [path] : [], total: path ? 1 : 0 };
+    }
+
+    params.set('key', 'file_path');
+    const response = await fetch(`${RECIPE_ENDPOINTS.listPaths}?${params.toString()}`);
+    if (!response.ok) {
+        throw new Error(`Failed to load recipe paths: ${response.statusText}`);
+    }
+    const data = await response.json();
+    const paths = Array.isArray(data.paths)
+        ? data.paths.filter((path) => typeof path === 'string' && Boolean(path))
+        : [];
+    return {
+        paths,
+        total: typeof data.total === 'number' ? data.total : paths.length
+    };
 }
 
 /**

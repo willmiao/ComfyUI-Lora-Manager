@@ -1,6 +1,7 @@
 import type { HttpClient } from './http'
 import { http as defaultHttp, ApiError } from './http'
 import type { AppSettings } from './types'
+import { isAbsoluteFsPath } from '@/lib/path'
 
 export interface WorkflowNode {
   id?: string | number
@@ -304,6 +305,18 @@ export interface ImageSourceInput {
 }
 
 /**
+ * Distinguish local filesystem path strings from LM image URLs or remote URLs.
+ * Windows absolute paths (`C:/...`, `C:\...`, `\\server\...`) must go as `{ path }`,
+ * while LM-served URL paths (`/api/...`, `/example_images_static/...`) stay `{ url }`
+ * so the backend's local-URL resolver handles them.
+ */
+export function resolveImageSourceInput(source: string | ImageSourceInput): ImageSourceInput {
+  if (typeof source !== 'string') return source
+  const isLmUrl = source.startsWith('/example_images_static') || source.startsWith('/api/')
+  return isAbsoluteFsPath(source) && !isLmUrl ? { path: source } : { url: source }
+}
+
+/**
  * Classic image target rules (uiHelpers.js:1430-1505): marked targets win over
  * auto targets. Markers on non-image-capable nodes are ignored (with
  * `markerIgnored` + `warning`) when falling back to auto targets.
@@ -415,8 +428,7 @@ export async function sendImageToWorkflow(
   nodeIds: NodeReference[],
   client: HttpClient = defaultHttp,
 ): Promise<{ success: boolean; [key: string]: unknown } & NodeSendSummaryFields> {
-  const sourcePayload: ImageSourceInput =
-    typeof source === 'string' ? (source.startsWith('/') && !source.startsWith('/example_images_static') && !source.startsWith('/api/') ? { path: source } : { url: source }) : source
+  const sourcePayload: ImageSourceInput = resolveImageSourceInput(source)
   const response = await client.post<{ success: boolean; error?: string; [key: string]: unknown }>(
     '/api/lm/send-image-to-workflow',
     { body: { source: sourcePayload, node_ids: nodeIds } },

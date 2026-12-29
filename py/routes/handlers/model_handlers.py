@@ -54,6 +54,9 @@ from ...services.websocket_progress_callback import (
 )
 from ...services.download_queue_service import DownloadQueueService
 from ...services.errors import RateLimitError, ResourceNotFoundError
+from ...services.civitai_version_enrichment import (
+    enrich_versions_with_usage_control,
+)
 from ...utils.civitai_utils import (
     ADVANCED_LICENSE_PERMISSION_KEYS,
     resolve_license_payload,
@@ -326,6 +329,33 @@ class ModelListingHandler:
         except Exception as exc:
             self._logger.error(
                 "Error retrieving %ss: %s", self._service.model_type, exc, exc_info=True
+            )
+            return web.json_response({"error": str(exc)}, status=500)
+
+    async def get_model_paths(self, request: web.Request) -> web.Response:
+        """Return every file path matching the current filters.
+
+        Used by the New UI "select all matching filters" bulk selection so it can
+        resolve the selected set lazily without loading card payloads.
+        """
+        start_time = time.perf_counter()
+        try:
+            params = self._parse_common_params(request)
+            result = await self._service.get_paginated_data(**params, paths_only=True)
+            paths = result.get("paths", [])
+            self._logger.debug(
+                "Request for %s/list-paths took %.3fs (%d paths)",
+                self._service.model_type,
+                time.perf_counter() - start_time,
+                len(paths),
+            )
+            return web.json_response({"paths": paths, "total": len(paths)})
+        except Exception as exc:
+            self._logger.error(
+                "Error retrieving %s paths: %s",
+                self._service.model_type,
+                exc,
+                exc_info=True,
             )
             return web.json_response({"error": str(exc)}, status=500)
 
@@ -2977,6 +3007,12 @@ class ModelCivitaiHandler:
                     status=400,
                 )
 
+            # The model-level response omits usageControl, which tells the
+            # download review whether a version is Generation-Only. Enrich
+            # before returning the list so those versions are disabled there
+            # instead of failing after the download starts.
+            await enrich_versions_with_usage_control(metadata_provider, versions)
+
             cache = await self._service.scanner.get_cached_data()
             version_index = cache.version_index
             downloaded_version_ids: set[int] = set()
@@ -3544,12 +3580,14 @@ class ModelUpdateHandler:
         metadata_provider_selector,
         settings_service,
         logger: logging.Logger,
+        ws_manager: Optional[WebSocketManager] = None,
     ) -> None:
         self._service = service
         self._update_service = update_service
         self._metadata_provider_selector = metadata_provider_selector
         self._settings = settings_service
         self._logger = logger
+        self._ws_manager = ws_manager
 
     async def fetch_missing_civitai_license_data(
         self, request: web.Request
@@ -3656,6 +3694,28 @@ class ModelUpdateHandler:
         if folder_path is not None and not isinstance(folder_path, str):
             folder_path = None
 
+        raw_task_id = payload.get("task_id")
+        if raw_task_id is None:
+            raw_task_id = request.query.get("task_id")
+        task_id: Optional[str] = None
+        if isinstance(raw_task_id, str) and raw_task_id:
+            task_id = raw_task_id[:200]
+
+        async def report_update_progress(update: Mapping[str, Any]) -> None:
+            if self._ws_manager is None:
+                return
+            frame = dict(update)
+            frame["type"] = "model_updates_progress"
+            frame["model_type"] = self._service.model_type
+            if task_id:
+                frame["task_id"] = task_id
+            try:
+                await self._ws_manager.broadcast(frame)
+            except Exception as exc:  # pragma: no cover - defensive logging
+                self._logger.debug(
+                    "Failed to broadcast update refresh progress: %s", exc
+                )
+
         provider = await self._get_civitai_provider()
         if provider is None:
             return web.json_response(
@@ -3671,6 +3731,7 @@ class ModelUpdateHandler:
                 force_refresh=force_refresh,
                 target_model_ids=target_model_ids or None,
                 folder_path=folder_path,
+                progress_callback=report_update_progress,
             )
             if self._service.scanner.is_cancelled():
                 return web.json_response(
@@ -4329,6 +4390,7 @@ class ModelHandlerSet:
         return {
             "handle_models_page": self.page_view.handle,
             "get_models": self.listing.get_models,
+            "get_model_paths": self.listing.get_model_paths,
             "get_excluded_models": self.listing.get_excluded_models,
             "delete_model": self.management.delete_model,
             "exclude_model": self.management.exclude_model,

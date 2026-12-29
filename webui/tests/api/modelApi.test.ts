@@ -62,6 +62,25 @@ describe('createModelApi generic model prefixes', () => {
     )
   })
 
+  it('routes lightweight list-paths to the given prefix and normalizes the response', async () => {
+    httpMocks.get.mockResolvedValueOnce({ paths: ['/e/a.safetensors', '', 3, '/e/b.safetensors'], total: 2 })
+    const result = await createModelApi('embeddings').listPaths({
+      page: 1,
+      page_size: 60,
+      sort_by: 'name:asc',
+      search: 'demo',
+      favorites_only: true,
+    })
+    expect(result).toEqual({ paths: ['/e/a.safetensors', '/e/b.safetensors'], total: 2 })
+    expect(httpMocks.get).toHaveBeenLastCalledWith(
+      '/api/lm/embeddings/list-paths',
+      expect.objectContaining({ query: expect.any(URLSearchParams) }),
+    )
+    const query = (httpMocks.get.mock.calls.at(-1)![1] as { query: URLSearchParams }).query
+    expect(query.get('search')).toBe('demo')
+    expect(query.get('favorites_only')).toBe('true')
+  })
+
   it('routes lifecycle, folder, scan, tags and update endpoints per prefix', async () => {
     const emb = createModelApi('embeddings')
     await emb.scan({ fullRebuild: true })

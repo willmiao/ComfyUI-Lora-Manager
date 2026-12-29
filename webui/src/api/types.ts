@@ -80,6 +80,11 @@ export interface ModelListResponse {
   total_pages: number
 }
 
+export interface ModelListPathsResponse {
+  paths: string[]
+  total: number
+}
+
 export interface FolderIndexItem {
   relative_path: string
   model_name: string

@@ -239,6 +239,65 @@ describe('classifyFetchProgress', () => {
     expect(nonErrorWithLastError.patch.errorText).toBeUndefined()
   })
 
+  it('classifies model update progress frames by task id without creating canCancel flips', () => {
+    const running = classifyFetchProgress({
+      type: 'model_updates_progress',
+      task_id: 'folder-updates:Alpha',
+      status: 'running',
+      progress: 37,
+      current_name: 'Model A',
+    })
+    expect(running.kind).toBe('updates')
+    expect(running.taskId).toBe('folder-updates:Alpha')
+    expect(running.patch).toEqual({
+      status: 'running',
+      progress: 37,
+      currentLabel: 'Model A',
+    })
+    expect(running.patch.canCancel).toBeUndefined()
+
+    const ratioBased = classifyFetchProgress({
+      type: 'model_updates_progress',
+      task_id: 'updates-check-all',
+      status: 'running',
+      processed: 1,
+      total: 4,
+    })
+    expect(ratioBased.patch.progress).toBe(25)
+
+    const done = classifyFetchProgress({
+      type: 'model_updates_progress',
+      task_id: 'updates-check-all',
+      status: 'completed',
+      progress: 100,
+    })
+    expect(done.patch).toMatchObject({
+      status: 'completed',
+      progress: 100,
+      canCancel: false,
+    })
+
+    const errored = classifyFetchProgress({
+      type: 'model_updates_progress',
+      task_id: 'updates-check-all',
+      status: 'error',
+      error: 'boom',
+    })
+    expect(errored.patch).toMatchObject({
+      status: 'error',
+      canCancel: false,
+      errorText: 'boom',
+    })
+
+    expect(
+      classifyFetchProgress({
+        type: 'model_updates_progress',
+        status: 'running',
+        progress: 10,
+      }).kind,
+    ).toBe('ignore')
+  })
+
   it('keeps auto-organize and unrelated typed broadcasts out of progress kinds', () => {
     for (const type of [
       'auto_organize_progress',

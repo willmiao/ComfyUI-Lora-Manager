@@ -19,7 +19,6 @@ import {
   Tags,
   Trash2,
   WandSparkles,
-  X,
   Zap,
 } from '@lucide/vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
@@ -200,7 +199,6 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       item('bulk-rating', 'loras.contextMenu.setContentRating', 'Set content rating…', 1, Shield),
       item('bulk-download-missing-loras', 'loras.bulkOperations.downloadMissingLoras', 'Download missing LoRAs', 2, Download),
       item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 3, Folder),
-      item('bulk-clear-selection', 'loras.bulkOperations.clear', 'Clear selection', 4, X),
       item('bulk-delete', 'webui.bulk.deleteCount', 'Delete…', 5, Trash2, {
         label: deleteLabel,
         danger: true,
@@ -247,12 +245,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
     item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 4, Folder),
   )
 
-  // 5. Selection housekeeping
-  if (state.count > 0) {
-    items.push(item('bulk-clear-selection', 'loras.bulkOperations.clear', 'Clear selection', 5, X))
-  }
-
-  // 6. Destructive
+  // 5. Destructive
   const customNounDeleteLabel =
     state.libraryKind && state.libraryKind !== 'loras'
       ? translateMenu('webui.library.bulkDeleteNounLabel', {

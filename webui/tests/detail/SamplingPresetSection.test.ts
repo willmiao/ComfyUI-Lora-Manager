@@ -163,5 +163,9 @@ describe('SamplingPresetSection', () => {
     const send = w.get('[data-testid="sampling-send"]').element as HTMLButtonElement
     expect(send.disabled).toBe(true)
     expect(send.getAttribute('title')).toBe('No sampling parameters to send')
+    for (const field of ['steps', 'cfg', 'sampler', 'scheduler']) {
+      expect(w.find(`[data-testid="sampling-restore-${field}"]`).exists()).toBe(false)
+    }
+    expect((w.get('[data-testid="sampling-save"]').element as HTMLButtonElement).disabled).toBe(true)
   })
 })

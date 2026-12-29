@@ -2040,3 +2040,35 @@ async def test_grouped_tag_order_sort_uses_the_visible_representative():
     )
 
     assert [item["file_name"] for item in response["items"]] == ["b-v2", "a-v2"]
+
+
+@pytest.mark.asyncio
+async def test_get_paginated_data_paths_only_returns_all_filtered_paths():
+    items = [
+        {"model_name": name, "file_path": path}
+        for name, path in [
+            ("Alpha", "/models/alpha.safetensors"),
+            ("Beta", "/models/beta.safetensors"),
+            ("Gamma", "/models/gamma.safetensors"),
+        ]
+    ]
+    service = DummyService(
+        model_type="stub",
+        scanner=object(),
+        metadata_class=BaseModelMetadata,
+        cache_repository=StubRepository(items),
+        filter_set=PassThroughFilterSet(),
+        search_strategy=NoSearchStrategy(),
+        settings_provider=StubSettings({}),
+    )
+
+    response = await service.get_paginated_data(
+        page=1,
+        page_size=1,
+        sort_by="name:asc",
+        paths_only=True,
+    )
+
+    assert response["paths"] == [item["file_path"] for item in items]
+    assert response["total"] == len(items)
+    assert response["items"] == []

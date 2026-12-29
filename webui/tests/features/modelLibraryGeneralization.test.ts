@@ -28,6 +28,7 @@ import {
   executePreparedModelSend,
   filterWidgetTargetNodes,
   prepareModelSend,
+  resolveComfyRelativeModelPath,
 } from '@/features/library/modelCopySend'
 import { buildCardMenuItems, cardMenuContext } from '@/features/library/modelActions'
 import { overviewCapabilityFlags } from '@/features/detail/overviewCapabilities'
@@ -182,6 +183,65 @@ describe('model library profiles, badges and card actions', () => {
     expect(wfMocks.sendWidgetValueToNodes).toHaveBeenCalledWith(
       'ckpt_name',
       'sdxl/alpha.safetensors',
+      [{ node_id: 10, graph_id: null }],
+    )
+  })
+
+  it('resolves Windows drive and UNC model paths to ComfyUI relative paths before sending', async () => {
+    const modelApi = {
+      relativePaths: vi.fn().mockResolvedValue(['sub/v1-5.safetensors']),
+    }
+
+    await expect(
+      resolveComfyRelativeModelPath(
+        modelApi as never,
+        'C:/workspace/ComfyUI/models/checkpoints/sub/v1-5.safetensors',
+      ),
+    ).resolves.toBe('sub/v1-5.safetensors')
+    expect(modelApi.relativePaths).toHaveBeenNthCalledWith(1, 'v1-5', 10)
+
+    await expect(
+      resolveComfyRelativeModelPath(modelApi as never, 'C:\\workspace\\models\\checkpoints\\sub\\v1-5.safetensors'),
+    ).resolves.toBe('sub/v1-5.safetensors')
+    expect(modelApi.relativePaths).toHaveBeenNthCalledWith(2, 'v1-5', 10)
+
+    await expect(
+      resolveComfyRelativeModelPath(modelApi as never, '\\\\nas\\models\\checkpoints\\sub\\v1-5.safetensors'),
+    ).resolves.toBe('sub/v1-5.safetensors')
+    expect(modelApi.relativePaths).toHaveBeenNthCalledWith(3, 'v1-5', 10)
+
+    // Relative path strings are left untouched without hitting the API.
+    modelApi.relativePaths.mockClear()
+    await expect(
+      resolveComfyRelativeModelPath(modelApi as never, 'sub/v1-5.safetensors'),
+    ).resolves.toBe('sub/v1-5.safetensors')
+    expect(modelApi.relativePaths).not.toHaveBeenCalled()
+  })
+
+  it('prepareModelSend sends relative widget value for Windows checkpoint file_path', async () => {
+    wfMocks.fetchWorkflowRegistry.mockResolvedValue({
+      '10': { id: 10, mode: 0, widget_names: ['ckpt_name'], title: 'Load Checkpoint', comfy_class: 'CheckpointLoaderSimple' },
+    })
+    wfMocks.sendWidgetValueToNodes.mockResolvedValue({ success: true })
+    const modelApi = { relativePaths: vi.fn().mockResolvedValue(['v1-5-pruned-emaonly-fp16.safetensors']) }
+
+    const prepared = await prepareModelSend(
+      [
+        model({
+          file_path: 'C:/workspace/ComfyUI/models/checkpoints/v1-5-pruned-emaonly-fp16.safetensors',
+        }),
+      ],
+      getModelLibraryProfile('checkpoints'),
+      {},
+      modelApi as never,
+    )
+    expect(prepared).not.toBeNull()
+    expect(prepared!.actions[0]!.widgetValue).toBe('v1-5-pruned-emaonly-fp16.safetensors')
+
+    await executePreparedModelSend(prepared!)
+    expect(wfMocks.sendWidgetValueToNodes).toHaveBeenCalledWith(
+      'ckpt_name',
+      'v1-5-pruned-emaonly-fp16.safetensors',
       [{ node_id: 10, graph_id: null }],
     )
   })

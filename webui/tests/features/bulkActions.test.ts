@@ -16,16 +16,16 @@ describe('bulk menu items', () => {
     expect(del.testid).toBe('bulk-menu-bulk-delete')
   })
 
-  it('follows classic bulk group order (Metadata -> Workflow -> Attributes -> Download -> Organize -> Clear -> Delete)', () => {
+  it('follows classic bulk group order (Metadata -> Workflow -> Attributes -> Download -> Organize -> Delete)', () => {
     const items = buildBulkMenuItems({ count: 3, standalone: false })
     const byId = (id: string) => items.find((i) => i.id === id)!
-    const orderedGroupIds = ['bulk-refresh', 'bulk-send', 'bulk-tags', 'bulk-examples', 'bulk-apply-template', 'bulk-clear-selection', 'bulk-delete']
+    const orderedGroupIds = ['bulk-refresh', 'bulk-send', 'bulk-tags', 'bulk-examples', 'bulk-apply-template', 'bulk-delete']
     const groupNums = orderedGroupIds.map((id) => byId(id).group!)
-    expect(groupNums).toEqual([0, 1, 2, 3, 4, 5, 6])
+    expect(groupNums).toEqual([0, 1, 2, 3, 4, 6])
     expect(byId('bulk-send').group).toBe(byId('bulk-copy-all').group)
     expect(byId('bulk-tags').group).toBe(byId('bulk-rating').group)
     expect(byId('bulk-auto-organize').group).toBe(byId('bulk-move').group)
-    expect(byId('bulk-clear-selection').group!).toBeLessThan(byId('bulk-delete').group!)
+    expect(byId('bulk-clear-selection')).toBeUndefined()
     for (const item of items) expect(item.icon).toBeTruthy()
     expect(byId('bulk-move').label).toBe('Move to folder')
     const examples = byId('bulk-examples')

@@ -163,8 +163,20 @@ function openWizardFromTaskCenter(): void {
             {{ task.detail || task.currentLabel }}
           </p>
           <p v-if="task.errorText" class="mt-0.5 lm-t-micro text-danger">{{ task.errorText }}</p>
-          <div v-if="hasProgress(task)" class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
-            <div class="h-full bg-accent" :style="{ width: progressWidth(task) }"></div>
+          <div
+            v-if="hasProgress(task) || task.status === 'running'"
+            class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3"
+          >
+            <div
+              v-if="hasProgress(task)"
+              class="h-full bg-accent"
+              :style="{ width: progressWidth(task) }"
+            ></div>
+            <div
+              v-else
+              class="lm-indeterminate-bar h-full rounded-full bg-accent"
+              data-testid="task-center-progress-indeterminate"
+            />
           </div>
           <div v-if="task.canPause || task.canCancel || (task.actionLabel && taskStore.hasActionHandler(task.id, task.actionHistoryKey))" class="mt-2 flex items-center gap-2">
             <button

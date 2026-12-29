@@ -13,7 +13,7 @@ export interface WebSocketLike {
 export type ProgressStatus = 'running' | 'paused' | 'completed' | 'error' | 'cancelled' | 'rate_limited'
 
 export interface ClassifiedProgress {
-  kind: 'scan' | 'metadata' | 'examples' | 'ignore'
+  kind: 'scan' | 'metadata' | 'examples' | 'updates' | 'ignore'
   taskId: string
   patch: Partial<{
     title: string
@@ -162,11 +162,45 @@ function classifyExamples(msg: ProgressMessage): ClassifiedProgress {
   return { kind: 'examples', taskId: 'ws-examples', patch }
 }
 
+function classifyUpdates(msg: ProgressMessage): ClassifiedProgress {
+  const taskId = typeof msg.task_id === 'string' ? msg.task_id : ''
+  if (!taskId) return ignoreResult()
+
+  const rawStatus = typeof msg.status === 'string' ? msg.status : 'running'
+  let status: ProgressStatus = 'running'
+  if (['completed', 'complete', 'done', 'finished'].includes(rawStatus)) {
+    status = 'completed'
+  } else if (rawStatus === 'cancelled' || rawStatus === 'canceled') {
+    status = 'cancelled'
+  } else if (rawStatus === 'error') {
+    status = 'error'
+  } else if (rawStatus === 'rate_limited') {
+    status = 'rate_limited'
+  }
+
+  const rawProgress = asFiniteNumber(msg.progress)
+  const progress =
+    rawProgress !== undefined
+      ? clampPercent(Math.round(rawProgress))
+      : ratioPercent(msg.processed, msg.total)
+  const patch: ClassifiedProgress['patch'] = { status }
+  if (progress !== undefined) patch.progress = progress
+  if (status !== 'running') patch.canCancel = false
+  if (typeof msg.current_name === 'string' && msg.current_name) {
+    patch.currentLabel = msg.current_name
+  }
+  if (status === 'error' && typeof msg.error === 'string') {
+    patch.errorText = msg.error
+  }
+  return { kind: 'updates', taskId, patch }
+}
+
 export function classifyFetchProgress(msg: unknown): ClassifiedProgress {
   if (!isRecord(msg)) return ignoreResult()
 
   if (msg.type === 'scan_progress') return classifyScan(msg)
   if (msg.type === 'example_images_progress') return classifyExamples(msg)
+  if (msg.type === 'model_updates_progress') return classifyUpdates(msg)
   return classifyMetadata(msg)
 }
 

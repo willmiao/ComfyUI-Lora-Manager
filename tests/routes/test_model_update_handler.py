@@ -60,6 +60,7 @@ class DummyUpdateService:
         force_refresh=False,
         target_model_ids=None,
         folder_path=None,
+        progress_callback=None,
     ):
         self.calls.append(
             {
@@ -69,6 +70,7 @@ class DummyUpdateService:
                 "force_refresh": force_refresh,
                 "target_model_ids": target_model_ids,
                 "folder_path": folder_path,
+                "progress_callback": progress_callback,
             }
         )
         return self.records
@@ -274,6 +276,96 @@ async def test_get_civitai_versions_surfaces_not_found_details():
 
     assert response.status == 404
     assert "42" in payload["error"]
+
+
+@pytest.mark.asyncio
+async def test_get_civitai_versions_enriches_generation_only_usage_control(monkeypatch):
+    cache = SimpleNamespace(version_index={})
+    service = DummyService(cache)
+    sha_one = "A" * 64
+    sha_two = "B" * 64
+
+    class EnrichingProvider:
+        async def get_model_versions(self, model_id):
+            assert model_id == "1853522"
+            return {
+                "type": "LORA",
+                "name": "Demo AI Influencer",
+                "modelVersions": [
+                    {
+                        "id": 7,
+                        "name": "Illustrious",
+                        "files": [
+                            {
+                                "id": 1,
+                                "type": "Model",
+                                "primary": True,
+                                "hashes": {"SHA256": sha_one},
+                            }
+                        ],
+                    },
+                    {
+                        "id": 8,
+                        "name": "ZIT",
+                        "files": [
+                            {
+                                "id": 2,
+                                "type": "Model",
+                                "primary": True,
+                                "hashes": {"SHA256": sha_two},
+                            }
+                        ],
+                    },
+                ],
+            }
+
+        async def get_model_versions_by_hashes(self, hashes):
+            assert hashes == [sha_one, sha_two]
+            return [
+                {"id": 7, "usageControl": "Generation"},
+                {"id": 8, "usageControl": "Download"},
+            ]
+
+    async def metadata_provider_factory():
+        return EnrichingProvider()
+
+    async def fake_history_service_factory():
+        return SimpleNamespace(get_downloaded_version_ids=lambda *_: _async_value(set()))
+
+    monkeypatch.setattr(
+        ServiceRegistry,
+        "get_downloaded_version_history_service",
+        staticmethod(fake_history_service_factory),
+    )
+
+    handler = ModelCivitaiHandler(
+        service=service,
+        settings_service=SimpleNamespace(get=lambda *_: False),  # pyright: ignore[reportArgumentType]
+        ws_manager=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+        logger=logging.getLogger(__name__),
+        metadata_provider_factory=metadata_provider_factory,
+        validate_model_type=lambda *_: True,
+        expected_model_types=lambda: "LoRA",
+        find_model_file=lambda *_: None,
+        metadata_sync=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+        metadata_refresh_use_case=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+        metadata_progress_callback=lambda *_args, **_kwargs: None,  # pyright: ignore[reportArgumentType]
+    )
+
+    response = await handler.get_civitai_versions(
+        SimpleNamespace(match_info={"model_id": "1853522"})  # pyright: ignore[reportArgumentType]
+    )
+    text = response.text
+    assert text is not None
+    payload = json.loads(text)
+
+    assert response.status == 200
+    assert payload[0]["usageControl"] == "Generation"
+    assert payload[1]["usageControl"] == "Download"
+
+
+async def _async_value(value):
+    return value
 
 
 @pytest.mark.asyncio
@@ -612,7 +704,7 @@ def _make_cross_base_only_record() -> ModelUpdateRecord:
     )
 
 
-def _base_handler(update_service, settings_service):
+def _base_handler(update_service, settings_service, ws_manager=None):
     async def metadata_selector(name):
         assert name == "civitai_api"
         return object()
@@ -623,6 +715,7 @@ def _base_handler(update_service, settings_service):
         metadata_provider_selector=metadata_selector,
         settings_service=settings_service,
         logger=logging.getLogger(__name__),
+        ws_manager=ws_manager,
     )
 
 
@@ -679,6 +772,55 @@ async def test_refresh_model_updates_falls_back_without_scoped_predicate():
     payload = json.loads(text)
     assert payload["success"] is True
     assert [record["modelId"] for record in payload["records"]] == [1]
+
+
+@pytest.mark.asyncio
+async def test_refresh_model_updates_broadcasts_progress_with_task_id():
+    update_service = DummyUpdateService({})
+    ws_manager = SimpleNamespace(broadcast=AsyncMock())
+    handler = _base_handler(
+        update_service,
+        SimpleNamespace(get=lambda *_: False),
+        ws_manager=ws_manager,
+    )
+
+    class DummyRequest:
+        can_read_body = True
+        query = {}
+
+        async def json(self):
+            return {"task_id": "updates-check-all"}
+
+    await handler.refresh_model_updates(
+        DummyRequest()  # pyright: ignore[reportArgumentType]
+    )
+    progress_callback = update_service.calls[0]["progress_callback"]
+    await progress_callback(
+        {
+            "status": "running",
+            "stage": "processing",
+            "progress": 42,
+            "processed": 1,
+            "total": 2,
+            "models_processed": 1,
+            "models_total": 2,
+        }
+    )
+
+    ws_manager.broadcast.assert_awaited_once_with(
+        {
+            "type": "model_updates_progress",
+            "model_type": "lora",
+            "task_id": "updates-check-all",
+            "status": "running",
+            "stage": "processing",
+            "progress": 42,
+            "processed": 1,
+            "total": 2,
+            "models_processed": 1,
+            "models_total": 2,
+        }
+    )
 
 
 @pytest.mark.asyncio

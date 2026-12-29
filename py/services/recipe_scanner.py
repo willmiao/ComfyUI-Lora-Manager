@@ -3618,6 +3618,8 @@ class RecipeScanner:
         bypass_filters: bool = True,
         folder: str | None = None,
         recursive: bool = True,
+        paths_only: bool = False,
+        paths_key: str = "id",
     ):
         """Get paginated and filtered recipe data
 
@@ -3886,6 +3888,22 @@ class RecipeScanner:
                 seed = order if order.lower() not in ("asc", "desc") else None
                 rng = random.Random(seed or "random")
                 rng.shuffle(filtered_data)
+
+        if paths_only:
+            key = paths_key if paths_key in ("id", "file_path") else "id"
+            paths = [
+                str(item.get(key))
+                for item in filtered_data
+                if item.get(key)
+            ]
+            return {
+                "paths": paths,
+                "total": len(paths),
+                "items": [],
+                "page": page,
+                "page_size": page_size,
+                "total_pages": 0,
+            }
 
         # Calculate pagination
         total_items = len(filtered_data)

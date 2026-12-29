@@ -16,6 +16,8 @@ export const cardDragSession = reactive({
   active: false,
   paths: [] as string[],
   fromBulk: false,
+  allMatching: false,
+  count: 0,
 })
 
 let chipEl: HTMLElement | null = null
@@ -35,17 +37,25 @@ export function endCardDragSession(): void {
   cardDragSession.active = false
   cardDragSession.paths = []
   cardDragSession.fromBulk = false
+  cardDragSession.allMatching = false
+  cardDragSession.count = 0
   removeChip()
   if (typeof window !== 'undefined') {
     window.removeEventListener('dragend', onWindowDragEnd)
   }
 }
 
-export function beginCardDragSession(paths: string[], fromBulk: boolean): void {
+export function beginCardDragSession(
+  paths: string[],
+  fromBulk: boolean,
+  options?: { allMatching?: boolean; count?: number },
+): void {
   const unique = Array.from(new Set(paths.filter(Boolean)))
   cardDragSession.paths = unique
   cardDragSession.fromBulk = fromBulk
-  cardDragSession.active = unique.length > 0
+  cardDragSession.allMatching = Boolean(options?.allMatching)
+  cardDragSession.count = options?.count ?? unique.length
+  cardDragSession.active = unique.length > 0 || cardDragSession.allMatching
   if (typeof window !== 'undefined') {
     window.removeEventListener('dragend', onWindowDragEnd)
     window.addEventListener('dragend', onWindowDragEnd)

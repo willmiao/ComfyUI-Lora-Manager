@@ -261,4 +261,50 @@ describe('DownloadManager latest-version default', () => {
       expect(manager.batchModels[1].selectedVersion.id).toBe(500);
     });
   });
+
+  describe('Generation-Only versions', () => {
+    const generationVersion = (id, name) => ({
+      ...makeVersion(id, name),
+      usageControl: 'Generation',
+    });
+
+    it('skips a Generation-Only latest version and selects the newest downloadable one', async () => {
+      document.getElementById('modelUrl').value = 'https://civitai.red/models/1853522/demo';
+      mockApiClient.fetchCivitaiVersions.mockResolvedValue([
+        generationVersion(300, 'v4'),
+        makeVersion(250, 'v3'),
+      ]);
+
+      await manager.validateAndFetchVersions();
+
+      expect(manager.currentVersion.id).toBe(250);
+      const generationOnlyCard = document.querySelector('.version-item[data-version-id="300"]');
+      expect(generationOnlyCard.classList.contains('generation-only')).toBe(true);
+      expect(generationOnlyCard.querySelector('.generation-only-badge')).not.toBeNull();
+    });
+
+    it('refuses to select a Generation-Only explicit version or one clicked in the list', async () => {
+      document.getElementById('modelUrl').value =
+        'https://civitai.red/models/1853522/demo?modelVersionId=300';
+      mockApiClient.fetchCivitaiVersions.mockResolvedValue([
+        generationVersion(300, 'v4'),
+        makeVersion(250, 'v3'),
+      ]);
+
+      await manager.validateAndFetchVersions();
+
+      expect(manager.currentVersion).toBeNull();
+      expect(document.getElementById('nextFromVersion').disabled).toBe(true);
+      expect(showToastMock).toHaveBeenCalledWith(
+        'modals.model.versions.badges.onSiteOnlyTooltip',
+        {},
+        'warning'
+      );
+
+      manager.selectVersion('300');
+      expect(manager.currentVersion).toBeNull();
+      manager.selectVersion('250');
+      expect(manager.currentVersion.id).toBe(250);
+    });
+  });
 });

@@ -13,7 +13,18 @@ import sqlite3
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+)
 
 from .errors import RateLimitError, ResourceNotFoundError
 from .settings_manager import get_settings_manager
@@ -903,6 +914,9 @@ class ModelUpdateService:
         force_refresh: bool = False,
         target_model_ids: Optional[Sequence[int]] = None,
         folder_path: Optional[str] = None,
+        progress_callback: Optional[
+            Callable[[Mapping[str, Any]], Awaitable[None]]
+        ] = None,
     ) -> Dict[int, ModelUpdateRecord]:
         """Refresh update information for every model present in the cache."""
         scanner.reset_cancellation()
@@ -966,30 +980,101 @@ class ModelUpdateService:
                     if force_refresh or not existing or self._is_stale(existing, now):
                         fetch_targets.append(model_id)
 
-            if fetch_targets:
-                provider_name = (
-                    metadata_provider.__class__.__name__
-                    if metadata_provider is not None
-                    else "unknown"
-                )
-                logger.info(
-                    "Fetching remote metadata for %d %s models via bulk API using %s",
-                    len(fetch_targets),
-                    model_type,
-                    provider_name,
-                )
-                try:
-                    prefetched = await self._fetch_model_versions_bulk(
-                        metadata_provider,
-                        fetch_targets,
+        total_units = float(total_models + len(fetch_targets))
+        units_done = 0.0
+        processed_models = 0
+        last_reported_progress = -1
+
+        async def report_progress(stage: str, *, force: bool = False) -> None:
+            nonlocal last_reported_progress
+            if progress_callback is None:
+                return
+            progress = 0
+            if total_units > 0:
+                progress = min(99, int((units_done / total_units) * 100))
+            if not force and progress == last_reported_progress:
+                return
+            last_reported_progress = progress
+            payload = {
+                "status": "running",
+                "stage": stage,
+                "progress": progress,
+                "processed": int(units_done),
+                "total": int(total_units),
+                "models_processed": processed_models,
+                "models_total": total_models,
+            }
+            try:
+                await progress_callback(payload)
+            except Exception as exc:  # pragma: no cover - defensive logging
+                logger.debug("Failed to report update refresh progress: %s", exc)
+
+        if fetch_targets:
+            fetch_units = float(len(fetch_targets))
+            provider_name = (
+                metadata_provider.__class__.__name__
+                if metadata_provider is not None
+                else "unknown"
+            )
+            logger.info(
+                "Fetching remote metadata for %d %s models via bulk API using %s",
+                len(fetch_targets),
+                model_type,
+                provider_name,
+            )
+
+            async def on_bulk_batch(processed_ids: int, total_ids: int) -> None:
+                nonlocal units_done
+                if total_ids > 0:
+                    units_done = max(
+                        units_done,
+                        fetch_units * 0.6 * (processed_ids / total_ids),
                     )
-                except NotImplementedError:
-                    prefetched = {}
+                await report_progress("fetching")
+
+            async def on_enrich_progress(
+                processed_hashes: int, total_hashes: int
+            ) -> None:
+                nonlocal units_done
+                ratio = (
+                    processed_hashes / total_hashes if total_hashes > 0 else 1.0
+                )
+                units_done = max(
+                    units_done,
+                    fetch_units * (0.6 + 0.4 * ratio),
+                )
+                await report_progress("fetching")
+
+            await report_progress("fetching", force=True)
+            try:
+                prefetched = await self._fetch_model_versions_bulk(
+                    metadata_provider,
+                    fetch_targets,
+                    on_batch_complete=on_bulk_batch,
+                    on_enrich_progress=on_enrich_progress,
+                    is_cancelled=scanner.is_cancelled,
+                )
+            except NotImplementedError:
+                prefetched = {}
+            if scanner.is_cancelled():
+                logger.info(
+                    f"{model_type.capitalize()} Update Service: Refresh cancelled by user"
+                )
+                return results
+            units_done = max(units_done, fetch_units)
+            await report_progress("processing")
+        else:
+            await report_progress("processing", force=True)
 
         progress_interval = max(1, total_models // 10)
         for index, (model_id, version_ids) in enumerate(
             local_versions.items(), start=1
         ):
+            if scanner.is_cancelled():
+                logger.info(
+                    f"{model_type.capitalize()} Update Service: Refresh cancelled by user"
+                )
+                return results
             # Use cross-folder version IDs for is_in_library if available
             all_vids: Sequence[int] = (
                 all_local_versions.get(model_id, [])
@@ -1011,6 +1096,11 @@ class ModelUpdateService:
                 return results
             if record:
                 results[model_id] = record
+            units_done = float(len(fetch_targets) + index)
+            processed_models = index
+            await report_progress(
+                "processing", force=(index == total_models)
+            )
             if index % progress_interval == 0 or index == total_models:
                 logger.info(
                     "Refreshed update metadata for %d/%d %s models",
@@ -1417,6 +1507,11 @@ class ModelUpdateService:
         self,
         metadata_provider,
         responses_by_model_id: Dict[int, Mapping[Any, Any]],
+        *,
+        progress_callback: Optional[
+            Callable[[int, int], Awaitable[None]]
+        ] = None,
+        is_cancelled: Optional[Callable[[], bool]] = None,
     ) -> None:
         """Enrich version entries with ``usageControl`` via batch hash endpoint.
 
@@ -1443,11 +1538,20 @@ class ModelUpdateService:
             version_ids_by_hash.setdefault(sha256, []).append(version_id)
 
         all_hashes = list(version_ids_by_hash.keys())
+        total_hashes = len(all_hashes)
         BATCH_SIZE = 100
 
         enrichment: Dict[int, Dict[str, Any]] = {}
         try:
+            if progress_callback is not None:
+                try:
+                    await progress_callback(0, total_hashes)
+                except Exception as exc:  # pragma: no cover - defensive logging
+                    logger.debug("Failed to report enrichment progress: %s", exc)
+            processed_hashes = 0
             for start in range(0, len(all_hashes), BATCH_SIZE):
+                if is_cancelled is not None and is_cancelled():
+                    break
                 batch = all_hashes[start : start + BATCH_SIZE]
                 try:
                     enriched = await metadata_provider.get_model_versions_by_hashes(
@@ -1458,7 +1562,24 @@ class ModelUpdateService:
                 except RateLimitError:
                     raise
                 except Exception:
+                    processed_hashes += len(batch)
+                    if progress_callback is not None:
+                        try:
+                            await progress_callback(processed_hashes, total_hashes)
+                        except Exception as exc:  # pragma: no cover - defensive logging
+                            logger.debug(
+                                "Failed to report enrichment progress: %s", exc
+                            )
                     continue
+
+                processed_hashes += len(batch)
+                if progress_callback is not None:
+                    try:
+                        await progress_callback(processed_hashes, total_hashes)
+                    except Exception as exc:  # pragma: no cover - defensive logging
+                        logger.debug(
+                            "Failed to report enrichment progress: %s", exc
+                        )
 
                 if not enriched:
                     continue
@@ -1559,6 +1680,14 @@ class ModelUpdateService:
         self,
         metadata_provider,
         model_ids: Sequence[int],
+        *,
+        on_batch_complete: Optional[
+            Callable[[int, int], Awaitable[None]]
+        ] = None,
+        on_enrich_progress: Optional[
+            Callable[[int, int], Awaitable[None]]
+        ] = None,
+        is_cancelled: Optional[Callable[[], bool]] = None,
     ) -> Dict[int, Mapping[Any, Any]]:
         """Fetch model metadata in batches of up to 100 ids."""
 
@@ -1572,7 +1701,10 @@ class ModelUpdateService:
         total_ids = len(normalized)
         total_batches = (total_ids + BATCH_SIZE - 1) // BATCH_SIZE
         provider_name = provider.__class__.__name__
+        processed_ids = 0
         for batch_index, start in enumerate(range(0, total_ids, BATCH_SIZE), start=1):
+            if is_cancelled is not None and is_cancelled():
+                break
             chunk = normalized[start : start + BATCH_SIZE]
             logger.info(
                 "Requesting bulk metadata for %d models (batch %d/%d) from %s",
@@ -1586,24 +1718,37 @@ class ModelUpdateService:
             except RateLimitError:
                 raise
             if response is None:
-                continue
-            if not isinstance(response, Mapping):
+                pass
+            elif not isinstance(response, Mapping):
                 logger.debug(
                     "Unexpected bulk response type %s from provider %s", type(response), metadata_provider
                 )
-                continue
-            for key, value in response.items():
-                normalized_key = _normalize_int(key)
-                if normalized_key is None:
-                    continue
-                if isinstance(value, Mapping):
-                    aggregated[normalized_key] = value
+            else:
+                for key, value in response.items():
+                    normalized_key = _normalize_int(key)
+                    if normalized_key is None:
+                        continue
+                    if isinstance(value, Mapping):
+                        aggregated[normalized_key] = value
+            processed_ids += len(chunk)
+            if on_batch_complete is not None:
+                try:
+                    await on_batch_complete(processed_ids, total_ids)
+                except Exception as exc:  # pragma: no cover - defensive logging
+                    logger.debug("Failed to report bulk fetch progress: %s", exc)
         logger.info(
             "Completed bulk metadata fetch for %d models using %s",
             len(aggregated),
             provider_name,
         )
-        await self._enrich_version_entries(metadata_provider, aggregated)
+        if is_cancelled is not None and is_cancelled():
+            return aggregated
+        await self._enrich_version_entries(
+            metadata_provider,
+            aggregated,
+            progress_callback=on_enrich_progress,
+            is_cancelled=is_cancelled,
+        )
         return aggregated
 
     @staticmethod

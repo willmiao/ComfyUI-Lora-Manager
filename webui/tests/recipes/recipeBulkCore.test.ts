@@ -55,6 +55,28 @@ describe('recipeModelApi overrides', () => {
       body: { tags: ['existing', 'keep', 'new-tag'] },
     })
   })
+
+  it('listPaths queries the recipe list-paths endpoint with the active filters', async () => {
+    httpMocks.get.mockResolvedValueOnce({ paths: ['r-1', 'r-2'], total: 2 })
+    const api = createModelApi('recipes')
+    const result = await api.listPaths({
+      page: 1,
+      page_size: 60,
+      sort_by: 'name:asc',
+      search: 'portrait',
+      favorites_only: true,
+      tag_include: ['anime'],
+    })
+    expect(result).toEqual({ paths: ['r-1', 'r-2'], total: 2 })
+    expect(httpMocks.get).toHaveBeenCalledWith(
+      '/api/lm/recipes/list-paths',
+      expect.objectContaining({ query: expect.any(URLSearchParams) }),
+    )
+    const query = (httpMocks.get.mock.calls.at(-1)![1] as { query: URLSearchParams }).query
+    expect(query.get('search')).toBe('portrait')
+    expect(query.get('favorite')).toBe('true')
+    expect(query.getAll('tag_include')).toEqual(['anime'])
+  })
 })
 
 describe('buildBulkMenuItems recipeBulk variant', () => {
@@ -70,7 +92,6 @@ describe('buildBulkMenuItems recipeBulk variant', () => {
       'bulk-rating',
       'bulk-download-missing-loras',
       'bulk-move',
-      'bulk-clear-selection',
       'bulk-delete',
     ])
     expect(ids).not.toContain('bulk-refresh')

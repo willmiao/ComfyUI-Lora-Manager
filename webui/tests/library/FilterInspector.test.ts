@@ -40,7 +40,7 @@ async function settle(): Promise<void> {
 
 async function mountInspector(
   initialQuery: LocationQueryRaw = {},
-  inspectorProps: { total?: number } = {},
+  inspectorProps: { total?: number; delegateEscape?: boolean } = {},
 ): Promise<VueWrapper> {
   pinia = createPinia()
   setActivePinia(pinia)
@@ -635,6 +635,32 @@ describe('FilterInspector', () => {
       expect(panelEsc.defaultPrevented).toBe(true)
       expect(bubbleSpy).not.toHaveBeenCalled()
       expect(closeSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', bubbleSpy)
+    }
+  })
+
+  it('delegates Escape to outer handlers while still consuming sub-layer Escape', async () => {
+    await mountInspector({}, { delegateEscape: true })
+    const bubbleSpy = vi.fn()
+    window.addEventListener('keydown', bubbleSpy)
+    try {
+      const panelEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      window.dispatchEvent(panelEsc)
+      expect(panelEsc.defaultPrevented).toBe(false)
+      expect(bubbleSpy).toHaveBeenCalledTimes(1)
+      expect(closeSpy).not.toHaveBeenCalled()
+
+      // The preset input row still owns Escape before delegation.
+      await click(findByData('filter-tag-chip', 'tag', 'anime'))
+      await click(byTestId('filter-preset-save-open'))
+      const presetEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      window.dispatchEvent(presetEsc)
+      await settle()
+      expect(presetEsc.defaultPrevented).toBe(true)
+      expect(bubbleSpy).toHaveBeenCalledTimes(1)
+      expect(document.querySelector('[data-testid="filter-preset-name-input"]')).toBeNull()
+      expect(closeSpy).not.toHaveBeenCalled()
     } finally {
       window.removeEventListener('keydown', bubbleSpy)
     }

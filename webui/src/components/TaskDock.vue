@@ -191,7 +191,7 @@ function hasCounters(task: TaskEntry): boolean {
                   :style="{ width: progressWidth(task) }"
                   data-testid="task-progress-bar"
                 />
-                <div v-else class="h-full w-2/5 rounded-full bg-accent animate-pulse" data-testid="task-progress-indeterminate" />
+                <div v-else class="lm-indeterminate-bar h-full rounded-full bg-accent" data-testid="task-progress-indeterminate" />
               </div>
             </div>
             <div v-else class="mt-1.5 text-xs font-medium" :class="task.status === 'error' ? 'text-danger' : task.status === 'completed' ? 'text-success' : task.status === 'rate_limited' ? 'text-amber' : 'text-muted'" data-testid="task-finished-status">
