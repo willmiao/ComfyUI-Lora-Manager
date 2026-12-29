@@ -6,6 +6,7 @@ import zipfile
 import shutil
 import tempfile
 import asyncio
+import time
 from datetime import datetime
 from aiohttp import web, ClientError
 from typing import Any, Dict, List, cast
@@ -17,6 +18,30 @@ from ..services.service_registry import ServiceRegistry
 logger = logging.getLogger(__name__)
 
 NETWORK_EXCEPTIONS = (ClientError, OSError, asyncio.TimeoutError)
+
+# Update checks call unauthenticated GitHub endpoints (60 requests/hour per IP).
+# Cache at the application level so menu/dialog opens and page reloads across
+# clients do not each trigger another burst of GitHub API requests.
+_UPDATE_CHECK_CACHE_TTL_SECONDS = 60 * 60
+_UPDATE_CHECK_FAILURE_COOLDOWN_SECONDS = 5 * 60
+_UPDATE_CHECK_FORCE_MIN_INTERVAL_SECONDS = 60
+_UPDATE_CHECK_CACHE_KEY = 'lm_update_check_cache'
+_UPDATE_CHECK_LOCK_KEY = 'lm_update_check_lock'
+
+
+class _UpdateCheckFetchError(Exception):
+    """Raised when GitHub cannot provide the version data needed for a check."""
+
+
+def _is_update_cache_fresh(entry: Dict[str, Any], now: float, force: bool) -> bool:
+    age = now - entry['checked_at']
+    if not entry['success']:
+        # Never bypass the failure cooldown: it protects a rate-limited IP.
+        return age < _UPDATE_CHECK_FAILURE_COOLDOWN_SECONDS
+    if age < _UPDATE_CHECK_FORCE_MIN_INTERVAL_SECONDS:
+        return True
+    return not force and age < _UPDATE_CHECK_CACHE_TTL_SECONDS
+
 
 # Remote used when bootstrapping git in a ZIP-installed plugin folder. It is a
 # module-level constant so tests can substitute a local repository instead of
@@ -274,27 +299,41 @@ class UpdateRoutes:
         """
         try:
             nightly = request.query.get('nightly', 'false').lower() == 'true'
-            
-            # Read local version from pyproject.toml
-            local_version = UpdateRoutes._get_local_version()
-            
-            # Get git info (commit hash, branch)
-            git_info = UpdateRoutes._get_git_info()
+            force = request.query.get('force', 'false').lower() == 'true'
+            cache = request.app.setdefault(_UPDATE_CHECK_CACHE_KEY, {})
+            lock = request.app.setdefault(_UPDATE_CHECK_LOCK_KEY, asyncio.Lock())
 
-            # Fetch remote version from GitHub
-            if nightly:
-                local_hash = git_info.get('short_hash', '')
-                nightly_version, releases_result = await asyncio.gather(
-                    UpdateRoutes._get_nightly_version(local_hash),
-                    UpdateRoutes._get_remote_version()
-                )
-                remote_version, changelog, behind_by, commit_date, compare_ok = nightly_version
-                _, _, releases = releases_result
-            else:
-                remote_version, changelog, releases = await UpdateRoutes._get_remote_version()
-                behind_by = 0
-                commit_date = ''
-                compare_ok = False
+            async with lock:
+                entry = cache.get(nightly)
+                if entry is None or not _is_update_cache_fresh(entry, time.monotonic(), force):
+                    try:
+                        local_hash = UpdateRoutes._get_git_info().get('short_hash', '')
+                        remote = await UpdateRoutes._fetch_remote_update_info(nightly, local_hash)
+                        entry = {
+                            'checked_at': time.monotonic(),
+                            'success': True,
+                            'remote': remote,
+                        }
+                    except _UpdateCheckFetchError as exc:
+                        entry = {
+                            'checked_at': time.monotonic(),
+                            'success': False,
+                            'error': str(exc),
+                        }
+                    cache[nightly] = entry
+            
+            if not entry['success']:
+                return web.json_response({'success': False, 'error': entry['error']})
+
+            local_version = UpdateRoutes._get_local_version()
+            git_info = UpdateRoutes._get_git_info()
+            remote = entry['remote']
+            remote_version = remote['remote_version']
+            changelog = remote['changelog']
+            releases = remote['releases']
+            behind_by = remote['behind_by']
+            commit_date = remote['commit_date']
+            compare_ok = remote['compare_ok']
             
             # Compare versions
             if nightly:
@@ -347,6 +386,40 @@ class UpdateRoutes:
                 'success': False,
                 'error': str(e)
             })
+
+    @staticmethod
+    async def _fetch_remote_update_info(nightly: bool, local_hash: str) -> Dict[str, Any]:
+        """Fetch uncached GitHub release/commit metadata for one channel."""
+        if nightly:
+            nightly_result, releases_result = await asyncio.gather(
+                UpdateRoutes._get_nightly_version(local_hash, raise_on_error=True),
+                # Stable release notes are only a fallback display for nightly;
+                # a releases failure must not invalidate a successful commit check.
+                UpdateRoutes._get_remote_version(),
+                return_exceptions=True,
+            )
+            if isinstance(nightly_result, BaseException):
+                if isinstance(nightly_result, Exception):
+                    raise _UpdateCheckFetchError(str(nightly_result)) from nightly_result
+                raise nightly_result
+            remote_version, changelog, behind_by, commit_date, compare_ok = nightly_result
+            releases = [] if isinstance(releases_result, BaseException) else releases_result[2]
+        else:
+            remote_version, changelog, releases = await UpdateRoutes._get_remote_version(
+                raise_on_error=True
+            )
+            behind_by = 0
+            commit_date = ''
+            compare_ok = False
+
+        return {
+            'remote_version': remote_version,
+            'changelog': changelog,
+            'releases': releases,
+            'behind_by': behind_by,
+            'commit_date': commit_date,
+            'compare_ok': compare_ok,
+        }
         
     @staticmethod
     async def get_version_info(request):
@@ -719,7 +792,9 @@ class UpdateRoutes:
                 os.remove(path)
     
     @staticmethod
-    async def _get_nightly_version(local_hash: str = "") -> tuple[str, List[str], int, str, bool]:
+    async def _get_nightly_version(
+        local_hash: str = "", *, raise_on_error: bool = False
+    ) -> tuple[str, List[str], int, str, bool]:
         repo_owner = "willmiao"
         repo_name = "ComfyUI-Lora-Manager"
 
@@ -734,6 +809,8 @@ class UpdateRoutes:
 
             if not success:
                 logger.warning("Failed to fetch GitHub commit: %s", data)
+                if raise_on_error:
+                    raise _UpdateCheckFetchError(f"Failed to fetch GitHub commit: {data}")
                 return "main", [], 0, "", False
 
             commit_payload = cast(dict[str, Any], data)
@@ -803,11 +880,17 @@ class UpdateRoutes:
 
             return version, changelog, behind_by, commit_date, compare_ok
 
+        except _UpdateCheckFetchError:
+            raise
         except NETWORK_EXCEPTIONS as e:
             logger.warning("Unable to reach GitHub for nightly version: %s", e)
+            if raise_on_error:
+                raise _UpdateCheckFetchError(f"Unable to reach GitHub: {e}") from e
             return "main", [], 0, "", False
         except Exception as e:
             logger.error(f"Error fetching nightly version: {e}", exc_info=True)
+            if raise_on_error:
+                raise _UpdateCheckFetchError(f"GitHub commit check failed: {e}") from e
             return "main", [], 0, "", False
 
     @staticmethod
@@ -965,7 +1048,9 @@ class UpdateRoutes:
         return git_info
     
     @staticmethod
-    async def _get_remote_version() -> tuple[str, List[str], List[Dict[str, Any]]]:
+    async def _get_remote_version(
+        *, raise_on_error: bool = False
+    ) -> tuple[str, List[str], List[Dict[str, Any]]]:
         """
         Fetch remote version from GitHub
         Returns:
@@ -983,6 +1068,8 @@ class UpdateRoutes:
             
             if not success:
                 logger.warning(f"Failed to fetch GitHub releases: {data}")
+                if raise_on_error:
+                    raise _UpdateCheckFetchError(f"Failed to fetch GitHub releases: {data}")
                 return "v0.0.0", [], []
             
             # Parse releases
@@ -1011,11 +1098,17 @@ class UpdateRoutes:
             
             return "v0.0.0", [], []
         
+        except _UpdateCheckFetchError:
+            raise
         except NETWORK_EXCEPTIONS as e:
             logger.warning("Unable to reach GitHub for release info: %s", e)
+            if raise_on_error:
+                raise _UpdateCheckFetchError(f"Unable to reach GitHub: {e}") from e
             return "v0.0.0", [], []
         except Exception as e:
             logger.error(f"Error fetching remote version: {e}", exc_info=True)
+            if raise_on_error:
+                raise _UpdateCheckFetchError(f"GitHub release check failed: {e}") from e
             return "v0.0.0", [], []
     
     @staticmethod

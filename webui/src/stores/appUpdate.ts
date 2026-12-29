@@ -10,6 +10,9 @@ export type UpdateChannel = 'release' | 'nightly'
 /** Background/menu checks reuse a result for this long before refetching. */
 export const APP_UPDATE_CHECK_TTL_MS = 60 * 60 * 1000
 
+/** Failed checks also cool down briefly so reopening UI does not hammer the updater. */
+export const APP_UPDATE_CHECK_FAILURE_TTL_MS = 5 * 60 * 1000
+
 /** Nightly moves every day, so its reminder shows at most once per this many calendar days. */
 export const NIGHTLY_REMINDER_INTERVAL_DAYS = 3
 
@@ -115,8 +118,11 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
 
   function isFresh(channel: UpdateChannel): boolean {
     const result = results.value[channel]
+    const error = errors.value[channel]
     const at = checkedAt.value[channel]
-    return Boolean(result) && typeof at === 'number' && Date.now() - at < APP_UPDATE_CHECK_TTL_MS
+    if (typeof at !== 'number' || (!result && !error)) return false
+    const ttl = error ? APP_UPDATE_CHECK_FAILURE_TTL_MS : APP_UPDATE_CHECK_TTL_MS
+    return Date.now() - at < ttl
   }
 
   async function check(channel: UpdateChannel, options: { force?: boolean } = {}): Promise<void> {
@@ -127,11 +133,13 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
       checking[channel] = true
       delete errors.value[channel]
       try {
-        const res = await checkAppUpdates(channel === 'nightly')
+        const res = options.force
+          ? await checkAppUpdates(channel === 'nightly', { force: true })
+          : await checkAppUpdates(channel === 'nightly')
         if (res && res.success === false) {
           errors.value[channel] = res.error || 'Update check failed'
           delete results.value[channel]
-          delete checkedAt.value[channel]
+          checkedAt.value[channel] = Date.now()
         } else {
           results.value[channel] = res
           checkedAt.value[channel] = Date.now()
@@ -139,7 +147,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
       } catch (error) {
         errors.value[channel] = (error as Error)?.message || 'Could not reach update server'
         delete results.value[channel]
-        delete checkedAt.value[channel]
+        checkedAt.value[channel] = Date.now()
       } finally {
         checking[channel] = false
         inflight.delete(channel)
