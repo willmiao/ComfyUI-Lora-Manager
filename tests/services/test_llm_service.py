@@ -268,6 +268,53 @@ class TestLLMServiceChatCompletion:
             with pytest.raises(LLMResponseError, match="Unexpected LLM response"):
                 await llm_service.chat_completion(messages=[])
 
+    @pytest.mark.asyncio
+    async def test_chat_completion_retries_without_temperature_and_remembers(self):
+        """Models that deprecate temperature (e.g. Claude Sonnet 5.6) retry without it."""
+        settings = MockSettings(
+            llm_enabled=True,
+            llm_provider="custom",
+            llm_api_key="sk-test-key",
+            llm_api_base="https://api.anthropic.com/v1/",
+            llm_model="claude-sonnet-5-6",
+        )
+        service = LLMService(settings)
+        session = RecordingSession(
+            [
+                MockResponse(
+                    400,
+                    text_data='{"error":{"message":"`temperature` is deprecated for this model."}}',
+                ),
+                MockResponse(
+                    200,
+                    json_data={
+                        "choices": [{"message": {"content": "Hello!"}}],
+                        "usage": {"total_tokens": 5},
+                        "model": "claude-sonnet-5-6",
+                    },
+                ),
+                MockResponse(
+                    200,
+                    json_data={
+                        "choices": [{"message": {"content": "Again!"}}],
+                        "usage": {"total_tokens": 5},
+                        "model": "claude-sonnet-5-6",
+                    },
+                ),
+            ]
+        )
+
+        with mock.patch("aiohttp.ClientSession", return_value=session):
+            first = await service.chat_completion(messages=[{"role": "user", "content": "Hi"}])
+            second = await service.chat_completion(messages=[{"role": "user", "content": "Again"}])
+
+        assert first["content"] == "Hello!"
+        assert second["content"] == "Again!"
+        assert len(session.payloads) == 3
+        assert "temperature" in session.payloads[0]
+        assert "temperature" not in session.payloads[1]
+        assert "temperature" not in session.payloads[2]
+
 
 class TestLLMServiceChatCompletionJson:
     @pytest.mark.asyncio
