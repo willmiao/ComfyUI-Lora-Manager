@@ -58,7 +58,7 @@ describe('UpdateService passive checks', () => {
         await service.checkForUpdates({ force: true });
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(fetchMock).toHaveBeenCalledWith('/api/lm/check-updates?nightly=false');
+        expect(fetchMock).toHaveBeenCalledWith('/api/lm/check-updates?nightly=false&force=true');
     });
 });
 

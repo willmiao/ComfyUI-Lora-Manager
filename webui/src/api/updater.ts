@@ -26,9 +26,15 @@ export async function fetchAppVersionInfo(client: HttpClient = defaultHttp): Pro
   return client.get<AppVersionInfo>('/api/lm/version-info')
 }
 
-export async function checkAppUpdates(nightly: boolean, client: HttpClient = defaultHttp): Promise<AppUpdateCheckResult> {
+export async function checkAppUpdates(
+  nightly: boolean,
+  options: { force?: boolean; client?: HttpClient } = {},
+): Promise<AppUpdateCheckResult> {
+  const client = options.client ?? defaultHttp
+  const query = new URLSearchParams({ nightly: nightly ? 'true' : 'false' })
+  if (options.force) query.set('force', 'true')
   return client.get<AppUpdateCheckResult>('/api/lm/check-updates', {
-    query: new URLSearchParams({ nightly: nightly ? 'true' : 'false' }),
+    query,
   })
 }
 

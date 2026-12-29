@@ -69,6 +69,15 @@ describe('appUpdate store', () => {
     await store.check('release', { force: true })
     expect(store.errors.release).toBe('offline')
     expect(store.results.release).toBeUndefined()
+
+    // Reopening UI within the failure cooldown reuses the error instead of refetching.
+    await store.check('release')
+    expect(checkAppUpdates).toHaveBeenCalledTimes(2)
+
+    // Explicit manual rechecks pass force through and are deduped by the backend.
+    await store.check('release', { force: true })
+    expect(checkAppUpdates).toHaveBeenCalledTimes(3)
+    expect(checkAppUpdates).toHaveBeenLastCalledWith(false, { force: true })
   })
 
   it('opens and closes the shared dialog state', () => {
