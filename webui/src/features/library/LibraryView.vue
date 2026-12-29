@@ -5193,7 +5193,6 @@ function clearFilters(): void {
       :x="bulkMenu?.x ?? 0"
       :y="bulkMenu?.y ?? 0"
       :items="bulkMenuItems"
-      :title="t('loras.bulkOperations.selected', { count: selection.count })"
       :menu-test-id="'bulk-context-menu'"
       :test-id-prefix="'bulk-menu'"
       :width="248"
