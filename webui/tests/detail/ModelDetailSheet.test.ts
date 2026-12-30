@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
@@ -1998,5 +1999,35 @@ describe('ModelDetailSheet — back to top', () => {
     await click(q('detail-back-to-top'))
     expect(sheet.scrollTop).toBe(0)
     expect(q('detail-back-to-top').classList.contains('invisible')).toBe(true)
+  })
+})
+
+describe('ModelDetailSheet — hero image click target', () => {
+  it('keeps the loaded hero image clickable so a click opens the lightbox', async () => {
+    await mountReady()
+    const heroImage = q('detail-hero-image')
+    expect(heroImage.classList.contains('is-interactive')).toBe(true)
+    await click(heroImage)
+    expect(qExists('detail-lightbox')).toBe(true)
+
+    // jsdom does not apply stylesheet hit-testing; guard the rule that keeps the
+    // image from inheriting pointer-events: none from .lm-detail-media.
+    const css = readFileSync('src/styles/detail-sheet.css', 'utf8')
+    expect(css).toMatch(/\.lm-detail-hero \.lm-detail-media\.is-interactive \{[^}]*pointer-events: auto;/)
+  })
+
+  it('does not make the inert placeholder or fallback image interactive', async () => {
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: makeDetailMetadata({ preview_url: null, civitai: null }),
+    })
+    mountSheet({
+      filePath: DETAIL_PATH,
+      initialModel: makeListModel({ preview_url: null, civitai: null }),
+    })
+    await settle()
+    const fallback = q('detail-hero-image')
+    expect(fallback.getAttribute('data-fallback')).toBe('true')
+    expect(fallback.classList.contains('is-interactive')).toBe(false)
   })
 })

@@ -4065,7 +4065,7 @@ onBeforeUnmount(() => {
                 <img
                   v-else-if="!stageUsingFallback"
                   class="lm-detail-media cursor-zoom-in transition-opacity duration-200"
-                  :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive, 'opacity-0': stageFullImageHidden }]"
+                  :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive, 'opacity-0': stageFullImageHidden, 'is-interactive': !stageFullImageHidden }]"
                   :src="stageImageSrc"
                   :alt="stageAlt"
                   :style="stageBlurStyle"

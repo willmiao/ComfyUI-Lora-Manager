@@ -31,6 +31,13 @@
   object-position: 50% 38%;
 }
 
+/* The zoomable hero image handles its own click; stage buttons sit above it
+   in a higher stacking layer, so only the inert placeholder stays transparent. */
+.lm-detail-hero .lm-detail-media.is-interactive {
+  pointer-events: auto;
+  cursor: zoom-in;
+}
+
 .lm-detail-hero .lm-detail-media.is-contain {
   object-fit: contain;
   object-position: 50% 50%;
