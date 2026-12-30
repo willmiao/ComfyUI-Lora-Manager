@@ -71,7 +71,12 @@ import { useSelectionStore } from '@/stores/selection'
 import { apiPrefixForModelType } from '@/features/library/modelLibraryProfile'
 import { useTaskStore } from '@/stores/tasks'
 import { cancelCurrentLoraTask, pauseExampleImagesSync, resumeExampleImagesSync, stopExampleImagesSync } from '@/api/lora'
-import { FetchProgressHub, classifyFetchProgress, isModelsChangedMessage } from '@/lib/wsProgress'
+import {
+  FetchProgressHub,
+  classifyFetchProgress,
+  isModelsChangedMessage,
+  shouldIgnoreReplayedProgress,
+} from '@/lib/wsProgress'
 import { mergeProgressTask } from '@/lib/taskProgressMerge'
 import { installNativeSelectionGuard } from '@/lib/nativeSelection'
 import { runtime } from '@/runtime/adapter'
@@ -230,6 +235,7 @@ onMounted(() => {
     const classified = classifyFetchProgress(msg)
     if (classified.kind === 'ignore') return
     const existing = tasks.items.find((item) => item.id === classified.taskId)
+    if (shouldIgnoreReplayedProgress(msg, classified, Boolean(existing))) return
     if (classified.kind === 'updates') {
       if (!existing || existing.kind !== 'updates') return
       if (existing.status !== 'running' && existing.status !== 'paused') return
