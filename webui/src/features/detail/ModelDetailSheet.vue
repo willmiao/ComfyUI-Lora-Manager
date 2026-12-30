@@ -4137,10 +4137,10 @@ onBeforeUnmount(() => {
                   <button
                     v-if="stageImageSendable"
                     type="button"
-                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-9 lg:w-9"
+                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:w-9"
                     :aria-label="t('modals.model.showcase.sendImage', {})"
-                    :title="t('modals.model.showcase.sendImage', {})"
-                    :disabled="imageSendBusy"
+                    :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : t('modals.model.showcase.sendImage', {})"
+                    :disabled="imageSendBusy || isWorkflowStandalone"
                     data-testid="detail-stage-send-image"
                     @click.stop="onLightboxSendImage(selectedKey)"
                   >
@@ -4450,8 +4450,8 @@ onBeforeUnmount(() => {
                     type="button"
                     class="grid h-7 w-7 shrink-0 place-items-center self-start rounded-md border border-line bg-surface text-subtle transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
                     :aria-label="t('webui.detail.sendParamsToWorkflow', {})"
-                    :title="t('webui.detail.sendParamsToWorkflow', {})"
-                    :disabled="genParamsSendBusy"
+                    :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : t('webui.detail.sendParamsToWorkflow', {})"
+                    :disabled="genParamsSendBusy || isWorkflowStandalone"
                     data-testid="detail-send-gen-params"
                     @click="onSendGenParamsToWorkflow"
                   >
@@ -4469,8 +4469,8 @@ onBeforeUnmount(() => {
                         type="button"
                         class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.sendPromptToWorkflow', {})"
-                        :title="t('webui.detail.sendPromptToWorkflow', {})"
-                        :disabled="promptSendBusy"
+                        :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : t('webui.detail.sendPromptToWorkflow', {})"
+                        :disabled="promptSendBusy || isWorkflowStandalone"
                         data-testid="detail-send-prompt-workflow"
                         @click="onSendPromptToWorkflow(false, $event)"
                       >
@@ -4514,8 +4514,8 @@ onBeforeUnmount(() => {
                         type="button"
                         class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.sendNegativePromptToWorkflow', {})"
-                        :title="t('webui.detail.sendNegativePromptToWorkflow', {})"
-                        :disabled="promptSendBusy"
+                        :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : t('webui.detail.sendNegativePromptToWorkflow', {})"
+                        :disabled="promptSendBusy || isWorkflowStandalone"
                         data-testid="detail-send-negative-workflow"
                         @click="onSendPromptToWorkflow(true, $event)"
                       >
@@ -5049,7 +5049,7 @@ onBeforeUnmount(() => {
                       class="inline-flex h-[36px] items-center gap-1.5 rounded-l-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                       :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : sendToWorkflowLabel"
                       :aria-busy="modelSendBusy ? 'true' : undefined"
-                      :disabled="modelSendBusy"
+                      :disabled="modelSendBusy || isWorkflowStandalone"
                       data-testid="detail-send-workflow"
                       @click="onSendModelToWorkflow($event)"
                     >
@@ -5061,9 +5061,9 @@ onBeforeUnmount(() => {
                         <button
                           type="button"
                           class="grid h-[36px] w-8 place-items-center rounded-r-lg border-l border-accent-ink/20 bg-accent text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-                          :disabled="modelSendBusy"
+                          :disabled="modelSendBusy || isWorkflowStandalone"
                           :aria-label="sendToWorkflowLabel"
-                          :title="sendToWorkflowLabel"
+                          :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : sendToWorkflowLabel"
                           data-testid="detail-send-caret"
                         >
                           <ChevronDown :size="14" :stroke-width="1.8" aria-hidden="true" />
@@ -5095,6 +5095,7 @@ onBeforeUnmount(() => {
                     class="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                     :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : sendToWorkflowLabel"
                     :aria-busy="modelSendBusy ? 'true' : undefined"
+                    :disabled="modelSendBusy || isWorkflowStandalone"
                     data-testid="detail-send-workflow"
                     @click="onSendModelToWorkflow($event)"
                   >

@@ -448,3 +448,48 @@ describe('RecipeDetailSheet preview fallback', () => {
     wrapper.unmount()
   })
 })
+
+describe('RecipeDetailSheet standalone send state', () => {
+  beforeEach(() => {
+    resetI18n()
+    setActivePinia(createPinia())
+    localStorage.clear()
+    document.body.innerHTML = ''
+    vi.clearAllMocks()
+    apiMocks.fetchWorkflowRegistry.mockResolvedValue({})
+    apiMocks.injectPromptTextToNodes.mockResolvedValue({ success: true, partialFailure: false })
+    apiMocks.sendWidgetValueToNodes.mockResolvedValue({ success: true })
+  })
+
+  it('disables every Send-to-ComfyUI action with the standalone tooltip', async () => {
+    const { useUiStore } = await import('@/stores/ui')
+    useUiStore().settings.standalone_mode = true
+    const wrapper = await mountSheet({
+      loras: [{ name: 'LocalLora', inLibrary: true, localPath: '/models/loras/l.safetensors', modelVersionId: 10, strength: 1 }],
+      checkpoint: {
+        name: 'MyCkpt',
+        inLibrary: true,
+        localPath: '/models/checkpoints/myCkpt.safetensors',
+        modelVersionId: 555,
+        modelId: 22,
+      },
+    })
+    await flushAll()
+
+    for (const id of [
+      'recipe-detail-send-primary',
+      'recipe-detail-send-caret',
+      'recipe-params-send',
+      'recipe-prompt-send',
+      'recipe-negative-send',
+      'recipe-checkpoint-send',
+      'recipe-lora-row-send',
+    ]) {
+      const button = document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)
+      expect(button, id).not.toBeNull()
+      expect(button!.disabled).toBe(true)
+      expect(button!.title).toBe('Unavailable in standalone mode')
+    }
+    wrapper.unmount()
+  })
+})

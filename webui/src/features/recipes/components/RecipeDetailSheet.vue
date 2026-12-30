@@ -1233,7 +1233,7 @@ const menuIconClass = 'text-[var(--lm-menu-icon)]'
 const menuContentClass =
   'z-[145] w-[224px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]'
 const iconActionClass =
-  'grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:opacity-40 lg:h-7 lg:w-7'
+  'grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 lg:h-7 lg:w-7'
 const rowTextBtnClass =
   'inline-flex h-7 flex-none items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors disabled:opacity-50'
 </script>
@@ -1650,8 +1650,14 @@ const rowTextBtnClass =
                   <button
                     type="button"
                     class="inline-flex h-[36px] items-center gap-1.5 rounded-l-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-                    :disabled="!stats.nonExcluded"
-                    :title="stats.nonExcluded ? t('webui.recipes.sendRecipe', {}) : t('recipes.loraStatus.none', {})"
+                    :disabled="!stats.nonExcluded || actions.standalone.value"
+                    :title="
+                      actions.standalone.value
+                        ? t('webui.recipes.standaloneDisabledTip', {})
+                        : stats.nonExcluded
+                          ? t('webui.recipes.sendRecipe', {})
+                          : t('recipes.loraStatus.none', {})
+                    "
                     data-testid="recipe-detail-send-primary"
                     @click="(e) => actions.sendRecipeSyntax(props.recipeId, 'append', e)"
                   >
@@ -1663,9 +1669,9 @@ const rowTextBtnClass =
                       <button
                         type="button"
                         class="grid h-[36px] w-8 place-items-center rounded-r-lg border-l border-accent-ink/20 bg-accent text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-                        :disabled="!stats.nonExcluded"
+                        :disabled="!stats.nonExcluded || actions.standalone.value"
                         :aria-label="t('uiHelpers.nodeSelector.append', {})"
-                        :title="t('webui.recipes.sendRecipe', {})"
+                        :title="actions.standalone.value ? t('webui.recipes.standaloneDisabledTip', {}) : t('webui.recipes.sendRecipe', {})"
                         data-testid="recipe-detail-send-caret"
                       >
                         <ChevronDown :size="14" :stroke-width="1.8" aria-hidden="true" />
@@ -1837,9 +1843,9 @@ const rowTextBtnClass =
                   <button
                     type="button"
                     :class="iconActionClass"
-                    :disabled="!paramsItems.length"
+                    :disabled="!paramsItems.length || actions.standalone.value"
                     :aria-label="t('webui.detail.sendParamsToWorkflow', {})"
-                    :title="t('webui.detail.sendParamsToWorkflow', {})"
+                    :title="actions.standalone.value ? t('webui.recipes.standaloneDisabledTip', {}) : t('webui.detail.sendParamsToWorkflow', {})"
                     data-testid="recipe-params-send"
                     @click="(e) => actions.sendGenParams(recipe?.gen_params, e)"
                   >
@@ -1865,9 +1871,9 @@ const rowTextBtnClass =
                     <button
                       type="button"
                       :class="iconActionClass"
-                      :disabled="!promptCopyText.trim()"
+                      :disabled="!promptCopyText.trim() || actions.standalone.value"
                       :aria-label="t('webui.detail.sendPromptToWorkflow', {})"
-                      :title="t('webui.detail.sendPromptToWorkflow', {})"
+                      :title="actions.standalone.value ? t('webui.recipes.standaloneDisabledTip', {}) : t('webui.detail.sendPromptToWorkflow', {})"
                       data-testid="recipe-prompt-send"
                       @click="(e) => actions.sendPromptText(promptCopyText, false, e)"
                     >
@@ -1951,9 +1957,9 @@ const rowTextBtnClass =
                     <button
                       type="button"
                       :class="iconActionClass"
-                      :disabled="!negativeCopyText.trim()"
+                      :disabled="!negativeCopyText.trim() || actions.standalone.value"
                       :aria-label="t('webui.detail.sendNegativePromptToWorkflow', {})"
-                      :title="t('webui.detail.sendNegativePromptToWorkflow', {})"
+                      :title="actions.standalone.value ? t('webui.recipes.standaloneDisabledTip', {}) : t('webui.detail.sendNegativePromptToWorkflow', {})"
                       data-testid="recipe-negative-send"
                       @click="(e) => actions.sendPromptText(negativeCopyText, true, e)"
                     >
@@ -2122,8 +2128,9 @@ const rowTextBtnClass =
                         <button
                           v-if="recipe.checkpoint.inLibrary && recipe.checkpoint.localPath"
                           type="button"
-                          class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-                          :title="t('recipes.actions.sendCheckpoint', {})"
+                          class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                          :disabled="actions.standalone.value"
+                          :title="actions.standalone.value ? t('webui.recipes.standaloneDisabledTip', {}) : t('recipes.actions.sendCheckpoint', {})"
                           :aria-label="t('recipes.actions.sendCheckpoint', {})"
                           data-testid="recipe-checkpoint-send"
                           @click.stop="actions.sendCheckpointToWorkflow(recipe.checkpoint, $event)"
@@ -2306,9 +2313,10 @@ const rowTextBtnClass =
                         <template v-if="lora.inLibrary && !lora.exclude">
                           <button
                             type="button"
-                            class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                            class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                            :disabled="actions.standalone.value"
                             :aria-label="t('recipes.resources.sendLoraTooltip', {})"
-                            :title="t('recipes.resources.sendLoraTooltip', {})"
+                            :title="actions.standalone.value ? t('webui.recipes.standaloneDisabledTip', {}) : t('recipes.resources.sendLoraTooltip', {})"
                             data-testid="recipe-lora-row-send"
                             @click.stop="actions.sendSingleLoraToken(props.recipeId, idx)"
                           >

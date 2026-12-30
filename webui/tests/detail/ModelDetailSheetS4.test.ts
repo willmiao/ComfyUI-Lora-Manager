@@ -252,3 +252,22 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
     expect(wf.updateLoraCode.mock.calls[1]![0].mode).toBe('append')
   })
 })
+
+describe('ModelDetailSheet standalone send state', () => {
+  it('disables ComfyUI send buttons and explains standalone mode in the tooltip', async () => {
+    await mountSheet({ standalone_mode: true })
+    const send = q<HTMLButtonElement>('detail-send-workflow')
+    expect(send.disabled).toBe(true)
+    expect(send.title).toBe('Unavailable in standalone mode')
+    const caret = q<HTMLButtonElement>('detail-send-caret')
+    expect(caret.disabled).toBe(true)
+    expect(caret.title).toBe('Unavailable in standalone mode')
+
+    for (const id of ['detail-stage-send-image', 'detail-send-gen-params', 'detail-send-prompt-workflow', 'detail-send-negative-workflow']) {
+      const button = document.body.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)
+      if (!button) continue
+      expect(button.disabled).toBe(true)
+      expect(button.title).toBe('Unavailable in standalone mode')
+    }
+  })
+})
