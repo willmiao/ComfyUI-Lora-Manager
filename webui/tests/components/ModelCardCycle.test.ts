@@ -151,6 +151,14 @@ describe('ModelCard hover cycling & group versions link', () => {
     w2.unmount()
   })
 
+  it('marks legacy PyTorch checkpoints only', () => {
+    for (const legacy_format of [true, false]) {
+      const w = mount(ModelCard, { props: { model: makeCardModel({ legacy_format }), settings: makeSettings() } })
+      expect(w.find('[data-testid="card-legacy-badge"]').exists()).toBe(legacy_format)
+      w.unmount()
+    }
+  })
+
   it('renders "N versions" link in group_by_model mode and emits open-versions on click', async () => {
     const w = mount(ModelCard, {
       props: { model: makeCardModel({ version_count: 4 }), settings: makeSettings({ group_by_model: true }), groupByModel: true },

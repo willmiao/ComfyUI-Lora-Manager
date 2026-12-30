@@ -873,6 +873,7 @@ export function createModelCard(model, modelType) {
                             }
                             return `<span class="badge-version-unit">${badges}${versionHtml}${quantBadge}</span>`;
                         })()}
+                        ${model.legacy_format ? `<span class="legacy-badge" title="${escapeAttribute(translate('modelCard.footer.legacyFormatHint', {}, 'Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.'))}">${escapeHtml(translate('modelCard.footer.legacyFormat', {}, 'Legacy format'))}</span>` : ''}
                         ${hasUsageCount ? `<span class="version-name" title="${translate('modelCard.usage.timesUsed', {}, 'Times used')}">${model.usage_count}×</span>` : ''}
                     </div>
                 </div>

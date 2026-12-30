@@ -199,6 +199,8 @@
         "footer": {
             "versionCount": "{count} 個版本",
             "viewAllVersions": "檢視所有本地版本",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "quantManual": "手動設定 — 重新連結和重新掃描不會變更此值",
             "quantResetAuto": "重設為自動"
         }
@@ -4275,6 +4277,8 @@
             "deselect": "取消選取 {name}",
             "openDetails": "{name} —— 開啟詳細資訊",
             "dropPreview": "拖放以取代預覽",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "editQuantization": "編輯精度 / 量化",
             "quantSaved": "精度已更新",
             "reblur": "再次隱藏敏感內容"

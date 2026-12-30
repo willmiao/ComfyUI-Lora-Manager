@@ -199,6 +199,8 @@
         "footer": {
             "versionCount": "{count} версий",
             "viewAllVersions": "Показать все локальные версии",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "quantManual": "Задано вручную — пересвязывание и повторное сканирование его не изменят",
             "quantResetAuto": "Сбросить на «Авто»"
         }
@@ -4275,6 +4277,8 @@
             "deselect": "Снять выбор с {name}",
             "openDetails": "{name} — открыть сведения",
             "dropPreview": "Перетащите, чтобы заменить превью",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "editQuantization": "Изменить точность / квантование",
             "quantSaved": "Точность обновлена",
             "reblur": "Снова скрыть чувствительный контент"

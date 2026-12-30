@@ -1216,6 +1216,12 @@ onBeforeUnmount(() => {
           data-testid="card-quant-badge"
           @click="onQuantClick"
         >{{ model.quantization }}</button>
+        <span
+          v-if="model.legacy_format"
+          class="shrink-0 rounded border border-line px-1.5 py-0.5 lm-t-micro font-semibold leading-none text-amber"
+          :title="t('webui.card.legacyFormatHint', {})"
+          data-testid="card-legacy-badge"
+        >{{ t('webui.card.legacyFormat', {}) }}</span>
         <div
           class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1.5 font-sans lm-t-card-meta leading-none tracking-normal text-muted"
           :title="metaRowTitle"

@@ -772,6 +772,19 @@
     padding: 1px 4px;
 }
 
+.legacy-badge {
+    display: inline-block;
+    font-size: 0.85em;
+    font-weight: 600;
+    line-height: 1.4;
+    padding: 1px 5px;
+    border-radius: var(--border-radius-xs);
+    border: 1px solid oklch(65% 0.13 75 / 0.45);
+    white-space: nowrap;
+    color: oklch(85% 0.11 80);
+    background: oklch(55% 0.12 75 / 0.25);
+}
+
 .quantization-popover {
     position: fixed;
     z-index: var(--z-overlay);

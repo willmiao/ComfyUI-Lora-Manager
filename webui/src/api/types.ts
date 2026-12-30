@@ -52,6 +52,8 @@ export interface LoraModel {
   version_count?: number | null
   quantization?: string | null
   quantization_source?: string | null
+  /** Pre-1.6 torch checkpoint that PyTorch 2.16+ refuses to load safely. */
+  legacy_format?: boolean
   source_platform?: string
   source_url?: string
   source_model_id?: string

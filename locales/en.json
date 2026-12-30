@@ -199,6 +199,8 @@
     "footer": {
       "versionCount": "{count} versions",
       "viewAllVersions": "View all local versions",
+      "legacyFormat": "Legacy format",
+      "legacyFormatHint": "Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
       "quantManual": "Manually set — relinks and rescans will not change it",
       "quantResetAuto": "Reset to Auto"
     }
@@ -4275,6 +4277,8 @@
       "deselect": "Deselect {name}",
       "openDetails": "{name} — open details",
       "dropPreview": "Drop to replace preview",
+      "legacyFormat": "Legacy format",
+      "legacyFormatHint": "Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
       "editQuantization": "Edit precision / quantization",
       "quantSaved": "Precision updated",
       "reblur": "Hide sensitive content again"

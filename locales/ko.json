@@ -199,6 +199,8 @@
         "footer": {
             "versionCount": "{count}개 버전",
             "viewAllVersions": "모든 로컬 버전 보기",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "quantManual": "수동 설정 — 다시 연결하거나 다시 스캔해도 변경되지 않습니다",
             "quantResetAuto": "자동으로 재설정"
         }
@@ -4275,6 +4277,8 @@
             "deselect": "{name} 선택 해제",
             "openDetails": "{name} — 세부 정보 열기",
             "dropPreview": "드롭하여 미리보기 교체",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "editQuantization": "정밀도 / 양자화 편집",
             "quantSaved": "정밀도 업데이트됨",
             "reblur": "민감한 콘텐츠 다시 숨기기"
