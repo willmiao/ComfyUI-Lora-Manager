@@ -3675,6 +3675,8 @@
             "tabsAria": "Secciones de estadísticas",
             "scopeAria": "Ámbito del tipo de modelo",
             "scopeAllTypes": "Todos los tipos de modelo",
+            "scopeTrackedModels": "[TODO: Translate] LoRAs, checkpoints & embeddings",
+            "scopeNote": "[TODO: Translate] Statistics currently cover LoRAs, checkpoints, and embeddings. Other models, workflows, and wildcards are not included.",
             "refreshAria": "Actualizar estadísticas",
             "rangeAria": "Intervalo de tiempo",
             "daysShort": "{days} d",

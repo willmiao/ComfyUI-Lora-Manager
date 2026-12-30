@@ -3675,6 +3675,8 @@
             "tabsAria": "통계 섹션",
             "scopeAria": "모델 유형 범위",
             "scopeAllTypes": "모든 모델 유형",
+            "scopeTrackedModels": "[TODO: Translate] LoRAs, checkpoints & embeddings",
+            "scopeNote": "[TODO: Translate] Statistics currently cover LoRAs, checkpoints, and embeddings. Other models, workflows, and wildcards are not included.",
             "refreshAria": "통계 새로고침",
             "rangeAria": "기간",
             "daysShort": "{days}일",

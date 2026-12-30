@@ -193,6 +193,8 @@ describe('StatsView integration', () => {
     expect(w.text()).toContain('Overview')
     expect(w.text()).toContain('Never used')
     expect(document.title).toBe('Statistics · LoRA Manager')
+    expect(w.find('[data-testid="stats-scope-select"] option').text()).toBe('LoRAs, checkpoints & embeddings')
+    expect(w.find('[data-testid="stats-scope-note"]').text()).toContain('Other models, workflows, and wildcards are not included')
   })
 
   it('navigates Overview insight to Storage filter and Review in library preselects native bulk mode', async () => {

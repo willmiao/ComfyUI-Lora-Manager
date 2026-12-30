@@ -3675,6 +3675,8 @@
             "tabsAria": "統計區段",
             "scopeAria": "模型類型範圍",
             "scopeAllTypes": "所有模型類型",
+            "scopeTrackedModels": "[TODO: Translate] LoRAs, checkpoints & embeddings",
+            "scopeNote": "[TODO: Translate] Statistics currently cover LoRAs, checkpoints, and embeddings. Other models, workflows, and wildcards are not included.",
             "refreshAria": "重新整理統計",
             "rangeAria": "時間範圍",
             "daysShort": "{days} 天",

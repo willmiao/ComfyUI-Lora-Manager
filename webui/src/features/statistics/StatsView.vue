@@ -104,7 +104,7 @@ const tabs = computed<Array<{ key: StatsTab; label: string }>>(() => [
 ])
 
 const scopeOptions = computed<Array<{ value: ModelScope; label: string }>>(() => [
-  { value: 'all', label: t('webui.stats.scopeAllTypes', {}) },
+  { value: 'all', label: t('webui.stats.scopeTrackedModels', {}) },
   { value: 'lora', label: t('webui.stats.lorasLabel', {}) },
   { value: 'checkpoint', label: t('webui.stats.checkpointsLabel', {}) },
   { value: 'embedding', label: t('webui.stats.embeddingsLabel', {}) },
@@ -125,7 +125,12 @@ async function refreshAll(): Promise<void> {
 <template>
   <div class="mx-auto w-full max-w-[1800px] px-4 pt-4 pb-8 sm:px-5" data-testid="stats-view">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="m-0 lm-t-h1 font-semibold tracking-[-0.015em] text-ink-strong">{{ t('webui.stats.title', {}) }}</h1>
+      <div class="min-w-0">
+        <h1 class="m-0 lm-t-h1 font-semibold tracking-[-0.015em] text-ink-strong">{{ t('webui.stats.title', {}) }}</h1>
+        <p class="mt-1 lm-t-label text-muted" data-testid="stats-scope-note">
+          {{ t('webui.stats.scopeNote', {}) }}
+        </p>
+      </div>
       <div class="flex items-center gap-2">
         <label class="sr-only" for="stats-scope-select">{{ t('webui.stats.scopeAria', {}) }}</label>
         <select
