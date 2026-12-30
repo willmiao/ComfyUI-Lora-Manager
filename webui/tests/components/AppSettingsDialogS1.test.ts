@@ -569,10 +569,11 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     for (const id of ['settings-theme-light', 'settings-theme-dark', 'settings-theme-auto']) {
       expect(exists(id)).toBe(true)
     }
-    // 15 preset chips rendered in a wrapping flow group with a collapse toggle
+    // Presets start collapsed to the five common chips plus the overflow chip and a collapse toggle
     const picker = q('theme-preset-picker')
     expect(picker.className).toContain('flex-wrap')
-    expect(picker.querySelectorAll('button')).toHaveLength(15)
+    expect(picker.querySelectorAll('button[aria-pressed]')).toHaveLength(5)
+    expect(exists('theme-preset-more-chip')).toBe(true)
     expect(exists('theme-preset-collapse-toggle')).toBe(true)
 
     // Display & content grid: density + 5 switches including video autoplay and hover cycle
