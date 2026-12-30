@@ -179,3 +179,28 @@ describe('ModelContextMenuMixin precision editing', () => {
     expect(openQuantizationEditor).toHaveBeenCalledWith(card);
   });
 });
+
+describe('ModelContextMenuMixin.updateConvertLegacyMenuItem', () => {
+  it.each([['true', ''], ['false', 'none'], [undefined, 'none']])(
+    'shows the action only for legacy checkpoints (%s)',
+    (legacyFormat, display) => {
+      document.body.innerHTML = '<div id="menu"><div data-action="convert-legacy"></div></div>';
+      const menu = document.getElementById('menu');
+      ModelContextMenuMixin.updateConvertLegacyMenuItem.call(
+        { menu },
+        { dataset: { legacy_format: legacyFormat } }
+      );
+      expect(menu.firstElementChild.style.display).toBe(display);
+    }
+  );
+
+  it('routes the menu action to the conversion', () => {
+    const convertLegacyModel = vi.fn();
+    const handled = ModelContextMenuMixin.handleCommonMenuActions.call(
+      { convertLegacyModel, currentCard: { dataset: { filepath: '/m/up.pth' } } },
+      'convert-legacy'
+    );
+    expect(handled).toBe(true);
+    expect(convertLegacyModel).toHaveBeenCalledWith('/m/up.pth');
+  });
+});

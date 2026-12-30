@@ -6,13 +6,23 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Iterable, List, Mapping, Optional, TYPE_CHECKING, cast
 
 from ..services.service_registry import ServiceRegistry
 from ..services.pending_delete_service import get_pending_delete_service
 from ..utils.constants import PREVIEW_EXTENSIONS
+from ..utils.example_images_paths import get_model_folder, is_hash_folder
+from ..utils.file_utils import calculate_sha256
+from ..utils.legacy_checkpoint import is_legacy_checkpoint, legacy_format_warning_active
+from ..utils.legacy_checkpoint_converter import (
+    LEGACY_BACKUP_SUFFIX,
+    LegacyCheckpointError,
+    convert_legacy_checkpoint,
+)
 from ..utils.metadata_manager import MetadataManager
+from ..utils.models import QUANTIZATION_SOURCE_MANUAL, resolve_quantization
 from ..utils.sidecar_paths import (
     get_metadata_path,
     get_preview_dir,
@@ -182,6 +192,7 @@ class ModelLifecycleService:
         self._update_service = update_service
         self._update_sync_tasks: set[asyncio.Task[Any]] = set()
         self._update_sync_lock = asyncio.Lock()
+        self._conversion_lock = asyncio.Lock()
 
     async def delete_model(self, file_path: str) -> Dict[str, object]:
         """Delete a model file and associated artefacts."""
@@ -680,6 +691,140 @@ class ModelLifecycleService:
             "renamed_files": renamed_files,
             "reload_required": False,
         }
+
+    async def convert_legacy_model(self, file_path: str) -> Dict[str, object]:
+        """Convert a pre-1.6 torch checkpoint to safetensors next to the original.
+
+        The original is kept with a ``.legacy`` suffix. Sidecar and previews
+        are named after the extension-less stem, so they carry over as they
+        are. Conversion changes the file hash; the original one is stored as
+        ``source_sha256`` because that is what CivitAI and OpenModelDB index.
+        """
+
+        if not isinstance(file_path, str) or not file_path:
+            raise ValueError("File path is required")
+
+        if not legacy_format_warning_active():
+            raise LegacyCheckpointError(
+                "Conversion is only needed in ComfyUI with PyTorch 2.16 or newer"
+            )
+
+        _require_path_in_library_roots(file_path, self._scanner, label="File path")
+
+        # Serialized: conversions are disk-bound, and a double click must not
+        # convert the same file twice.
+        async with self._conversion_lock:
+            return await self._convert_legacy_model_locked(file_path)
+
+    async def _convert_legacy_model_locked(self, file_path: str) -> Dict[str, object]:
+        if not os.path.isfile(file_path):
+            raise ValueError("Model file not found")
+        if not await asyncio.to_thread(is_legacy_checkpoint, file_path):
+            raise LegacyCheckpointError("This model is not in the legacy PyTorch format")
+
+        new_file_path = (os.path.splitext(file_path)[0] + ".safetensors").replace(
+            os.sep, "/"
+        )
+        backup_path = file_path + LEGACY_BACKUP_SUFFIX
+        for path in (new_file_path, backup_path):
+            if os.path.lexists(path):
+                raise LegacyCheckpointError(
+                    f"A file named {os.path.basename(path)} already exists"
+                )
+
+        metadata: Dict[str, Any] = dict(
+            await self._metadata_manager.load_metadata_payload(file_path) or {}
+        )
+        if not metadata:
+            cache = await self._scanner.get_cached_data()
+            metadata = dict(
+                next(
+                    (item for item in cache.raw_data if item.get("file_path") == file_path),
+                    {},
+                )
+            )
+        metadata.pop("folder", None)
+
+        # The sidecar may have come with the model. Its hash ends up in folder
+        # names and requests, so anything that is not a hash is replaced.
+        source_sha256 = str(metadata.get("sha256") or "").lower()
+        if not is_hash_folder(source_sha256):
+            source_sha256 = (await calculate_sha256(file_path) or "").lower()
+
+        result = await asyncio.to_thread(
+            convert_legacy_checkpoint, file_path, new_file_path
+        )
+
+        original_moved = False
+        try:
+            sha256 = (await calculate_sha256(new_file_path) or "").lower()
+            if not sha256:
+                raise LegacyCheckpointError("The converted file could not be read back")
+
+            metadata.update(
+                {
+                    "file_name": os.path.splitext(os.path.basename(new_file_path))[0],
+                    "file_path": new_file_path,
+                    "size": os.path.getsize(new_file_path),
+                    "sha256": sha256,
+                    "hash_status": "completed",
+                    "source_sha256": source_sha256,
+                    # The converted header carries no AutoV3 hash: checked, unavailable.
+                    "autov3": None,
+                }
+            )
+            if metadata.get("quantization_source") != QUANTIZATION_SOURCE_MANUAL:
+                quantization, quantization_source = await asyncio.to_thread(
+                    resolve_quantization, new_file_path, None, sha256
+                )
+                metadata["quantization"] = quantization
+                metadata["quantization_source"] = quantization_source
+
+            os.rename(file_path, backup_path)
+            original_moved = True
+            if not await self._metadata_manager.save_metadata(new_file_path, metadata):
+                raise OSError("Failed to save the metadata of the converted model")
+        except BaseException:
+            # Leave the library exactly as it was, also when cancelled.
+            if original_moved:
+                os.rename(backup_path, file_path)
+            if os.path.exists(new_file_path):
+                os.remove(new_file_path)
+            raise
+
+        await asyncio.to_thread(self._copy_example_images, source_sha256, sha256)
+        await self._scanner.update_single_model_cache(
+            file_path, new_file_path, metadata
+        )
+        logger.info(
+            "Converted legacy checkpoint %s to safetensors (%d tensors, %d other values skipped)",
+            file_path,
+            result.tensor_count,
+            result.skipped_count,
+        )
+        return {
+            "success": True,
+            "new_file_path": new_file_path,
+            "backup_path": backup_path.replace(os.sep, "/"),
+            "tensor_count": result.tensor_count,
+        }
+
+    @staticmethod
+    def _copy_example_images(old_sha256: str, new_sha256: str) -> None:
+        """Make a model's example images available under its new hash.
+
+        Example folders are named after the file hash. They are copied, not
+        moved, because the backup or a duplicate may still use the old one.
+        """
+        source = get_model_folder(old_sha256)
+        destination = get_model_folder(new_sha256)
+        if not source or not os.path.isdir(source) or os.path.exists(destination):
+            return
+        try:
+            shutil.copytree(source, destination, symlinks=True)
+        except OSError as exc:
+            # The model itself converted fine; the originals are still there.
+            logger.warning("Could not copy example images to %s: %s", destination, exc)
 
     def _rename_companion_files(
         self,

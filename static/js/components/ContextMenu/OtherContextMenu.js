@@ -19,8 +19,9 @@ export class OtherContextMenu extends BaseContextMenu {
         return getModelApiClient().saveModelMetadata(filePath, data);
     }
 
-    prepareMenu() {
+    prepareMenu(card) {
         this.updateExcludeMenuItem();
+        this.updateConvertLegacyMenuItem(card);
     }
 
     handleMenuAction(action) {

@@ -144,6 +144,7 @@ export interface ModelDetailData {
   fileSize: number
   sha256: string
   hashStatus: string
+  legacyFormat: boolean
   tags: string[]
   triggerWords: string[]
   usageTips: Record<string, unknown>
@@ -557,6 +558,7 @@ export function normalizeModelDetail(
     fileSize: Number(detail.size ?? list.file_size ?? 0) || 0,
     sha256: String(detail.sha256 || list.sha256 || ''),
     hashStatus: String(detail.hash_status ?? list.hash_status ?? ''),
+    legacyFormat: Boolean(detail.legacy_format ?? list.legacy_format),
     tags: uniqueStrings(detail.tags ?? list.tags),
     triggerWords: uniqueStrings(triggerWordSource),
     usageTips: parseUsageTips(detail.usage_tips ?? list.usage_tips),

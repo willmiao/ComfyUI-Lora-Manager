@@ -816,6 +816,13 @@ class DownloadManager:
             if target_hash and local_hash:
                 if local_hash == target_hash:
                     return item
+                # A converted legacy checkpoint keeps the hash of the file it
+                # was downloaded as in its sidecar.
+                payload = await MetadataManager.load_metadata_payload(
+                    str(item.get("file_path") or "")
+                )
+                if str(payload.get("source_sha256") or "").lower() == target_hash:
+                    return item
                 # Both sides carry hashes that differ: this is a different
                 # file of the same version — do not fall back to name match.
                 continue

@@ -1391,6 +1391,23 @@ class ModelManagementHandler:
             )
             return web.json_response({"success": False, "error": str(exc)}, status=500)
 
+    async def convert_legacy_model(self, request: web.Request) -> web.Response:
+        """Convert a pre-1.6 torch checkpoint to safetensors, keeping a backup."""
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+        file_path = data.get("file_path") if isinstance(data, dict) else None
+        try:
+            result = await self._lifecycle_service.convert_legacy_model(file_path)
+        except ValueError as exc:
+            return web.json_response({"success": False, "error": str(exc)}, status=400)
+        except Exception as exc:
+            self._logger.error("Error converting model: %s", exc, exc_info=True)
+            return web.json_response({"success": False, "error": str(exc)}, status=500)
+        _broadcast_models_changed()
+        return web.json_response(result)
+
     async def calculate_model_hash(self, request: web.Request) -> web.Response:
         """Calculate the SHA256 hash of a single model on demand.
 
@@ -4406,6 +4423,7 @@ class ModelHandlerSet:
             "bulk_delete_models": self.management.bulk_delete_models,
             "verify_duplicates": self.management.verify_duplicates,
             "calculate_model_hash": self.management.calculate_model_hash,
+            "convert_legacy_model": self.management.convert_legacy_model,
             "get_top_tags": self.query.get_top_tags,
             "search_tags": self.query.search_tags,
             "get_base_models": self.query.get_base_models,

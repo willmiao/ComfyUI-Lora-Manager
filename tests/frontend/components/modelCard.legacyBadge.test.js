@@ -111,6 +111,7 @@ describe('ModelCard legacy format badge', () => {
       const card = createModelCard(createCheckpointModel({ legacy_format }), 'checkpoints');
       const badge = card.querySelector('.legacy-badge');
       expect(Boolean(badge)).toBe(shown);
+      expect(card.dataset.legacy_format).toBe(String(shown));
       if (shown) {
         expect(badge.title).toContain('Legacy format:');
         expect(badge.title).toContain('weights_only=True');

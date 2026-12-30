@@ -164,6 +164,8 @@ export function getApiEndpoints(modelType) {
         // Lazy-hash models (checkpoints, VAEs, text encoders) compute SHA256
         // on demand; the model modal triggers it from this endpoint.
         calculateHash: `/api/lm/${modelType}/calculate-hash`,
+        // Pre-1.6 torch checkpoints that current PyTorch refuses to load
+        convertLegacy: `/api/lm/${modelType}/convert-legacy`,
 
         // Auto-organize operations
         autoOrganize: `/api/lm/${modelType}/auto-organize`,

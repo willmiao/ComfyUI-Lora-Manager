@@ -12,7 +12,7 @@ from typing import Any, Awaitable, Callable, Dict, Iterable, Optional, Protocol,
 from ..services.settings_manager import SettingsManager
 from ..utils.civitai_utils import resolve_license_payload
 from ..utils.constants import is_empty_placeholder_hash
-from ..utils.example_images_paths import get_model_folder
+from ..utils.example_images_paths import get_model_folder, is_hash_folder
 from ..utils.example_local_files import (
     ExampleLocalIndex,
     merge_images_with_retention,
@@ -699,6 +699,14 @@ class MetadataSyncService:
                 )
                 return False, error_msg
             sha256 = repaired
+
+        # A model converted from the legacy torch format is published under the
+        # hash of the original file, so that is the one to look up. Any batch
+        # prefetch asked for the converted file's hash and proves nothing.
+        source_sha256 = model_data.get("source_sha256")
+        if isinstance(source_sha256, str) and is_hash_folder(source_sha256):
+            sha256 = source_sha256
+            known_civitai_miss = False
 
         try:
             provider_attempts: list[tuple[Optional[str], MetadataProviderProtocol]] = []
