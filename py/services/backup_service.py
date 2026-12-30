@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 from ..utils.cache_paths import CacheType, get_cache_base_dir, get_cache_file_path
-from ..utils.settings_paths import get_settings_dir
+from ..utils.settings_paths import get_settings_dir, resolve_backup_dir
 from .settings_manager import get_settings_manager
 
 logger = logging.getLogger(__name__)
@@ -49,8 +49,7 @@ class BackupService:
 
     def __init__(self, *, settings_manager=None, backup_dir: str | None = None) -> None:
         self._settings = settings_manager or get_settings_manager()
-        self._backup_dir = Path(backup_dir or self._resolve_backup_dir())
-        self._backup_dir.mkdir(parents=True, exist_ok=True)
+        self._backup_dir_override = Path(backup_dir) if backup_dir else None
         self._lock = asyncio.Lock()
         self._auto_task: asyncio.Task[None] | None = None
 
@@ -62,12 +61,16 @@ class BackupService:
             cls._instance._ensure_auto_snapshot_task()
             return cls._instance
 
-    @staticmethod
-    def _resolve_backup_dir() -> str:
-        return os.path.join(get_settings_dir(create=True), "backups")
+    def _get_backup_dir(self) -> Path:
+        if self._backup_dir_override is not None:
+            backup_dir = self._backup_dir_override
+        else:
+            backup_dir = Path(resolve_backup_dir(self._settings))
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        return backup_dir
 
     def get_backup_dir(self) -> str:
-        return str(self._backup_dir)
+        return str(self._get_backup_dir())
 
     def _ensure_auto_snapshot_task(self) -> None:
         if self._auto_task is not None and not self._auto_task.done():
@@ -212,6 +215,7 @@ class BackupService:
         """
 
         async with self._lock:
+            backup_dir = self._get_backup_dir()
             raw_targets = self._model_update_targets()
             entries: list[BackupEntry] = []
             for kind, archive_path, target_path in raw_targets:
@@ -234,15 +238,15 @@ class BackupService:
 
             manifest = self._build_manifest(entries, snapshot_type=snapshot_type)
             archive_name = self._build_archive_name(snapshot_type=snapshot_type)
-            fd, temp_path = tempfile.mkstemp(suffix=".zip", dir=str(self._backup_dir))
+            fd, temp_path = tempfile.mkstemp(suffix=".zip", dir=str(backup_dir))
             os.close(fd)
 
             try:
                 self._write_archive(temp_path, entries, manifest)
                 if persist:
-                    final_path = self._backup_dir / archive_name
+                    final_path = backup_dir / archive_name
                     os.replace(temp_path, final_path)
-                    self._prune_snapshots()
+                    self._prune_snapshots(backup_dir)
                     return {
                         "archive_path": str(final_path),
                         "archive_name": final_path.name,
@@ -264,12 +268,13 @@ class BackupService:
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         return f"lora-manager-backup-{timestamp}-{snapshot_type}.zip"
 
-    def _prune_snapshots(self) -> None:
+    def _prune_snapshots(self, backup_dir: Path | None = None) -> None:
         retention = self._get_setting_int(
             "backup_retention_count", DEFAULT_BACKUP_RETENTION_COUNT
         )
+        directory = backup_dir or self._get_backup_dir()
         archives = sorted(
-            self._backup_dir.glob("lora-manager-backup-*-auto.zip"),
+            directory.glob("lora-manager-backup-*-auto.zip"),
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         )
@@ -386,7 +391,8 @@ class BackupService:
 
     def get_available_snapshots(self) -> list[dict[str, Any]]:
         snapshots: list[dict[str, Any]] = []
-        for path in sorted(self._backup_dir.glob("lora-manager-backup-*.zip")):
+        backup_dir = self._get_backup_dir()
+        for path in sorted(backup_dir.glob("lora-manager-backup-*.zip")):
             try:
                 stat = path.stat()
             except OSError:

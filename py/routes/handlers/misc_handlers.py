@@ -92,6 +92,7 @@ from ...utils.example_images_paths import (
 )
 from ...utils.lora_metadata import extract_trained_words
 from ...utils.session_logging import get_standalone_session_log_snapshot
+from ...utils.settings_paths import resolve_backup_dir, validate_backup_path
 from ...utils.sidecar_paths import (
     describe_sidecar_root,
     get_configured_sidecar_root,
@@ -2150,6 +2151,13 @@ class SettingsHandler:
                     if validation_error:
                         return web.json_response(
                             {"success": False, "error": validation_error}
+                        )
+                if key == "backup_path":
+                    try:
+                        data[key] = validate_backup_path(value)
+                    except ValueError as exc:
+                        return web.json_response(
+                            {"success": False, "error": str(exc)}
                         )
                 if key == "update_channel" and value not in ("release", "nightly"):
                     return web.json_response(
@@ -4355,13 +4363,8 @@ class FileSystemHandler:
 
     async def open_backup_location(self, request: web.Request) -> web.Response:
         try:
-            settings_file = getattr(self._settings, "settings_file", None)
-            if not settings_file:
-                return web.json_response(
-                    {"success": False, "error": "Settings file not found"}, status=404
-                )
-
-            backup_dir = os.path.join(os.path.dirname(os.path.abspath(settings_file)), "backups")
+            backup_dir = resolve_backup_dir(self._settings)
+            os.makedirs(backup_dir, exist_ok=True)
             return await self._open_path(backup_dir)
         except Exception as exc:  # pragma: no cover - defensive logging
             logger.error("Failed to open backup location: %s", exc, exc_info=True)

@@ -44,6 +44,7 @@ from ..utils.settings_paths import (
     get_legacy_settings_path,
     get_settings_dir_override,
     is_settings_dir_pinned,
+    validate_backup_path,
 )
 from ..utils.tag_priorities import (
     PriorityTagEntry,
@@ -225,6 +226,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "unknown_base_model_routing": "diffusion_model",
     "backup_auto_enabled": True,
     "backup_retention_count": 5,
+    "backup_path": "",
     "use_new_license_icons": True,
     "group_by_model": False,
     "sticky_controls": False,
@@ -2153,6 +2155,8 @@ class SettingsManager:
             value = self._normalize_workflow_path(value)
         elif key == "workflow_path":
             value = self._normalize_workflow_path(value)
+        elif key == "backup_path":
+            value = validate_backup_path(value)
         elif key == "recipes_path":
             current_recipes_dir = self._get_effective_recipes_dir()
             value = self._normalize_recipes_path_value(value)

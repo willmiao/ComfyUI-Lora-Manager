@@ -4006,6 +4006,11 @@ export class SettingsManager {
             backupRetentionCountInput.value = state.global.settings.backup_retention_count ?? 5;
         }
 
+        const backupPathInput = document.getElementById('backupPath');
+        if (backupPathInput) {
+            backupPathInput.value = state.global.settings.backup_path || '';
+        }
+
         await this.updateBackupStatus();
     }
 
@@ -5579,7 +5584,7 @@ export class SettingsManager {
 
             if (settingKey === 'recipes_path') {
                 showToast('toast.settings.recipesPathUpdated', {}, 'success');
-            } else if (settingKey === 'backup_retention_count') {
+            } else if (settingKey === 'backup_retention_count' || settingKey === 'backup_path') {
                 await this.updateBackupStatus();
                 showToast('toast.settings.settingsUpdated', { setting: settingKey.replace(/_/g, ' ') }, 'success');
             } else {

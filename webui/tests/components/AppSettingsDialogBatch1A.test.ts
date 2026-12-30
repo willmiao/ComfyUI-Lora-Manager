@@ -223,6 +223,29 @@ describe('Batch 0 + Batch 1A native Settings fields', () => {
     expect(vi.mocked(saveAppSettings).mock.calls[0][0]).toEqual({ backup_auto_enabled: false, backup_retention_count: 1 })
   })
 
+  it('backup folder edits save through backup_path', async () => {
+    await mountDialog({ backup_path: '/old/backups' })
+    const input = q<HTMLInputElement>('settings-field-backup_path')
+    expect(input.value).toBe('/old/backups')
+    input.value = '/new/backups'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    q('app-settings-apply').click()
+    await flushPromises()
+    expect(vi.mocked(saveAppSettings).mock.calls[0][0]).toEqual({ backup_path: '/new/backups' })
+  })
+
+  it('clearing backup folder restores the default location', async () => {
+    await mountDialog({ backup_path: '/custom/backups' })
+    const input = q<HTMLInputElement>('settings-field-backup_path')
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    q('app-settings-apply').click()
+    await flushPromises()
+    expect(vi.mocked(saveAppSettings).mock.calls[0][0]).toEqual({ backup_path: '' })
+  })
+
   it('backup export and open folder call APIs and surface feedback', async () => {
     await mountDialog()
     await flushPromises()

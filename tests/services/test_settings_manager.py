@@ -1351,6 +1351,29 @@ def test_set_recipes_path_rejects_file_target(manager, tmp_path):
     assert manager.get("recipes_path") == ""
 
 
+def test_set_backup_path_creates_folder_and_can_clear(manager, tmp_path):
+    backup_dir = tmp_path / "custom-backups"
+
+    manager.set("backup_path", str(backup_dir))
+
+    assert manager.get("backup_path") == os.path.abspath(str(backup_dir))
+    assert backup_dir.is_dir()
+
+    manager.set("backup_path", "")
+
+    assert manager.get("backup_path") == ""
+
+
+def test_set_backup_path_rejects_file_target(manager, tmp_path):
+    target_file = tmp_path / "not_a_directory"
+    target_file.write_text("blocked", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="directory"):
+        manager.set("backup_path", str(target_file))
+
+    assert manager.get("backup_path") == ""
+
+
 def test_extra_folder_paths_stored_separately(manager, tmp_path):
     lora_dir = tmp_path / "loras"
     extra_dir = tmp_path / "extra_loras"
