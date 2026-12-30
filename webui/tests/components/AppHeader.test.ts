@@ -129,15 +129,21 @@ describe('AppHeader Bell TaskCenter state and TaskDock mutual exclusion', () => 
     const ui = useUiStore()
     const tasks = useTaskStore()
     tasks.upsert({ id: 't1', kind: 'bulk', title: 'Job', status: 'running', progress: 20, createdAt: Date.now() })
+    await w.vm.$nextTick()
     expect(tasks.collapsed).toBe(false)
 
     const trigger = w.find('[data-testid="header-task-center-trigger"]')
     expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(trigger.attributes('aria-haspopup')).toBe('dialog')
+    expect(trigger.attributes('aria-controls')).toBe('task-center-panel')
+    expect(trigger.attributes('aria-label')).toBe('Tasks and downloads, Active: 1')
+    expect(w.find('[role="status"]').text()).toBe('Tasks: 1 task')
 
     await trigger.trigger('click')
     expect(ui.taskCenterOpen).toBe(true)
     expect(trigger.attributes('aria-expanded')).toBe('true')
     expect(document.body.querySelector('[data-testid="task-center"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="task-center"]')?.id).toBe('task-center-panel')
     expect(tasks.collapsed).toBe(true)
 
     // Escape closes via TaskCenterPanel emit('close') -> ui.taskCenterOpen = false.

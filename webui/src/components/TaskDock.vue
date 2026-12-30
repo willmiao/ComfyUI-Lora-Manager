@@ -13,6 +13,7 @@ const expandedActiveCount = computed(
   () => expandedItems.value.filter((item) => item.status === 'running' || item.status === 'paused').length,
 )
 const hasCompleted = computed(() => store.items.some((item) => item.status === 'completed'))
+const hasRunning = computed(() => store.items.some((item) => item.status === 'running'))
 
 // Collapse expanded cards once when detail modal opens so stacked bottom-right cards never
 // cover detail version row buttons; row-inline progress and the compact pill remain accessible.
@@ -72,7 +73,7 @@ function hasCounters(task: TaskEntry): boolean {
         @click="store.setCollapsed(false)"
       >
         <LoaderCircle
-          v-if="store.activeCount > 0"
+          v-if="hasRunning"
           :size="14"
           :stroke-width="1.8"
           class="animate-spin text-accent"
@@ -85,7 +86,7 @@ function hasCounters(task: TaskEntry): boolean {
           v-if="store.activeCount > 0"
           class="text-accent"
           data-testid="task-dock-collapsed-active"
-        >· {{ t('webui.tasks.running', {}) }}</span>
+        >· {{ hasRunning ? t('webui.tasks.running', {}) : t('webui.tasks.paused', {}) }}</span>
         <ChevronUp :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
       </button>
 

@@ -330,6 +330,25 @@ describe('useTaskStore — client-side history persistence & clearCompleted', ()
     expect(useTaskStore(createPinia()).history.map((h) => h.id)).toEqual(['ok'])
   })
 
+  it('dismissHistoryEntry removes one exact run and prunes only handlers that are no longer live', () => {
+    const store = getStore()
+    const failedRetry = vi.fn()
+    store.upsert(entry('same', { status: 'completed', createdAt: 100 }))
+    store.upsert(entry('same', { status: 'error', errorText: 'boom', createdAt: 200 }))
+    store.registerRetryHandler('same', failedRetry)
+
+    expect(store.dismissHistoryEntry('same', 100)).toBe(true)
+    expect(store.history.map((h) => `${h.id}:${h.createdAt}`)).toEqual(['same:200'])
+    expect(store.hasRetryHandler('same')).toBe(true)
+    expect(store.dismissHistoryEntry('missing', 1)).toBe(false)
+
+    expect(store.remove('same')).toBe(true)
+    expect(store.hasRetryHandler('same')).toBe(true)
+    expect(store.dismissHistoryEntry('same', 200)).toBe(true)
+    expect(store.history).toEqual([])
+    expect(store.hasRetryHandler('same')).toBe(false)
+  })
+
   it('clearCompleted removes only completed entries while keeping failures, retry handlers and active tasks', async () => {
     const store = getStore()
     const cancelSpy = vi.fn()

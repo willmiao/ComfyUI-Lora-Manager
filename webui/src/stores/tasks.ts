@@ -216,6 +216,15 @@ export const useTaskStore = defineStore('tasks', () => {
     pruneRetryHandlers()
   }
 
+  function dismissHistoryEntry(id: string, createdAt: number): boolean {
+    const next = history.value.filter((entry) => entry.id !== id || entry.createdAt !== createdAt)
+    if (next.length === history.value.length) return false
+    history.value = next
+    pruneActionHandlers()
+    pruneRetryHandlers()
+    return true
+  }
+
   function setCollapsed(value: boolean): void {
     collapsed.value = value
   }
@@ -447,6 +456,7 @@ export const useTaskStore = defineStore('tasks', () => {
     patch,
     remove,
     clearCompleted,
+    dismissHistoryEntry,
     setCollapsed,
     registerCancelHandler,
     unregisterCancelHandler,
