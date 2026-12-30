@@ -3,6 +3,7 @@ from aiohttp import web
 from typing import Set, Dict, Optional, Any
 from uuid import uuid4
 import asyncio
+import time
 from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,8 @@ class WebSocketManager:
         self._download_progress: Dict[str, Dict[str, Any]] = {}
         # Cache last initialization progress payloads
         self._last_init_progress: Dict[str, Dict[str, Any]] = {}
+        # Cache latest fetch-progress task frames so reconnects/late tabs can resync active work.
+        self._fetch_progress_cache: Dict[str, Dict[str, Any]] = {}
         # Add auto-organize progress tracking
         self._auto_organize_progress: Optional[Dict[str, Any]] = None
         # Add filename template progress tracking
@@ -31,8 +34,9 @@ class WebSocketManager:
         ws = web.WebSocketResponse()
         await ws.prepare(request)
         self._websockets.add(ws)
-        
+
         try:
+            await self._send_cached_fetch_progress(ws)
             async for msg in ws:
                 if msg.type == web.WSMsgType.ERROR:
                     logger.error(f'WebSocket error: {ws.exception()}')
@@ -97,8 +101,95 @@ class WebSocketManager:
             self.cleanup_download_progress(download_id)
             logger.debug(f"Delayed cleanup completed for download {download_id}")
     
+    FETCH_PROGRESS_TERMINAL_TTL_SECONDS = 120.0
+    FETCH_PROGRESS_MAX_ENTRIES = 64
+
+    @staticmethod
+    def _fetch_progress_cache_key(data: Dict[str, Any]) -> Optional[str]:
+        msg_type = data.get('type')
+        status = data.get('status')
+        if msg_type == 'scan_progress':
+            subtype = data.get('model_type') or data.get('pageType') or 'default'
+            return f'scan:{subtype}'
+        if msg_type == 'example_images_progress':
+            return 'example_images'
+        if msg_type == 'model_updates_progress':
+            task_id = data.get('task_id')
+            if isinstance(task_id, str) and task_id:
+                model_type = data.get('model_type') if isinstance(data.get('model_type'), str) else ''
+                return f'updates:{model_type}:{task_id}'
+            return None
+        if msg_type is None and isinstance(status, str):
+            has_counts = (
+                isinstance(data.get('total'), (int, float))
+                or isinstance(data.get('processed'), (int, float))
+            )
+            if status == 'error' or (
+                has_counts
+                and status in {'started', 'processing', 'completed', 'cancelled', 'rate_limited', 'error'}
+            ):
+                return 'metadata'
+        return None
+
+    @staticmethod
+    def _is_terminal_fetch_progress(data: Dict[str, Any]) -> bool:
+        status = str(data.get('status') or '').lower()
+        msg_type = data.get('type')
+        if msg_type == 'scan_progress':
+            return status in {'completed', 'complete', 'done', 'finished', 'cancelled', 'canceled', 'error'}
+        if msg_type == 'example_images_progress':
+            return status in {'completed', 'done', 'success', 'error', 'failed', 'stopped', 'cancelled', 'canceled'}
+        if msg_type == 'model_updates_progress':
+            return status in {'completed', 'complete', 'done', 'finished', 'cancelled', 'canceled', 'error', 'rate_limited'}
+        if msg_type is None:
+            return status in {'completed', 'cancelled', 'rate_limited', 'error'}
+        return False
+
+    def _record_fetch_progress(self, data: Dict[str, Any]) -> None:
+        key = self._fetch_progress_cache_key(data)
+        if not key:
+            return
+        now = time.monotonic()
+        self._fetch_progress_cache[key] = {
+            'payload': dict(data),
+            'terminal': self._is_terminal_fetch_progress(data),
+            'updated_at': now,
+        }
+        self._prune_fetch_progress_cache(now)
+
+    def _prune_fetch_progress_cache(self, now: Optional[float] = None) -> None:
+        now = time.monotonic() if now is None else now
+        ttl = self.FETCH_PROGRESS_TERMINAL_TTL_SECONDS
+        for key, entry in list(self._fetch_progress_cache.items()):
+            if entry['terminal'] and now - entry['updated_at'] > ttl:
+                self._fetch_progress_cache.pop(key, None)
+        if len(self._fetch_progress_cache) <= self.FETCH_PROGRESS_MAX_ENTRIES:
+            return
+        # Evict old terminal snapshots first, then oldest active entries only if still over limit.
+        candidates = sorted(
+            self._fetch_progress_cache.items(),
+            key=lambda item: (0 if item[1]['terminal'] else 1, item[1]['updated_at']),
+        )
+        for key, _entry in candidates[: len(self._fetch_progress_cache) - self.FETCH_PROGRESS_MAX_ENTRIES]:
+            self._fetch_progress_cache.pop(key, None)
+
+    async def _send_cached_fetch_progress(self, ws: web.WebSocketResponse) -> None:
+        now = time.monotonic()
+        ttl = self.FETCH_PROGRESS_TERMINAL_TTL_SECONDS
+        for entry in sorted(self._fetch_progress_cache.values(), key=lambda item: item['updated_at']):
+            if entry['terminal'] and now - entry['updated_at'] > ttl:
+                continue
+            payload = dict(entry['payload'])
+            payload['_replay'] = True
+            try:
+                await ws.send_json(payload)
+            except Exception as exc:
+                logger.debug(f'Error sending cached fetch progress: {exc}')
+                break
+
     async def broadcast(self, data: Dict[str, Any]):
         """Broadcast message to all connected clients"""
+        self._record_fetch_progress(data)
         if not self._websockets:
             return
             

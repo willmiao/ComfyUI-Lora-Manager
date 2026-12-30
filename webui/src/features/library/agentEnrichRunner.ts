@@ -84,16 +84,30 @@ export function patchModelItemsInListCache(
   return oldData
 }
 
-function retryLabel(): string {
-  return t('common.actions.retry', {})
+const AGENT_RETRY_KIND = 'agent-enrich'
+
+function retryFields(paths: string[]) {
+  return {
+    canRetry: true,
+    retryKind: AGENT_RETRY_KIND,
+    retryData: [...paths],
+  }
 }
 
 function attachRetry(taskId: string, paths: string[], deps: AgentRunDeps): void {
-  deps.tasks.registerActionHandler(taskId, () => {
-    void startAgentEnrichRun(paths, deps)
-  })
   deps.tasks.registerRetryHandler(taskId, () => {
     void startAgentEnrichRun(paths, deps)
+  })
+}
+
+/** Re-register the serializable Agent retry path after an SPA reload. */
+export function registerAgentRetryFallback(tasks: AgentRunDeps['tasks'], deps: AgentRunDeps): void {
+  tasks.registerRetryFallback(AGENT_RETRY_KIND, async (entry) => {
+    const paths = Array.isArray(entry.retryData)
+      ? entry.retryData.filter((path): path is string => typeof path === 'string' && path.length > 0)
+      : []
+    if (!paths.length) return
+    await startAgentEnrichRun(paths, deps)
   })
 }
 
@@ -118,7 +132,15 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
   const skipCount = typeof record.skipped === 'number' ? record.skipped : undefined
 
   if (rawStatus === 'started') {
-    deps.tasks.patch(taskId, { status: 'running', progress: 0, canCancel: true, actionLabel: undefined })
+    deps.tasks.patch(taskId, {
+      status: 'running',
+      progress: 0,
+      canCancel: true,
+      canRetry: false,
+      retryKind: undefined,
+      retryData: undefined,
+      actionLabel: undefined,
+    })
     return true
   }
 
@@ -132,6 +154,9 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
       currentLabel,
       canCancel: !cancelling,
       detail: cancelling ? task.detail : undefined,
+      canRetry: false,
+      retryKind: undefined,
+      retryData: undefined,
       actionLabel: undefined,
     }
     if (okCount !== undefined || skipCount !== undefined) {
@@ -168,7 +193,7 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
         progress: total > 0 ? clampPercent((processed / total) * 100) : null,
         detail: summary || t('webui.fetchAll.cancelledInfo', {}),
         counters: { ok: doneOk, skip: skipCount, ...(failCount ? { fail: failCount } : {}) },
-        actionLabel: retryLabel(),
+        ...retryFields(paths),
       })
       attachRetry(taskId, paths, deps)
       deps.toasts.info(summary || t('webui.agentEnrich.cancelledToast', {}))
@@ -180,7 +205,7 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
         errorText: reason,
         detail: summary || undefined,
         counters: { ok: doneOk, fail: failCount, skip: skipCount },
-        actionLabel: retryLabel(),
+        ...retryFields(paths),
       })
       attachRetry(taskId, paths, deps)
       deps.toasts.error(t('toast.agent.enrichFailed', { error: reason }))
@@ -194,6 +219,9 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
         canCancel: false,
         detail: summary,
         counters: { ok: doneOk, fail: failCount, ...(skipCount !== undefined ? { skip: skipCount } : {}) },
+        canRetry: false,
+        retryKind: undefined,
+        retryData: undefined,
         actionLabel: undefined,
       })
       const msgText = t('toast.agent.enrichComplete', { summary })
@@ -253,7 +281,12 @@ export async function startAgentEnrichRun(paths: string[], deps: AgentRunDeps): 
       return
     }
     const message = (error as Error)?.message || 'Failed to start AI metadata enrichment'
-    deps.tasks.patch(taskId, { status: 'error', canCancel: false, errorText: message, actionLabel: retryLabel() })
+    deps.tasks.patch(taskId, {
+      status: 'error',
+      canCancel: false,
+      errorText: message,
+      ...retryFields(cleanPaths),
+    })
     attachRetry(taskId, cleanPaths, deps)
     deps.toasts.error(message)
   }

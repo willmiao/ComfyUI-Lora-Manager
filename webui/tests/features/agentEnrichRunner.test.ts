@@ -6,6 +6,7 @@ import {
   handleAgentProgressMessage,
   isLlmConfiguredSettings,
   patchModelItemsInListCache,
+  registerAgentRetryFallback,
   requestEnrichModels,
   resetAgentEnrichRunnerForTests,
   startAgentEnrichRun,
@@ -45,6 +46,7 @@ function deps() {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   setActivePinia(createPinia())
   resetAgentEnrichRunnerForTests()
   vi.clearAllMocks()
@@ -155,6 +157,7 @@ describe('agentEnrichRunner', () => {
     expect(getTask().status).toBe('completed')
     expect(getTask().progress).toBe(100)
     expect(getTask().actionLabel).toBeUndefined()
+    expect(getTask().canRetry).toBe(false)
   })
 
   it('turns backend 400 LLM-not-configured into setup guide and other errors into retryable task', async () => {
@@ -171,6 +174,32 @@ describe('agentEnrichRunner', () => {
     await startAgentEnrichRun(['/sb/a.safetensors'], d)
     const failed = d.tasks.items.find((t) => t.id.startsWith('agent-enrich-'))!
     expect(failed.status).toBe('error')
-    expect(failed.actionLabel).toBe('Retry')
+    expect(failed.actionLabel).toBeUndefined()
+    expect(failed.retryKind).toBe('agent-enrich')
+    expect(failed.retryData).toEqual(['/sb/a.safetensors'])
+    expect(d.tasks.hasActionHandler(failed.id)).toBe(false)
+    expect(d.tasks.hasRetryHandler(failed.id)).toBe(true)
+  })
+
+  it('rehydrates the Agent retry fallback after reload and only shows one retry affordance', async () => {
+    mockedExecute.mockRejectedValueOnce(new Error('upstream network timeout'))
+    const first = deps()
+    await startAgentEnrichRun(['/sb/a.safetensors'], first)
+    const failed = first.tasks.items.find((t) => t.id.startsWith('agent-enrich-'))!
+    expect(failed.status).toBe('error')
+
+    setActivePinia(createPinia())
+    resetAgentEnrichRunnerForTests()
+    const reloaded = deps()
+    registerAgentRetryFallback(reloaded.tasks, reloaded)
+    const persisted = reloaded.tasks.history.find((entry) => entry.id === failed.id)!
+    expect(persisted.status).toBe('error')
+    expect(reloaded.tasks.hasActionHandler(persisted.id)).toBe(false)
+    expect(reloaded.tasks.hasRetryHandler(persisted.id)).toBe(true)
+
+    mockedExecute.mockClear()
+    mockedExecute.mockResolvedValue({ status: 'started', model_count: 1 })
+    await reloaded.tasks.retryTask(persisted.id, persisted)
+    expect(mockedExecute).toHaveBeenCalledWith('enrich_hf_metadata', ['/sb/a.safetensors'])
   })
 })

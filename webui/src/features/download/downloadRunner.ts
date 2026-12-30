@@ -52,6 +52,16 @@ export async function runSequentialDownloadBatch(
 ): Promise<BatchDownloadSummary> {
   const results: BatchDownloadResultItem[] = []
   const now = Date.now()
+  const retryPatch = (job: DownloadJobSpec): Partial<TaskEntry> => ({
+    canRetry: true,
+    retryKind: 'download-batch',
+    retryData: job,
+  })
+  const clearRetryPatch: Partial<TaskEntry> = {
+    canRetry: false,
+    retryKind: undefined,
+    retryData: undefined,
+  }
   let succeeded = 0
   let failed = 0
   let cancelled = 0
@@ -64,6 +74,20 @@ export async function runSequentialDownloadBatch(
       for (let rest = index; rest < jobs.length; rest++) {
         const pendingJob = jobs[rest]!
         cancelled++
+        const pendingDownloadId =
+          deps.downloadIdFor?.(pendingJob, rest) ||
+          `dl-${now}-${rest}-${Math.random().toString(36).slice(2, 8)}`
+        deps.taskStore.upsert({
+          id: `task-${pendingDownloadId}`,
+          kind: 'download',
+          title: pendingJob.label,
+          status: 'cancelled',
+          progress: null,
+          detail: t('webui.tasks.statusCancelled', {}),
+          canCancel: false,
+          ...retryPatch(pendingJob),
+          createdAt: Date.now(),
+        })
         const skippedResult: BatchDownloadResultItem = {
           key: pendingJob.key,
           label: pendingJob.label,
@@ -106,6 +130,7 @@ export async function runSequentialDownloadBatch(
           progress: 100,
           detail: info.detail || t('modals.download.status.finalizing', {}),
           canCancel: false,
+          ...clearRetryPatch,
         })
         return
       }
@@ -127,6 +152,11 @@ export async function runSequentialDownloadBatch(
         ...(info.bytesLabel ? { bytesLabel: info.bytesLabel } : {}),
         ...(isCancellingWait ? { detail: t('common.status.cancelling', {}) } : info.detail ? { detail: info.detail } : {}),
         ...(info.status === 'error' && info.detail ? { errorText: info.detail } : {}),
+        ...(info.status === 'error' || nextStatus === 'cancelled'
+          ? retryPatch(job)
+          : nextStatus === 'running' || nextStatus === 'paused'
+            ? clearRetryPatch
+            : {}),
         canCancel: !isCancellingWait && !state.backendCancelled && (nextStatus === 'running' || nextStatus === 'paused'),
       })
     }
@@ -216,17 +246,34 @@ export async function runSequentialDownloadBatch(
       if (httpSkipped || state.httpSkipped) {
         skipped++
         const msg = String(resRec?.message || state.skipMessage || t('recipes.batchImport.skipped', {}))
-        deps.taskStore.patch(taskId, { status: 'completed', progress: 100, canCancel: false, detail: msg })
+        deps.taskStore.patch(taskId, {
+          status: 'completed',
+          progress: 100,
+          canCancel: false,
+          detail: msg,
+          ...clearRetryPatch,
+        })
         outcome = { key: job.key, downloadId, label: job.label, ok: true, skipped: true, cancelled: false, sourceUrl: job.sourceUrl, retryJob: job }
       } else if (state.backendCancelled) {
         cancelled++
-        deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: t('webui.tasks.statusCancelled', {}) })
+        deps.taskStore.patch(taskId, {
+          status: 'cancelled',
+          canCancel: false,
+          detail: t('webui.tasks.statusCancelled', {}),
+          ...retryPatch(job),
+        })
         outcome = { key: job.key, downloadId, label: job.label, ok: false, cancelled: true, sourceUrl: job.sourceUrl, retryJob: job }
         deps.onRetryable?.(taskId, job)
       } else {
         // File finished (even if a late cancel missed) — report honest completion.
         succeeded++
-        deps.taskStore.patch(taskId, { status: 'completed', progress: 100, canCancel: false, detail: t('modals.download.downloaded', {}) })
+        deps.taskStore.patch(taskId, {
+          status: 'completed',
+          progress: 100,
+          canCancel: false,
+          detail: t('modals.download.downloaded', {}),
+          ...clearRetryPatch,
+        })
         outcome = { key: job.key, downloadId, label: job.label, ok: true, cancelled: false, sourceUrl: job.sourceUrl, retryJob: job }
       }
     } catch (wrapped) {
@@ -234,12 +281,23 @@ export async function runSequentialDownloadBatch(
       const message = (error as { message?: string } | null)?.message || String(error || 'Download failed')
       if (state.backendCancelled || state.cancelRequested || isCancelMessage(message)) {
         cancelled++
-        deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: t('webui.tasks.statusCancelled', {}) })
+        deps.taskStore.patch(taskId, {
+          status: 'cancelled',
+          canCancel: false,
+          detail: t('webui.tasks.statusCancelled', {}),
+          ...retryPatch(job),
+        })
         outcome = { key: job.key, downloadId, label: job.label, ok: false, cancelled: true, sourceUrl: job.sourceUrl, retryJob: job }
         deps.onRetryable?.(taskId, job)
       } else if (/already exists in/i.test(message)) {
         skipped++
-        deps.taskStore.patch(taskId, { status: 'completed', progress: 100, canCancel: false, detail: message })
+        deps.taskStore.patch(taskId, {
+          status: 'completed',
+          progress: 100,
+          canCancel: false,
+          detail: message,
+          ...clearRetryPatch,
+        })
         outcome = { key: job.key, downloadId, label: job.label, ok: true, skipped: true, cancelled: false, sourceUrl: job.sourceUrl, retryJob: job }
       } else {
         failed++
@@ -250,11 +308,9 @@ export async function runSequentialDownloadBatch(
         deps.taskStore.patch(taskId, {
           status: 'error',
           canCancel: false,
-          canRetry: true,
-          retryKind: 'download-batch',
-          retryData: job,
           errorText: friendly,
           detail: friendly,
+          ...retryPatch(job),
         })
         outcome = {
           key: job.key,

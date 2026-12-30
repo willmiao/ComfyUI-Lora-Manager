@@ -95,6 +95,61 @@ async def test_scan_started_is_broadcast_live_but_never_cached(manager):
     await manager._send_cached_init_progress(late_ws)
     assert late_ws.messages == []
 
+async def test_fetch_progress_cache_replays_active_and_recent_terminal_frames(manager):
+    live = DummyWebSocket()
+    manager._websockets.add(live)
+    await manager.broadcast({
+        'type': 'scan_progress',
+        'status': 'started',
+        'model_type': 'lora',
+        'progress': 10,
+    })
+    await manager.broadcast({
+        'type': 'example_images_progress',
+        'status': 'completed',
+        'processed': 4,
+        'total': 4,
+        'progress': 100,
+    })
+    await manager.broadcast({'status': 'error', 'error': 'unexpected metadata failure'})
+
+    assert all('_replay' not in message for message in live.messages)
+
+    replay = DummyWebSocket()
+    await manager._send_cached_fetch_progress(replay)
+    by_type = {message.get('type', 'metadata'): message for message in replay.messages}
+    assert by_type['scan_progress']['_replay'] is True
+    assert by_type['scan_progress']['progress'] == 10
+    assert by_type['example_images_progress']['_replay'] is True
+    assert by_type['metadata']['_replay'] is True
+    assert by_type['metadata']['status'] == 'error'
+
+    # A terminal snapshot expires from replay after the TTL; active snapshots stay available.
+    manager._fetch_progress_cache['example_images']['updated_at'] -= manager.FETCH_PROGRESS_TERMINAL_TTL_SECONDS + 1
+    manager._fetch_progress_cache['scan:lora']['updated_at'] -= 10_000
+    replay_late = DummyWebSocket()
+    await manager._send_cached_fetch_progress(replay_late)
+    late_types = {message.get('type', 'metadata') for message in replay_late.messages}
+    assert 'scan_progress' in late_types
+    assert 'example_images_progress' not in late_types
+
+
+async def test_fetch_progress_cache_records_without_connected_clients(manager):
+    await manager.broadcast({
+        'type': 'model_updates_progress',
+        'status': 'processing',
+        'task_id': 'updates-check-all',
+        'model_type': 'lora',
+        'processed': 2,
+        'total': 5,
+    })
+    replay = DummyWebSocket()
+    await manager._send_cached_fetch_progress(replay)
+    assert len(replay.messages) == 1
+    assert replay.messages[0]['task_id'] == 'updates-check-all'
+    assert replay.messages[0]['_replay'] is True
+
+
 async def test_broadcast_download_progress_tracks_state(manager):
     ws = DummyWebSocket()
     download_id = "abc"

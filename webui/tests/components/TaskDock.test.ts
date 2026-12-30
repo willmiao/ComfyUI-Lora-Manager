@@ -70,6 +70,17 @@ describe('TaskDock', () => {
     expect(document.body.querySelector('[data-testid="task-dock-collapsed"]')).toBeNull()
   })
 
+  it('labels a paused-only collapsed dock as paused and hides the running spinner', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('paused-only', { status: 'paused', canPause: true, canCancel: false }))
+    store.setCollapsed(true)
+    mountDock()
+    await settle()
+
+    expect(q('task-dock-collapsed-active').textContent).toContain('Paused')
+    expect(document.body.querySelector('[data-testid="task-dock-collapsed-spinner"]')).toBeNull()
+  })
+
   it('renders a running card with progress bar and Cancel calls store.cancelTask', async () => {
     const store = useTaskStore(pinia)
     store.upsert(task('run-1', { progress: 42, counters: { ok: 4, fail: 1 }, detail: '5 / 10' }))

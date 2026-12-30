@@ -3,6 +3,7 @@ import {
   FetchProgressHub,
   classifyDownloadProgress,
   classifyFetchProgress,
+  shouldIgnoreReplayedProgress,
   formatMegabytes,
   isModelsChangedMessage,
   openDownloadProgressSocket,
@@ -170,6 +171,12 @@ describe('classifyFetchProgress', () => {
     expect(errored.patch.status).toBe('error')
     expect(errored.patch.errorText).toBe('boom')
 
+    // Unexpected failure frames may omit counters but must still settle the active task.
+    const counterlessError = classifyFetchProgress({ status: 'error', error: 'worker crashed' })
+    expect(counterlessError.kind).toBe('metadata')
+    expect(counterlessError.patch.status).toBe('error')
+    expect(counterlessError.patch.errorText).toBe('worker crashed')
+
     // Random status frames without the right shape must be ignored.
     expect(classifyFetchProgress({ status: 'started' }).kind).toBe('ignore')
     expect(classifyFetchProgress({ status: 'idle', total: 10 }).kind).toBe('ignore')
@@ -317,6 +324,18 @@ describe('classifyFetchProgress', () => {
     expect(isModelsChangedMessage({ type: 'scan_progress' })).toBe(false)
     expect(isModelsChangedMessage(null)).toBe(false)
     expect(isModelsChangedMessage('models_changed')).toBe(false)
+  })
+})
+
+describe('shouldIgnoreReplayedProgress', () => {
+  it('ignores terminal replays on a fresh page but accepts active replays and settlement of existing cards', () => {
+    const terminal = classifyFetchProgress({ type: 'scan_progress', status: 'completed', model_type: 'lora' })
+    const active = classifyFetchProgress({ type: 'scan_progress', status: 'started', model_type: 'lora' })
+
+    expect(shouldIgnoreReplayedProgress({ _replay: true }, terminal, false)).toBe(true)
+    expect(shouldIgnoreReplayedProgress({ _replay: true }, terminal, true)).toBe(false)
+    expect(shouldIgnoreReplayedProgress({ _replay: true }, active, false)).toBe(false)
+    expect(shouldIgnoreReplayedProgress({}, terminal, false)).toBe(false)
   })
 })
 

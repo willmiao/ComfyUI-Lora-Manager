@@ -238,9 +238,105 @@ describe('TaskCenterPanel', () => {
     expect(wrapper.find('[data-testid="task-center-history-empty"]').exists()).toBe(true)
   })
 
+  it('keeps failures after Clear finished and disables the action when only non-completed history remains', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('failed-keep', { status: 'error', errorText: 'boom' }))
+    store.upsert(task('done-remove', { status: 'completed', progress: 100 }))
+
+    const wrapper = mountPanel()
+    await nextTick()
+    const clearBtn = () => wrapper.find<HTMLButtonElement>('[data-testid="task-center-clear-completed"]')
+    expect(clearBtn().element.disabled).toBe(false)
+    await clearBtn().trigger('click')
+    await nextTick()
+
+    expect(store.history.map((entry) => entry.id)).toEqual(['failed-keep'])
+    expect(clearBtn().element.disabled).toBe(true)
+    await wrapper.find('[data-testid="task-center-tab-history"]').trigger('click')
+    expect(wrapper.find('[data-testid="task-center-history-item"]').text()).toContain('boom')
+  })
+
+  it('disables Retry for a terminal entry while another task of the same kind is active', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('agent-active', { kind: 'agent', status: 'running' }))
+    store.upsert(task('agent-failed', { kind: 'agent', status: 'error', errorText: 'boom' }))
+    store.registerRetryHandler('agent-failed', () => {})
+    const wrapper = mountPanel()
+    await nextTick()
+    await wrapper.find('[data-testid="task-center-tab-history"]').trigger('click')
+    const retry = wrapper.find<HTMLButtonElement>('[data-testid="task-center-retry"]')
+    expect(retry.exists()).toBe(true)
+    expect(retry.element.disabled).toBe(true)
+  })
+
   it('disables Clear completed initially when history is empty', async () => {
     const wrapper = mountPanel()
     await nextTick()
     expect(wrapper.find<HTMLButtonElement>('[data-testid="task-center-clear-completed"]').element.disabled).toBe(true)
+  })
+
+  it('links tabs to tabpanels and supports arrow/Home keyboard switching', async () => {
+    const wrapper = mountPanel()
+    await nextTick()
+    const activeTab = wrapper.get<HTMLButtonElement>('#task-center-tab-active')
+    const historyTab = wrapper.get<HTMLButtonElement>('#task-center-tab-history')
+    expect(activeTab.attributes('aria-controls')).toBe('task-center-panel-active')
+    expect(activeTab.attributes('tabindex')).toBe('0')
+    expect(historyTab.attributes('tabindex')).toBe('-1')
+    expect(wrapper.find('#task-center-panel-active').attributes('role')).toBe('tabpanel')
+
+    await activeTab.trigger('keydown', { key: 'ArrowRight' })
+    await nextTick()
+    expect(historyTab.attributes('aria-selected')).toBe('true')
+    expect(historyTab.attributes('tabindex')).toBe('0')
+    expect(document.activeElement).toBe(historyTab.element)
+    expect(wrapper.find('#task-center-panel-history').attributes('role')).toBe('tabpanel')
+
+    await historyTab.trigger('keydown', { key: 'Home' })
+    await nextTick()
+    expect(activeTab.attributes('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(activeTab.element)
+  })
+
+  it('restores focus to the Bell trigger after closing with the close button', async () => {
+    const trigger = document.createElement('button')
+    trigger.dataset.testid = 'header-task-center-trigger'
+    document.body.appendChild(trigger)
+    const wrapper = mountPanel()
+    await nextTick()
+    await wrapper.get('[data-testid="task-center-close"]').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('dismisses a single History row and renders task counters and byte labels', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('run-metrics', {
+      status: 'running',
+      bytesLabel: '12.5 MB / 40 MB · 2.0 MB/s',
+      counters: { ok: 4, fail: 1, skip: 2 },
+    }))
+    store.upsert(task('done-metrics', {
+      status: 'completed',
+      bytesLabel: '40 MB',
+      counters: { ok: 10, fail: 0 },
+      createdAt: Date.now() - 500,
+    }))
+    store.upsert(task('err-keep', { status: 'error', errorText: 'keep me', createdAt: Date.now() - 600 }))
+
+    const wrapper = mountPanel()
+    await nextTick()
+    expect(wrapper.find('[data-testid="task-center-item"]').text()).toContain('12.5 MB / 40 MB')
+    expect(wrapper.find('[data-testid="task-center-item"]').text()).toContain('OK 4')
+    expect(wrapper.find('[data-testid="task-center-item"]').text()).toContain('Skip 2')
+
+    await wrapper.find('[data-testid="task-center-tab-history"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="task-center-history-dismiss"]')).toHaveLength(2)
+    expect(wrapper.text()).toContain('OK 10')
+    const target = wrapper.findAll('[data-testid="task-center-history-item"]').find((item) => item.text().includes('Task done-metrics'))!
+    await target.find('[data-testid="task-center-history-dismiss"]').trigger('click')
+    await nextTick()
+    expect(store.history.some((entry) => entry.id === 'done-metrics')).toBe(false)
+    expect(store.history.some((entry) => entry.id === 'err-keep')).toBe(true)
   })
 })

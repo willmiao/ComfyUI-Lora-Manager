@@ -188,12 +188,18 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
+  function pruneRetryHandlers(): void {
+    for (const id of Array.from(retryHandlers.keys())) {
+      const live =
+        items.value.some((task) => task.id === id) ||
+        history.value.some((entry) => entry.id === id)
+      if (!live) retryHandlers.delete(id)
+    }
+  }
+
   function clearCompleted(): void {
-    const remainingIds = new Set(
-      items.value.filter((task) => !FINISHED_STATUSES.has(task.status)).map((task) => task.id),
-    )
     for (const task of items.value) {
-      if (!FINISHED_STATUSES.has(task.status)) continue
+      if (task.status !== 'completed') continue
       const timer = timers.get(task.id)
       if (timer !== undefined) {
         clearTimeout(timer)
@@ -201,14 +207,22 @@ export const useTaskStore = defineStore('tasks', () => {
       }
       cancelHandlers.delete(task.id)
       pauseHandlers.delete(task.id)
-      actionHandlers.delete(task.id)
     }
-    items.value = items.value.filter((task) => !FINISHED_STATUSES.has(task.status))
-    history.value = []
+    items.value = items.value.filter((task) => task.status !== 'completed')
+    // Keep failed, cancelled and rate-limited entries so users do not lose diagnostics or retry
+    // actions when clearing successful runs from History.
+    history.value = history.value.filter((entry) => entry.status !== 'completed')
     pruneActionHandlers()
-    for (const id of Array.from(retryHandlers.keys())) {
-      if (!remainingIds.has(id)) retryHandlers.delete(id)
-    }
+    pruneRetryHandlers()
+  }
+
+  function dismissHistoryEntry(id: string, createdAt: number): boolean {
+    const next = history.value.filter((entry) => entry.id !== id || entry.createdAt !== createdAt)
+    if (next.length === history.value.length) return false
+    history.value = next
+    pruneActionHandlers()
+    pruneRetryHandlers()
+    return true
   }
 
   function setCollapsed(value: boolean): void {
@@ -221,6 +235,10 @@ export const useTaskStore = defineStore('tasks', () => {
 
   function unregisterCancelHandler(id: string): void {
     cancelHandlers.delete(id)
+  }
+
+  function hasCancelHandler(id: string): boolean {
+    return cancelHandlers.has(id)
   }
 
   async function cancelTask(id: string): Promise<void> {
@@ -346,6 +364,10 @@ export const useTaskStore = defineStore('tasks', () => {
     if (handler) await handler()
   }
 
+  function hasPauseHandler(id: string): boolean {
+    return pauseHandlers.has(id)
+  }
+
   function registerRetryHandler(id: string, handler: (entry: TaskEntry) => void | Promise<void>): void {
     retryHandlers.set(id, handler)
   }
@@ -366,7 +388,7 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  const retryFallbacks = new Map<string, (entry: TaskEntry) => Promise<void>>([
+  const retryFallbacks = new Map<string, (entry: TaskEntry) => void | Promise<void>>([
     [
       'download-batch',
       async (entry) => {
@@ -376,6 +398,13 @@ export const useTaskStore = defineStore('tasks', () => {
       },
     ],
   ])
+
+  function registerRetryFallback(
+    kind: string,
+    handler: (entry: TaskEntry) => void | Promise<void>,
+  ): void {
+    retryFallbacks.set(kind, handler)
+  }
 
   const actionHandlers = new Map<string, () => void>()
 
@@ -427,13 +456,17 @@ export const useTaskStore = defineStore('tasks', () => {
     patch,
     remove,
     clearCompleted,
+    dismissHistoryEntry,
     setCollapsed,
     registerCancelHandler,
     unregisterCancelHandler,
+    hasCancelHandler,
     cancelTask,
     registerPauseHandler,
+    hasPauseHandler,
     togglePauseTask,
     registerRetryHandler,
+    registerRetryFallback,
     hasRetryHandler,
     retryTask,
     registerActionHandler,

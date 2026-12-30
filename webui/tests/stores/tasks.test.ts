@@ -61,16 +61,44 @@ describe('useTaskStore — basic state', () => {
     store.upsert(entry('e', { status: 'running' }))
     store.clearCompleted()
 
-    expect(store.items.map((task) => task.id)).toEqual(['a', 'e'])
+    expect(store.items.map((task) => task.id)).toEqual(['a', 'c', 'd', 'e'])
+    expect(store.history.map((task) => task.id)).toEqual(['d', 'c'])
     expect(store.remove('a')).toBe(false)
-    expect(store.items.map((task) => task.id)).toEqual(['a', 'e'])
+    expect(store.items.map((task) => task.id)).toEqual(['a', 'c', 'd', 'e'])
     store.patch('a', { status: 'cancelled' })
     expect(store.remove('a')).toBe(true)
-    expect(store.items.map((task) => task.id)).toEqual(['e'])
+    expect(store.items.map((task) => task.id)).toEqual(['c', 'd', 'e'])
 
     expect(store.collapsed).toBe(false)
     store.setCollapsed(true)
     expect(store.collapsed).toBe(true)
+  })
+
+  it('reports handler removal so fixed-id tasks can bind fresh cancel and pause handlers on a later run', async () => {
+    const store = getStore()
+    const firstCancel = vi.fn()
+    const firstPause = vi.fn()
+    store.upsert(entry('ws-scan', { status: 'running' }))
+    store.registerCancelHandler('ws-scan', firstCancel)
+    expect(store.hasCancelHandler('ws-scan')).toBe(true)
+    store.patch('ws-scan', { status: 'completed' })
+    expect(store.remove('ws-scan')).toBe(true)
+    expect(store.hasCancelHandler('ws-scan')).toBe(false)
+
+    const secondCancel = vi.fn()
+    store.upsert(entry('ws-scan', { status: 'running', createdAt: 2000 }))
+    expect(store.hasCancelHandler('ws-scan')).toBe(false)
+    store.registerCancelHandler('ws-scan', secondCancel)
+    await store.cancelTask('ws-scan')
+    expect(firstCancel).not.toHaveBeenCalled()
+    expect(secondCancel).toHaveBeenCalledTimes(1)
+
+    store.upsert(entry('ws-examples', { status: 'running', canPause: true }))
+    store.registerPauseHandler('ws-examples', firstPause)
+    expect(store.hasPauseHandler('ws-examples')).toBe(true)
+    store.patch('ws-examples', { status: 'completed' })
+    expect(store.remove('ws-examples')).toBe(true)
+    expect(store.hasPauseHandler('ws-examples')).toBe(false)
   })
 
   it('cancelTask invokes the registered handler once and guards concurrent double-cancel', async () => {
@@ -227,7 +255,7 @@ describe('useTaskStore — runBulkTask', () => {
     expect(store.items[0]?.status).toBe('cancelled')
   })
 
-  it('auto-removes completed tasks after 3.5s and clearCompleted cancels pending timers', async () => {
+  it('auto-removes completed tasks after 3.5s, preserves failed entries on clear and lets them expire', async () => {
     vi.useFakeTimers()
     const store = getStore()
     const runPromise = store.runBulkTask({
@@ -246,7 +274,6 @@ describe('useTaskStore — runBulkTask', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(store.items.some((task) => task.id === taskId)).toBe(false)
 
-    // clearCompleted cancels pending timers so nothing leaks.
     const second = store.runBulkTask({
       title: 'Error task',
       items: ['x'],
@@ -257,9 +284,12 @@ describe('useTaskStore — runBulkTask', () => {
     await second
     expect(store.items).toHaveLength(1)
     store.clearCompleted()
-    expect(store.items).toHaveLength(0)
+    expect(store.items).toHaveLength(1)
+    expect(store.items[0]?.status).toBe('error')
+    expect(store.history.some((task) => task.status === 'error')).toBe(true)
     await vi.advanceTimersByTimeAsync(20_000)
     expect(store.items).toHaveLength(0)
+    expect(store.history.some((task) => task.status === 'error')).toBe(true)
   })
 })
 
@@ -300,7 +330,26 @@ describe('useTaskStore — client-side history persistence & clearCompleted', ()
     expect(useTaskStore(createPinia()).history.map((h) => h.id)).toEqual(['ok'])
   })
 
-  it('clearCompleted clears history, persisted storage and removed retry handlers while keeping active tasks', async () => {
+  it('dismissHistoryEntry removes one exact run and prunes only handlers that are no longer live', () => {
+    const store = getStore()
+    const failedRetry = vi.fn()
+    store.upsert(entry('same', { status: 'completed', createdAt: 100 }))
+    store.upsert(entry('same', { status: 'error', errorText: 'boom', createdAt: 200 }))
+    store.registerRetryHandler('same', failedRetry)
+
+    expect(store.dismissHistoryEntry('same', 100)).toBe(true)
+    expect(store.history.map((h) => `${h.id}:${h.createdAt}`)).toEqual(['same:200'])
+    expect(store.hasRetryHandler('same')).toBe(true)
+    expect(store.dismissHistoryEntry('missing', 1)).toBe(false)
+
+    expect(store.remove('same')).toBe(true)
+    expect(store.hasRetryHandler('same')).toBe(true)
+    expect(store.dismissHistoryEntry('same', 200)).toBe(true)
+    expect(store.history).toEqual([])
+    expect(store.hasRetryHandler('same')).toBe(false)
+  })
+
+  it('clearCompleted removes only completed entries while keeping failures, retry handlers and active tasks', async () => {
     const store = getStore()
     const cancelSpy = vi.fn()
     const retrySpy = vi.fn()
@@ -308,17 +357,23 @@ describe('useTaskStore — client-side history persistence & clearCompleted', ()
     store.registerCancelHandler('run-active', cancelSpy)
     store.upsert(entry('err-old', { status: 'error', errorText: 'boom' }))
     store.registerRetryHandler('err-old', retrySpy)
+    store.upsert(entry('cancel-old', { status: 'cancelled' }))
+    store.upsert(entry('limited-old', { status: 'rate_limited' }))
     store.upsert(entry('done-old', { status: 'completed' }))
-    expect(store.history).toHaveLength(2)
+    expect(store.history).toHaveLength(4)
 
     store.clearCompleted()
 
-    expect(store.items.map((t) => t.id)).toEqual(['run-active'])
-    expect(store.history).toEqual([])
-    expect(JSON.parse(localStorage.getItem(TASK_HISTORY_STORAGE_KEY) || '[]')).toEqual([])
-    expect(store.hasRetryHandler('err-old')).toBe(false)
+    expect(store.items.map((t) => t.id)).toEqual(['run-active', 'err-old', 'cancel-old', 'limited-old'])
+    expect(store.history.map((h) => h.id)).toEqual(['limited-old', 'cancel-old', 'err-old'])
+    expect(JSON.parse(localStorage.getItem(TASK_HISTORY_STORAGE_KEY) || '[]').map((h: { id: string }) => h.id)).toEqual([
+      'limited-old',
+      'cancel-old',
+      'err-old',
+    ])
+    expect(store.hasRetryHandler('err-old')).toBe(true)
     await store.retryTask('err-old')
-    expect(retrySpy).not.toHaveBeenCalled()
+    expect(retrySpy).toHaveBeenCalledTimes(1)
     await store.cancelTask('run-active')
     expect(cancelSpy).toHaveBeenCalledTimes(1)
   })

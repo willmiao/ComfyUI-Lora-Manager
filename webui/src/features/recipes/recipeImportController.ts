@@ -13,6 +13,8 @@ import type { RecipeImportJobSpec } from './recipeTypes'
  * - Pure single-recipe import (no LoRA downloads) runs without TaskDock flash and gives a single toast.
  * - Batch or LoRA-download imports register a TaskStore card with live counters and Summary action.
  */
+let importBatchSeq = 0
+
 export async function runRecipeImportWithTasks(
   jobs: RecipeImportJobSpec[],
   onSaved: () => void,
@@ -22,7 +24,9 @@ export async function runRecipeImportWithTasks(
   const toast = useToastStore()
   const hasDownloads = jobs.some((j) => j.downloadSelectedLoras.length > 0)
   const lightOnly = jobs.length === 1 && !hasDownloads
-  const taskId = lightOnly ? `recipe-import-light-${Date.now()}` : 'recipe-import-batch'
+  const taskId = lightOnly
+    ? `recipe-import-light-${Date.now()}`
+    : `recipe-import-batch-${Date.now()}-${++importBatchSeq}`
 
   const noopTaskStore = {
     upsert: () => {},

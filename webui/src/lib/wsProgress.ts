@@ -107,7 +107,11 @@ function classifyMetadata(msg: ProgressMessage): ClassifiedProgress {
   if (msg.type !== undefined) return ignoreResult()
   const rawStatus = typeof msg.status === 'string' ? msg.status : ''
   if (!METADATA_STATUSES.has(rawStatus)) return ignoreResult()
-  if (asFiniteNumber(msg.total) === undefined && asFiniteNumber(msg.processed) === undefined) {
+  const hasCounts =
+    asFiniteNumber(msg.total) !== undefined || asFiniteNumber(msg.processed) !== undefined
+  // Unexpected bulk failures emit {status:'error', error} without counters and must still settle
+  // an active task instead of leaving it stuck at Running.
+  if (!hasCounts && rawStatus !== 'error') {
     return ignoreResult()
   }
 
@@ -128,9 +132,10 @@ function classifyMetadata(msg: ProgressMessage): ClassifiedProgress {
   const patch: ClassifiedProgress['patch'] = {
     title: t('webui.tasks.titleMetadataFetch', {}),
     status,
-    progress: ratioPercent(msg.processed, msg.total),
     canCancel: status === 'running',
   }
+  const progress = ratioPercent(msg.processed, msg.total)
+  if (progress !== undefined) patch.progress = progress
   if (Object.keys(counters).length > 0) patch.counters = counters
   if (typeof msg.current_name === 'string') patch.currentLabel = msg.current_name
   if (status === 'error' && typeof msg.error === 'string') patch.errorText = msg.error
@@ -206,6 +211,20 @@ export function classifyFetchProgress(msg: unknown): ClassifiedProgress {
 
 export function isModelsChangedMessage(msg: unknown): boolean {
   return isRecord(msg) && msg.type === 'models_changed'
+}
+
+/**
+ * Backend reconnect snapshots include recent terminal frames so an already-running local card can
+ * settle. A fresh page has nothing to settle and should not resurrect an old task into History.
+ */
+export function shouldIgnoreReplayedProgress(
+  msg: unknown,
+  classified: ClassifiedProgress,
+  hasExisting: boolean,
+): boolean {
+  if (!isRecord(msg) || msg._replay !== true || hasExisting) return false
+  const status = classified.patch.status
+  return status === 'completed' || status === 'cancelled' || status === 'rate_limited' || status === 'error'
 }
 
 export function formatMegabytes(bytes: number): string {
