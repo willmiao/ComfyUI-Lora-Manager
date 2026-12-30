@@ -101,7 +101,12 @@ class RecipeOpenStats:
                     self._file_mtime,
                     self._file_size,
                 ):
-                    self._load_stats()
+                    if self._dirty:
+                        # A refresh during the debounce must keep unsaved opens.
+                        self._opened = self._merge_with_disk()
+                        self._file_mtime, self._file_size = signature
+                    else:
+                        self._load_stats()
         except OSError:
             pass
         return dict(self._opened)
