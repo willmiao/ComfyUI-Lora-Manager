@@ -73,6 +73,11 @@ def process_alive(pid: int) -> bool:
         return False
     except PermissionError:
         return True  # exists but owned by someone else
+    except (OSError, SystemError):
+        # On Windows os.kill(pid, 0) can fail with WinError 87 (either as
+        # OSError or wrapped in SystemError) for a stale PID. Treat that as a
+        # dead process so --restart does not abort on a leftover pidfile.
+        return False
 
 
 def find_server_process(port: int) -> list[int]:
