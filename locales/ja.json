@@ -4264,7 +4264,6 @@
             "favoriteDone": "お気に入りに追加：{count}",
             "copiedAll": "LoRA 構文をコピーしました",
             "deletedToastCount": "削除したモデル：{count}",
-            "exampleDownloadStarted": "例画像のダウンロードを開始しました",
             "noExampleHashes": "選択したモデルには例画像のダウンロードに使えるハッシュがありません",
             "examplePartialHashes": "ハッシュが判明しているのは選択中の {count} 個のモデルのみです。それらの例画像をダウンロードします",
             "excludedOk": "モデルをライブラリから除外しました",
@@ -4588,9 +4587,9 @@
         },
         "fetchAll": {
             "allUpdatedShort": "メタデータを更新しました",
+            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
             "reportScope": "CivitAI メタデータの更新",
             "viewReport": "レポートを表示",
-            "started": "すべてのメタデータを取得中...",
             "continuesInTasks": "メタデータの取得はサーバーで継続されます",
             "failed": "CivitAI からメタデータを取得できませんでした",
             "menuItem": "CivitAI メタデータをすべて取得",
@@ -4609,9 +4608,7 @@
             "allSucceeded": "すべての {count} 件の項目を正常に更新しました"
         },
         "examples": {
-            "syncStartFailed": "例画像の同期を開始できませんでした",
-            "forceStarted": "例画像の強制同期を開始しました",
-            "missingStarted": "不足している例画像の同期を開始しました"
+            "syncStartFailed": "例画像の同期を開始できませんでした"
         },
         "download": {
             "selectAtLeastOneFile": "ファイルを 1 つ以上選択してください",
@@ -4696,8 +4693,7 @@
             "onlyShow": "更新のみ表示",
             "checkAllShort": "更新を確認...",
             "confirmTitle": "すべてのモデルの更新を確認しますか？",
-            "confirmBody": "初回の確認では、追跡対象のすべてのモデルを CivitAI に問い合わせます（多数の API リクエストが発生する場合があります）。",
-            "checkDone": "利用可能な更新：{count}"
+            "confirmBody": "初回の確認では、追跡対象のすべてのモデルを CivitAI に問い合わせます（多数の API リクエストが発生する場合があります）。"
         },
         "autoOrganize": {
             "title": "自動整理...",
@@ -4711,8 +4707,6 @@
             "created": "フォルダを作成しました",
             "renamed": "フォルダ名を変更しました",
             "dropToMoveHint": "フォルダに移動するモデル：{count}",
-            "scanned": "フォルダをスキャンしました：{name}",
-            "updatesChecked": "フォルダで見つかった更新：{count}",
             "nameTooLong": "フォルダ名が長すぎます（最大 120 文字）",
             "runningShort": "実行中...",
             "expandAria": "{name} を展開",

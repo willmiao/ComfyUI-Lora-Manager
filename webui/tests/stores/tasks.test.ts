@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { TASK_HISTORY_STORAGE_KEY, useTaskStore, type TaskEntry } from '@/stores/tasks'
 
@@ -120,6 +121,55 @@ describe('useTaskStore — basic state', () => {
     await Promise.all([first, second])
     expect(handler).toHaveBeenCalledTimes(1)
     expect(store.items[0]?.status).toBe('cancelled')
+  })
+})
+
+describe('useTaskStore — collapse ownership', () => {
+  it('keeps the user collapse separate from temporary overlay suppression', () => {
+    const store = getStore()
+    store.upsert(entry('a'))
+
+    store.setTemporaryCollapsed('detail-overlay', true)
+    expect(store.collapsed).toBe(true)
+    expect(store.collapsedByUser).toBe(false)
+
+    // Two overlays can hold suppression at once; only releasing both restores the layout.
+    store.setTemporaryCollapsed('task-center', true)
+    store.setTemporaryCollapsed('detail-overlay', false)
+    expect(store.collapsed).toBe(true)
+    store.setTemporaryCollapsed('task-center', false)
+    expect(store.collapsed).toBe(false)
+
+    // A user collapse survives overlay open/close cycles.
+    store.setCollapsed(true)
+    store.setTemporaryCollapsed('detail-overlay', true)
+    store.setTemporaryCollapsed('detail-overlay', false)
+    expect(store.collapsed).toBe(true)
+    expect(store.collapsedByUser).toBe(true)
+
+    // An explicit expand (pill / toast action) clears both user and transient state.
+    store.setTemporaryCollapsed('task-center', true)
+    store.setCollapsed(false)
+    expect(store.collapsed).toBe(false)
+    expect(store.temporarilyCollapsed).toBe(false)
+  })
+
+  it('resets user and temporary collapse once the task session empties', async () => {
+    const store = getStore()
+    store.upsert(entry('a'))
+    store.setCollapsed(true)
+    store.setTemporaryCollapsed('detail-overlay', true)
+    store.patch('a', { status: 'cancelled' })
+    expect(store.remove('a')).toBe(true)
+    await nextTick()
+
+    expect(store.items).toHaveLength(0)
+    expect(store.collapsedByUser).toBe(false)
+    // Overlay suppression is owned by the overlay and survives an empty Dock.
+    expect(store.collapsed).toBe(true)
+    expect(store.temporarilyCollapsed).toBe(true)
+    store.setTemporaryCollapsed('detail-overlay', false)
+    expect(store.collapsed).toBe(false)
   })
 })
 

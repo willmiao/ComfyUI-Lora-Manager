@@ -577,10 +577,6 @@ export function useRecipeActions() {
           taskStore.setCollapsed(false)
         },
       })
-      // Expand Task Dock only when no detail overlay is covering it.
-      if (!ui.detailOverlayOpen) {
-        taskStore.setCollapsed(false)
-      }
 
       recipeMissingBatchState.phase = 'downloading'
       recipeMissingBatchState.total = jobs.length

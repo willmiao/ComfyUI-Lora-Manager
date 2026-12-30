@@ -15,12 +15,13 @@ const expandedActiveCount = computed(
 const hasCompleted = computed(() => store.items.some((item) => item.status === 'completed'))
 const hasRunning = computed(() => store.items.some((item) => item.status === 'running'))
 
-// Collapse expanded cards once when detail modal opens so stacked bottom-right cards never
-// cover detail version row buttons; row-inline progress and the compact pill remain accessible.
+// Temporarily collapse expanded cards while the detail overlay is open so stacked bottom-right
+// cards never cover detail version row buttons. The user's own collapse preference is untouched,
+// so closing the overlay restores the previous layout.
 watch(
   () => uiStore.detailOverlayOpen,
   (open) => {
-    if (open) store.setCollapsed(true)
+    store.setTemporaryCollapsed('detail-overlay', open)
   },
   { immediate: true },
 )

@@ -4264,7 +4264,6 @@
             "favoriteDone": "已加入收藏：{count}",
             "copiedAll": "LoRA 語法已複製",
             "deletedToastCount": "已刪除模型：{count}",
-            "exampleDownloadStarted": "範例圖片下載已開始",
             "noExampleHashes": "所選模型沒有可用於下載範例的雜湊",
             "examplePartialHashes": "僅 {count} 個所選模型有已知雜湊；將為這些模型下載範例",
             "excludedOk": "模型已從模型庫中排除",
@@ -4588,9 +4587,9 @@
         },
         "fetchAll": {
             "allUpdatedShort": "中繼資料已更新",
+            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
             "reportScope": "CivitAI 中繼資料重新整理",
             "viewReport": "檢視報告",
-            "started": "正在取得所有中繼資料...",
             "continuesInTasks": "中繼資料取得會在伺服器上繼續",
             "failed": "無法從 CivitAI 取得中繼資料",
             "menuItem": "取得所有 CivitAI 中繼資料",
@@ -4609,9 +4608,7 @@
             "allSucceeded": "全部 {count} 個項目已成功更新"
         },
         "examples": {
-            "syncStartFailed": "無法開始範例圖片同步",
-            "forceStarted": "已開始強制同步範例圖片",
-            "missingStarted": "已開始同步缺少的範例圖片"
+            "syncStartFailed": "無法開始範例圖片同步"
         },
         "download": {
             "selectAtLeastOneFile": "請至少選擇一個檔案",
@@ -4696,8 +4693,7 @@
             "onlyShow": "僅顯示更新",
             "checkAllShort": "檢查更新...",
             "confirmTitle": "要檢查所有模型的更新嗎？",
-            "confirmBody": "首次檢查會查詢 CivitAI 上所有追蹤的模型（可能會發出許多 API 要求）。",
-            "checkDone": "可用更新：{count}"
+            "confirmBody": "首次檢查會查詢 CivitAI 上所有追蹤的模型（可能會發出許多 API 要求）。"
         },
         "autoOrganize": {
             "title": "自動整理...",
@@ -4711,8 +4707,6 @@
             "created": "資料夾已建立",
             "renamed": "資料夾已重新命名",
             "dropToMoveHint": "移動模型到資料夾：{count}",
-            "scanned": "已掃描資料夾：{name}",
-            "updatesChecked": "在資料夾中找到更新：{count}",
             "nameTooLong": "資料夾名稱太長（最多 120 個字元）",
             "runningShort": "執行中...",
             "expandAria": "展開 {name}",

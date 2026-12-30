@@ -157,7 +157,7 @@ describe('runAutoOrganizeApply — background Task Dock orchestration', () => {
     expect(store.items.find((t) => t.id === task.id)!.status).toBe('cancelled')
   })
 
-  it('auto-expands Task Dock if it was left collapsed by Detail modal or manual collapse', async () => {
+  it('keeps an explicit user collapse but lets a transient overlay collapse restore', async () => {
     const store = useTaskStore()
     store.setCollapsed(true)
     mockApply.mockResolvedValueOnce({
@@ -165,6 +165,13 @@ describe('runAutoOrganizeApply — background Task Dock orchestration', () => {
     })
     await runAutoOrganizeApply({ dryRun: false }, new QueryClient())
     await flushPromises()
+    // Explicit user collapse is respected while the Dock has tasks.
+    expect(store.collapsed).toBe(true)
+
+    store.setCollapsed(false)
+    store.setTemporaryCollapsed('detail-overlay', true)
+    expect(store.collapsed).toBe(true)
+    store.setTemporaryCollapsed('detail-overlay', false)
     expect(store.collapsed).toBe(false)
   })
 

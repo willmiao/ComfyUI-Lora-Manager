@@ -53,8 +53,8 @@ import ModelCard from './components/ModelCard.vue'
 import ModelCardSkeleton from './components/ModelCardSkeleton.vue'
 import ModelContextMenu from './components/ModelContextMenu.vue'
 import { normalizeFetchSummary } from './metadataFetchReport'
+import { settleFetchFeedback } from './fetchFeedback'
 import { useFetchReportStore } from '@/stores/fetchReport'
-import { bindFetchReportTaskAction } from './fetchReportTasks'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import BackToTopButton from '@/components/BackToTopButton.vue'
 import BulkBaseModelDialog from './components/BulkBaseModelDialog.vue'
@@ -336,17 +336,14 @@ async function onRematchAllRecipes(): Promise<void> {
 
     if (outcome === 'completed') {
       taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'completed', progress: 100, canCancel: false, detail: t('webui.recipes.rematchDone', {}) })
-      toast.success(t('webui.recipes.rematchDone', {}))
       await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     } else if (outcome === 'cancelled') {
       taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'cancelled', canCancel: false, detail: t('webui.tasks.statusCancelled', {}) })
-      toast.info(t('webui.tasks.statusCancelled', {}))
     } else if (outcome === 'error') {
       taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'error', canCancel: false, errorText: errorDetail || t('webui.recipes.rematchFailed', {}) })
       toast.error(errorDetail || t('webui.recipes.rematchFailed', {}))
     } else {
       taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'cancelled', canCancel: false, detail: t('webui.tasks.statusCancelled', {}) })
-      toast.info(t('globalContextMenu.rematchRecipes.loading', {}))
     }
   } catch (error) {
     taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'error', canCancel: false, errorText: (error as Error)?.message || t('webui.recipes.rematchFailed', {}) })
@@ -1722,7 +1719,6 @@ async function onCardDownloadExamples(model: LoraModel, force: boolean): Promise
   }
   try {
     await modelApi.startExampleImagesDownload([model.sha256], force)
-    toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.bulk.exampleDownloadStartFailed', {}))
   }
@@ -1743,7 +1739,6 @@ async function onFooterDownloadExamples(): Promise<void> {
   try {
     await modelApi.startExampleImagesDownload(model.sha256 ? [model.sha256] : [], false)
     footerChoice.open = false
-    toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.bulk.exampleDownloadStartFailed', {}))
   } finally {
@@ -1980,27 +1975,17 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
     const cancelled =
       taskStore.items.find((t) => t.id === taskId)?.status === 'cancelled' ||
       res.status === 'cancelled'
+    const showUpdates = !cancelled && (gateSummary.total > 0 || recordsCount > 0)
+    if (showUpdates) {
+      taskStore.registerActionHandler(taskId, () => { void update({ updatesOnly: true }, { push: true }) })
+    }
     taskStore.patch(taskId, {
       status: cancelled ? 'cancelled' : 'completed',
       progress: 100,
       canCancel: false,
       detail: gateSummary.total > 0 ? gateText : t('webui.updates.countShort', { count: recordsCount }),
+      ...(showUpdates ? { actionLabel: t('webui.updates.showUpdates', {}) } : {}),
     })
-    if (gateSummary.total > 0) {
-      toast.info(gateText, {
-        duration: 15000,
-        actionLabel: t('webui.updates.showUpdates', {}),
-        onAction: () => { void update({ updatesOnly: true }, { push: true }) },
-      })
-    } else {
-      toast[recordsCount ? 'success' : 'info'](
-        t('webui.updates.checkDone', { count: recordsCount }),
-        {
-          actionLabel: recordsCount ? t('webui.updates.showUpdates', {}) : undefined,
-          onAction: recordsCount ? () => { void update({ updatesOnly: true }, { push: true }) } : undefined,
-        },
-      )
-    }
   } catch (error) {
     taskStore.patch(taskId, { status: 'error', canCancel: false, errorText: (error as Error)?.message || t('webui.updates.checkFailed', {}) })
     toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
@@ -2101,19 +2086,11 @@ const cleanupFoldersBusy = ref(false)
 async function onFetchAllMetadata(): Promise<void> {
   if (fetchAllBusy.value) return
   fetchAllBusy.value = true
-  toast.info(t('webui.fetchAll.started', {}))
   try {
     const res = await modelApi.fetchAllCivitaiMetadata()
     await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     const summary = normalizeFetchSummary(res as unknown as Record<string, unknown>)
-    const reportKey = fetchReportStore.saveReport(summary)
-    bindFetchReportTaskAction(taskStore, fetchReportStore, reportKey)
-    if (summary.failedCount > 0 || summary.cancelled || summary.rateLimited) {
-      // Surface partial failures via the auto-opened report modal + Dock action, without a competing toast.
-      fetchReportStore.openReport(reportKey)
-    } else {
-      toast.success(t('webui.fetchAll.allUpdatedShort', {}))
-    }
+    settleFetchFeedback({ tasks: taskStore, reportStore: fetchReportStore, toast }, summary)
   } catch (error) {
     const msg = (error as Error)?.message || ''
     if (/already running/i.test(msg)) {
@@ -2161,11 +2138,6 @@ async function onGlobalExampleSync(force: boolean): Promise<void> {
   }
   try {
     await modelApi.startExampleImagesDownload([], force)
-    toast.success(
-      force
-        ? t('webui.examples.forceStarted', {})
-        : t('webui.examples.missingStarted', {}),
-    )
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.examples.syncStartFailed', {}))
   }
@@ -3561,7 +3533,6 @@ async function onBulkCheckUpdates(): Promise<void> {
   }
   const taskId = `updates-check-selected-${Date.now()}`
   let cancelled = false
-  taskStore.setCollapsed(false)
   taskStore.upsert({
     id: taskId,
     kind: 'updates',
@@ -3587,7 +3558,6 @@ async function onBulkCheckUpdates(): Promise<void> {
       detail: t('webui.updates.countShort', { count }),
     })
     if (wasCancelled) return
-    toast.success(t('webui.bulk.updatesChecked', { count }))
     selection.exitBulk()
     await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'updates-count'] })
@@ -3641,7 +3611,6 @@ async function onBulkDownloadExamples(force = false): Promise<void> {
   }
   try {
     await modelApi.startExampleImagesDownload(hashes, force)
-    toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.bulk.exampleDownloadStartFailed', {}))
   }

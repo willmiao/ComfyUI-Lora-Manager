@@ -10,6 +10,7 @@ import type { LoraModel } from '@/api/types'
 import { useUiStore } from '@/stores/ui'
 import { useToastStore } from '@/stores/toasts'
 import { useFetchReportStore } from '@/stores/fetchReport'
+import { useTaskStore } from '@/stores/tasks'
 import { readLibraryFilters } from '@/features/library/libraryQuery'
 import enCatalog from '../../../locales/en.json'
 
@@ -238,7 +239,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(classicHrefs).toEqual([])
   })
 
-  it('Check updates for all prompts first-run confirm once, then gate toast Show updates sets updates=1', async () => {
+  it('Check updates for all prompts first-run confirm once, then the Dock card Show updates action sets updates=1', async () => {
     api.refreshLoraUpdates.mockResolvedValue({
       success: true,
       records: [{ model_id: 11 }],
@@ -256,11 +257,13 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
       expect.objectContaining({ force: false, task_id: 'updates-check-all' }),
     )
 
-    // Gate toast with Show updates action button.
-    const toast = useToastStore()
-    const gateToast = toast.items.find((t) => t.actionLabel && t.onAction)
-    expect(gateToast).toBeTruthy()
-    await gateToast!.onAction!()
+    // Completion feedback lives on the Dock card: one Show updates action, no competing toast.
+    const taskStore = useTaskStore()
+    const task = taskStore.items.find((item) => item.id === 'updates-check-all')
+    expect(task?.status).toBe('completed')
+    expect(task?.actionLabel).toBe('Show updates')
+    expect(useToastStore().items.some((t) => t.actionLabel)).toBe(false)
+    taskStore.runActionHandler('updates-check-all')
     await settle(15)
     expect(readLibraryFilters(router.currentRoute.value.query).updatesOnly).toBe(true)
   })
@@ -320,7 +323,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(document.querySelector('[data-testid="bulk-toolbar-strip"]')).toBeNull()
   })
 
-  it('Fetch all metadata full success emits one short completion toast with no View report action or auto-opened modal', async () => {
+  it('Fetch all metadata full success emits one completion toast with no start toast, View report action, or auto-opened modal', async () => {
     setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     await mountLib()
     const toastStore = useToastStore()
@@ -332,13 +335,36 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(api.fetchAllCivitaiMetadata).toHaveBeenCalledTimes(1)
     expect(reportStore.modalOpen).toBe(false)
     const msgs = toastStore.items.map((t) => t.message)
-    expect(msgs).toContain('Fetching all metadata…')
-    expect(msgs).toContain('Metadata updated')
+    expect(msgs).toEqual(['Metadata updated'])
     expect(toastStore.items.every((t) => !t.actionLabel && !t.onAction)).toBe(true)
     expect(msgs.some((m) => /item\(s\)|progress appears in Tasks/.test(m))).toBe(false)
   })
 
-  it('Fetch all metadata partial failure auto-opens report modal without a competing warning toast', async () => {
+  it('Fetch all metadata all-skipped no-op emits one accurate info toast and no report action', async () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+    api.fetchAllCivitaiMetadata.mockResolvedValue({
+      success: true,
+      updated: 0,
+      skipped_count: 956,
+      total: 956,
+      processed: 956,
+    })
+    await mountLib()
+    const reportStore = useFetchReportStore()
+    const toastStore = useToastStore()
+    toastStore.clearAll()
+    await clickFetchToolbar()
+    await settle(40)
+
+    expect(reportStore.modalOpen).toBe(false)
+    expect(reportStore.reports.size).toBe(0)
+    const items = toastStore.items
+    expect(items.map((t) => t.message)).toEqual(['All metadata is already up to date'])
+    expect(items[0]?.kind).toBe('info')
+    expect(items.every((t) => !t.actionLabel && !t.onAction)).toBe(true)
+  })
+
+  it('Fetch all metadata partial failure auto-opens report modal without a competing toast', async () => {
     setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     api.fetchAllCivitaiMetadata.mockResolvedValue({
       success: true,
@@ -357,7 +383,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(reportStore.modalOpen).toBe(true)
     const items = useToastStore().items
     expect(items.some((t) => t.kind === 'warning' || Boolean(t.actionLabel))).toBe(false)
-    expect(items.map((t) => t.message)).toContain('Fetching all metadata…')
+    expect(items).toHaveLength(0)
   })
 
   it('Fetch all metadata timeout catch toast states server continuation without Tasks layout direction', async () => {

@@ -4264,7 +4264,6 @@
             "favoriteDone": "Añadidos a favoritos: {count}",
             "copiedAll": "Sintaxis de LoRA copiada",
             "deletedToastCount": "Modelos eliminados: {count}",
-            "exampleDownloadStarted": "Descarga de imágenes de ejemplo iniciada",
             "noExampleHashes": "Los modelos seleccionados no tienen hashes disponibles para descargar imágenes de ejemplo",
             "examplePartialHashes": "Solo {count} modelos seleccionados tienen hashes conocidos; se descargarán imágenes de ejemplo para ellos",
             "excludedOk": "Modelo excluido de la biblioteca",
@@ -4588,9 +4587,9 @@
         },
         "fetchAll": {
             "allUpdatedShort": "Metadatos actualizados",
+            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
             "reportScope": "Actualización de metadatos de CivitAI",
             "viewReport": "Ver informe",
-            "started": "Obteniendo todos los metadatos...",
             "continuesInTasks": "La obtención de metadatos continúa en el servidor",
             "failed": "No se pudieron obtener los metadatos de CivitAI",
             "menuItem": "Obtener todos los metadatos de CivitAI",
@@ -4609,9 +4608,7 @@
             "allSucceeded": "Se actualizaron correctamente todos los elementos ({count})"
         },
         "examples": {
-            "syncStartFailed": "No se pudo iniciar la sincronización de imágenes de ejemplo",
-            "forceStarted": "Se inició la sincronización forzada de imágenes de ejemplo",
-            "missingStarted": "Se inició la sincronización de imágenes de ejemplo faltantes"
+            "syncStartFailed": "No se pudo iniciar la sincronización de imágenes de ejemplo"
         },
         "download": {
             "selectAtLeastOneFile": "Selecciona al menos un archivo",
@@ -4696,8 +4693,7 @@
             "onlyShow": "Mostrar solo actualizaciones",
             "checkAllShort": "Comprobar actualizaciones...",
             "confirmTitle": "¿Comprobar actualizaciones de todos los modelos?",
-            "confirmBody": "La primera comprobación consulta todos los modelos rastreados en CivitAI (puede realizar muchas solicitudes a la API).",
-            "checkDone": "Actualizaciones disponibles: {count}"
+            "confirmBody": "La primera comprobación consulta todos los modelos rastreados en CivitAI (puede realizar muchas solicitudes a la API)."
         },
         "autoOrganize": {
             "title": "Organizar automáticamente...",
@@ -4711,8 +4707,6 @@
             "created": "Carpeta creada",
             "renamed": "Carpeta renombrada",
             "dropToMoveHint": "Mover modelos a la carpeta: {count}",
-            "scanned": "Carpeta escaneada: {name}",
-            "updatesChecked": "Actualizaciones encontradas en la carpeta: {count}",
             "nameTooLong": "El nombre de la carpeta es demasiado largo (máx. 120 caracteres)",
             "runningShort": "En ejecución...",
             "expandAria": "Expandir {name}",

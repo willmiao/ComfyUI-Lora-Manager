@@ -10,8 +10,8 @@ import {
 } from '@/api/lora'
 import { modelListPrefixKey } from '@/api/queryKeys'
 import { normalizeFetchSummary } from '@/features/library/metadataFetchReport'
+import { settleFetchFeedback } from '@/features/library/fetchFeedback'
 import { useFetchReportStore } from '@/stores/fetchReport'
-import { bindFetchReportTaskAction } from '@/features/library/fetchReportTasks'
 import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -93,20 +93,12 @@ async function onFetch(): Promise<void> {
   if (fetching.value) return
   fetching.value = true
   startFailed.value = false
-  toast.info(t('webui.fetchAll.started', {}))
   try {
     const res = await fetchAllCivitaiMetadata(undefined, props.pageType)
     visible.value = false
     await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(props.pageType) })
     const summary = normalizeFetchSummary(res as unknown as Record<string, unknown>)
-    const reportKey = fetchReportStore.saveReport(summary)
-    bindFetchReportTaskAction(tasks, fetchReportStore, reportKey)
-    if (summary.failedCount > 0 || summary.cancelled || summary.rateLimited) {
-      // Report modal + Dock action surface partial failures without a competing toast.
-      fetchReportStore.openReport(reportKey)
-    } else {
-      toast.success(t('webui.fetchAll.allUpdatedShort', {}))
-    }
+    settleFetchFeedback({ tasks, reportStore: fetchReportStore, toast }, summary)
   } catch (error) {
     const msg = (error as Error)?.message || ''
     if (/already running/i.test(msg)) {

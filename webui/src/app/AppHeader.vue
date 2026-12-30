@@ -113,9 +113,10 @@ function onTaskCenterOutsidePointerDown(event: PointerEvent): void {
 }
 
 watch(taskCenterOpen, (open) => {
+  taskStore.setTemporaryCollapsed('task-center', open)
   if (open) {
-    // Keep the bottom-right TaskDock collapsed while the Bell TaskCenter is open.
-    taskStore.setCollapsed(true)
+    // Keep the bottom-right TaskDock collapsed while the Bell TaskCenter is open, without
+    // overwriting the user's own collapse preference.
     document.addEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
   } else {
     document.removeEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)

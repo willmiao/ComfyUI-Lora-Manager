@@ -4264,7 +4264,6 @@
             "favoriteDone": "[TODO: Translate] Added to favorites: {count}",
             "copiedAll": "[TODO: Translate] LoRA syntax copied",
             "deletedToastCount": "[TODO: Translate] Deleted models: {count}",
-            "exampleDownloadStarted": "[TODO: Translate] Example images download started",
             "noExampleHashes": "[TODO: Translate] Selected models have no hashes available for example download",
             "examplePartialHashes": "[TODO: Translate] Only {count} selected models have known hashes; downloading examples for those",
             "excludedOk": "[TODO: Translate] Model excluded from library",
@@ -4588,9 +4587,9 @@
         },
         "fetchAll": {
             "allUpdatedShort": "[TODO: Translate] Metadata updated",
+            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
             "reportScope": "[TODO: Translate] CivitAI metadata refresh",
             "viewReport": "[TODO: Translate] View report",
-            "started": "[TODO: Translate] Fetching all metadata…",
             "continuesInTasks": "[TODO: Translate] Metadata fetch continues on the server",
             "failed": "[TODO: Translate] Could not fetch metadata from CivitAI",
             "menuItem": "[TODO: Translate] Fetch all CivitAI metadata",
@@ -4609,9 +4608,7 @@
             "allSucceeded": "[TODO: Translate] All {count} items updated successfully"
         },
         "examples": {
-            "syncStartFailed": "[TODO: Translate] Could not start example images sync",
-            "forceStarted": "[TODO: Translate] Forced example images sync started",
-            "missingStarted": "[TODO: Translate] Missing example images sync started"
+            "syncStartFailed": "[TODO: Translate] Could not start example images sync"
         },
         "download": {
             "selectAtLeastOneFile": "[TODO: Translate] Select at least one file",
@@ -4696,8 +4693,7 @@
             "onlyShow": "[TODO: Translate] Only show updates",
             "checkAllShort": "[TODO: Translate] Check for updates…",
             "confirmTitle": "[TODO: Translate] Check updates for all models?",
-            "confirmBody": "[TODO: Translate] First check queries all tracked models on CivitAI (may make many API requests).",
-            "checkDone": "[TODO: Translate] Updates available: {count}"
+            "confirmBody": "[TODO: Translate] First check queries all tracked models on CivitAI (may make many API requests)."
         },
         "autoOrganize": {
             "title": "[TODO: Translate] Auto-organize…",
@@ -4711,8 +4707,6 @@
             "created": "[TODO: Translate] Folder created",
             "renamed": "[TODO: Translate] Folder renamed",
             "dropToMoveHint": "[TODO: Translate] Move models to folder: {count}",
-            "scanned": "[TODO: Translate] Scanned folder: {name}",
-            "updatesChecked": "[TODO: Translate] Updates found in folder: {count}",
             "nameTooLong": "[TODO: Translate] Folder name is too long (max 120 characters)",
             "runningShort": "[TODO: Translate] Running…",
             "expandAria": "[TODO: Translate] Expand {name}",

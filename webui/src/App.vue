@@ -11,7 +11,7 @@ import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
 import { useFetchReportStore } from '@/stores/fetchReport'
 import { bindFetchReportTaskAction } from '@/features/library/fetchReportTasks'
-import { normalizeFetchSummary } from '@/features/library/metadataFetchReport'
+import { fetchKeepsReportAction, normalizeFetchSummary } from '@/features/library/metadataFetchReport'
 import { useAgentEnrichStore } from '@/stores/agentEnrich'
 import { useToastStore } from '@/stores/toasts'
 import { useBannersStore } from '@/stores/banners'
@@ -282,8 +282,11 @@ onMounted(() => {
           Array.isArray(msg.failures)
         if (['completed', 'cancelled', 'rate_limited', 'error'].includes(rawStatus) && hasSummaryFields) {
           const summary = normalizeFetchSummary(msg as Record<string, unknown>)
-          const reportKey = fetchReportStore.saveReport(summary)
-          bindFetchReportTaskAction(tasks, fetchReportStore, reportKey)
+          // Only abnormal outcomes keep a report entry point; clean runs let the card auto-dismiss.
+          if (fetchKeepsReportAction(summary) || rawStatus === 'error') {
+            const reportKey = fetchReportStore.saveReport(summary)
+            bindFetchReportTaskAction(tasks, fetchReportStore, reportKey)
+          }
         }
       }
     }

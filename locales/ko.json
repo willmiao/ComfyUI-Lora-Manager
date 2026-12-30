@@ -4264,7 +4264,6 @@
             "favoriteDone": "즐겨찾기에 추가됨: {count}",
             "copiedAll": "LoRA 문법이 복사되었습니다",
             "deletedToastCount": "모델 삭제됨: {count}",
-            "exampleDownloadStarted": "예시 이미지 다운로드가 시작되었습니다",
             "noExampleHashes": "선택한 모델에 예시 다운로드를 위한 해시가 없습니다",
             "examplePartialHashes": "선택한 모델 중 해시를 아는 모델은 {count}개뿐이라 해당 모델의 예시만 다운로드합니다",
             "excludedOk": "모델이 라이브러리에서 제외되었습니다",
@@ -4588,9 +4587,9 @@
         },
         "fetchAll": {
             "allUpdatedShort": "메타데이터 업데이트됨",
+            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
             "reportScope": "CivitAI 메타데이터 새로고침",
             "viewReport": "보고서 보기",
-            "started": "모든 메타데이터를 가져오는 중...",
             "continuesInTasks": "메타데이터 가져오기가 서버에서 계속됩니다",
             "failed": "CivitAI에서 메타데이터를 가져오지 못했습니다",
             "menuItem": "모든 CivitAI 메타데이터 가져오기",
@@ -4609,9 +4608,7 @@
             "allSucceeded": "{count}개 항목이 모두 업데이트되었습니다"
         },
         "examples": {
-            "syncStartFailed": "예시 이미지 동기화를 시작하지 못했습니다",
-            "forceStarted": "예시 이미지 강제 동기화 시작됨",
-            "missingStarted": "누락된 예시 이미지 동기화 시작됨"
+            "syncStartFailed": "예시 이미지 동기화를 시작하지 못했습니다"
         },
         "download": {
             "selectAtLeastOneFile": "파일을 하나 이상 선택하세요",
@@ -4696,8 +4693,7 @@
             "onlyShow": "업데이트만 표시",
             "checkAllShort": "업데이트 확인...",
             "confirmTitle": "모든 모델의 업데이트를 확인할까요?",
-            "confirmBody": "첫 확인 시 CivitAI에서 추적 중인 모든 모델을 조회합니다(많은 API 요청이 발생할 수 있음).",
-            "checkDone": "사용 가능한 업데이트: {count}"
+            "confirmBody": "첫 확인 시 CivitAI에서 추적 중인 모든 모델을 조회합니다(많은 API 요청이 발생할 수 있음)."
         },
         "autoOrganize": {
             "title": "자동 정리...",
@@ -4711,8 +4707,6 @@
             "created": "폴더 생성됨",
             "renamed": "폴더 이름 변경됨",
             "dropToMoveHint": "모델을 폴더로 이동: {count}",
-            "scanned": "폴더 스캔됨: {name}",
-            "updatesChecked": "폴더에서 업데이트 발견: {count}",
             "nameTooLong": "폴더 이름이 너무 깁니다(최대 120자)",
             "runningShort": "실행 중...",
             "expandAria": "{name} 펼치기",

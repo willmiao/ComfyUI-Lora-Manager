@@ -192,7 +192,6 @@ export function useFolderMenuActions(options: UseFolderMenuActionsOptions) {
     }
     const busyKey = 'scan:' + rel
     folderActionBusyKey.value = busyKey
-    tasks.setCollapsed(false)
     // Scoped /scan runs the backend reconcile loop, which broadcasts WS scan progress.
     // App.vue's WS listener updates this same 'ws-scan' card and registers the global
     // cancel handler once — never overwrite or unregister that handler here.
@@ -217,9 +216,6 @@ export function useFolderMenuActions(options: UseFolderMenuActionsOptions) {
         queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
         queryClient.invalidateQueries({ queryKey: folderTreeKey }),
       ])
-      if (!scanCancelled) {
-        toast.success(t('webui.folder.scanned', { name: rel || t('sidebar.modelRoot', {}) }))
-      }
     } catch (error) {
       const msg = (error as Error)?.message || t('webui.folder.scanFailed', {})
       tasks.patch('ws-scan', { status: 'error', canCancel: false, errorText: msg })
@@ -235,7 +231,6 @@ export function useFolderMenuActions(options: UseFolderMenuActionsOptions) {
     const taskId = `folder-updates:${rel || 'root'}`
     folderActionBusyKey.value = busyKey
     let cancelled = false
-    tasks.setCollapsed(false)
     tasks.upsert({
       id: taskId,
       kind: 'updates',
@@ -257,24 +252,22 @@ export function useFolderMenuActions(options: UseFolderMenuActionsOptions) {
     try {
       const res = await modelApi.refreshUpdates({ folder_path: rel, force: false, task_id: taskId })
       const wasCancelled = cancelled || res.status === 'cancelled'
+      const gateText = formatGateEventsText(res.events)
+      const gateSummary = summarizeGateEvents(res.events)
+      const n = Array.isArray(res.records) ? res.records.length : 0
+      const showUpdates = !wasCancelled && (gateSummary.total > 0 || Boolean(gateText))
+      if (showUpdates) {
+        tasks.registerActionHandler(taskId, () => { void update({ updatesOnly: true }, { push: true }) })
+      }
       tasks.patch(taskId, {
         status: wasCancelled ? 'cancelled' : 'completed',
         progress: 100,
         canCancel: false,
+        detail: showUpdates ? gateText : t('webui.updates.countShort', { count: n }),
+        ...(showUpdates ? { actionLabel: t('webui.updates.showUpdates', {}) } : {}),
       })
       await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
       if (wasCancelled) return
-      const gateText = formatGateEventsText(res.events)
-      const gateSummary = summarizeGateEvents(res.events)
-      if (gateSummary.total > 0 || gateText) {
-        toast.info(gateText || t('webui.updates.checkDone', { count: gateSummary.total }), {
-          actionLabel: t('webui.updates.showUpdates', {}),
-          onAction: () => { void update({ updatesOnly: true }, { push: true }) },
-        })
-      } else {
-        const n = Array.isArray(res.records) ? res.records.length : 0
-        toast.success(t('webui.folder.updatesChecked', { count: n }))
-      }
     } catch (error) {
       const msg = (error as Error)?.message || t('webui.folder.updatesCheckFailed', {})
       tasks.patch(taskId, { status: cancelled ? 'cancelled' : 'error', canCancel: false, errorText: msg })

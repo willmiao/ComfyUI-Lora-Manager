@@ -47,6 +47,21 @@ export function normalizeFetchSummary(raw: Record<string, unknown>): MetadataFet
   }
 }
 
+/** Failures, cancellation, or rate limiting are the only outcomes that need a report entry point. */
+export function fetchNeedsReport(summary: MetadataFetchSummaryData): boolean {
+  return summary.failedCount > 0 || summary.cancelled || summary.rateLimited
+}
+
+/** Outcomes that should keep a persistent "View report" action on the Task Dock card. */
+export function fetchKeepsReportAction(summary: MetadataFetchSummaryData): boolean {
+  return fetchNeedsReport(summary) || summary.offlineSkipped > 0 || summary.notProcessed > 0
+}
+
+/** A clean run that updated nothing (for example, every item was skipped) is a no-op. */
+export function isFetchNoop(summary: MetadataFetchSummaryData): boolean {
+  return !fetchNeedsReport(summary) && summary.succeeded === 0
+}
+
 export function buildMetadataFailureCsvText(summary: MetadataFetchSummaryData): string {
   let csv = '\uFEFFModel Name,Error\n'
   for (const failure of summary.failures) {

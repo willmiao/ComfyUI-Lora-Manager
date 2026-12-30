@@ -151,6 +151,8 @@ describe('AppHeader Bell TaskCenter state and TaskDock mutual exclusion', () => 
     await w.vm.$nextTick()
     expect(ui.taskCenterOpen).toBe(false)
     expect(trigger.attributes('aria-expanded')).toBe('false')
+    // Closing the Bell restores the dock layout the user had before opening it.
+    expect(tasks.collapsed).toBe(false)
 
     // Reopen, then pointerdown outside closes it.
     await trigger.trigger('click')

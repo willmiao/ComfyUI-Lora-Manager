@@ -8,6 +8,12 @@ export interface ToastPushOptions {
   onAction?: () => void | Promise<void>
   duration?: number
   /**
+   * Stable operation key. Pushing another toast with the same key replaces the
+   * previous one in place (same position, fresh countdown) instead of stacking,
+   * so a completion message can supersede its "started" message.
+   */
+  key?: string
+  /**
    * When true, the toast has an explicit fixed countdown: hover/focus never pauses
    * or extends it (e.g. backend Undo TTL) and the countdown progress bar is shown.
    */
@@ -18,6 +24,7 @@ export interface ToastItem {
   id: number
   message: string
   kind: ToastKind
+  key?: string
   actionLabel?: string
   onAction?: () => void | Promise<void>
   fixedDeadline?: boolean
@@ -62,10 +69,27 @@ export const useToastStore = defineStore('toasts', () => {
   ): number {
     const id = nextId++
     const ms = Math.max(0, duration)
-    items.value = [
-      ...items.value,
-      { id, message, kind, ...options, duration: ms, remainingMs: ms, expiresAt: Date.now() + ms, paused: false },
-    ]
+    const item: ToastItem = {
+      id,
+      message,
+      kind,
+      ...options,
+      duration: ms,
+      remainingMs: ms,
+      expiresAt: Date.now() + ms,
+      paused: false,
+    }
+    const existingIndex = options.key
+      ? items.value.findIndex((entry) => entry.key === options.key)
+      : -1
+    if (existingIndex >= 0) {
+      clearTimer(items.value[existingIndex]!.id)
+      const next = [...items.value]
+      next.splice(existingIndex, 1, item)
+      items.value = next
+    } else {
+      items.value = [...items.value, item]
+    }
     if (ms > 0) schedule(id, ms)
     return id
   }

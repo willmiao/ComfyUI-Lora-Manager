@@ -375,3 +375,46 @@ describe('TaskDock Batch 3 hierarchy and Bell mutual exclusion', () => {
     expect(ui.taskCenterOpen).toBe(false)
   })
 })
+
+describe('TaskDock collapse ownership', () => {
+  it('collapses only while the detail overlay is open and restores the previous layout afterward', async () => {
+    const { useUiStore } = await import('@/stores/ui')
+    const ui = useUiStore(pinia)
+    const store = useTaskStore(pinia)
+    store.upsert(task('t1'))
+
+    mountDock()
+    await settle()
+    expect(document.body.querySelector('[data-testid="task-dock"]')).not.toBeNull()
+
+    ui.detailOverlayOpen = true
+    await settle()
+    expect(store.collapsed).toBe(true)
+    expect(store.collapsedByUser).toBe(false)
+    expect(document.body.querySelector('[data-testid="task-dock-collapsed"]')).not.toBeNull()
+
+    ui.detailOverlayOpen = false
+    await settle()
+    expect(store.collapsed).toBe(false)
+    expect(document.body.querySelector('[data-testid="task-dock"]')).not.toBeNull()
+  })
+
+  it('starts a new task expanded when the user never collapsed the dock', async () => {
+    const { useUiStore } = await import('@/stores/ui')
+    const ui = useUiStore(pinia)
+    const store = useTaskStore(pinia)
+    mountDock()
+    await settle()
+
+    // A previous detail overlay session must not leave a sticky collapse behind.
+    ui.detailOverlayOpen = true
+    await settle()
+    ui.detailOverlayOpen = false
+    await settle()
+
+    store.upsert(task('fresh'))
+    await settle()
+    expect(store.collapsed).toBe(false)
+    expect(document.body.querySelector('[data-testid="task-dock"]')).not.toBeNull()
+  })
+})

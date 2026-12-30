@@ -92,9 +92,26 @@ function persistHistory(entries: TaskEntry[]): void {
 export const useTaskStore = defineStore('tasks', () => {
   const items = ref<TaskEntry[]>([])
   const history = ref<TaskEntry[]>(loadPersistedHistory())
-  const collapsed = ref<boolean>(false)
+  // Collapse state is split so transient overlays (detail sheet, Bell Task Center) never
+  // overwrite the user's own preference and can restore the previous layout when closed.
+  const collapsedByUser = ref<boolean>(false)
+  const temporaryCollapseReasons = ref<Set<string>>(new Set())
+  const temporarilyCollapsed = computed(() => temporaryCollapseReasons.value.size > 0)
+  const collapsed = computed(() => collapsedByUser.value || temporarilyCollapsed.value)
 
   watch(history, (entries) => persistHistory(entries), { deep: true, flush: 'sync' })
+
+  // A finished run that empties the Dock ends the task session: the next run starts expanded
+  // unless the user explicitly collapses it again while tasks are visible. Overlay suppression
+  // is owned by the overlays themselves and is intentionally left alone here.
+  watch(
+    () => items.value.length,
+    (length) => {
+      if (length > 0) return
+      collapsedByUser.value = false
+    },
+    { flush: 'sync' },
+  )
 
   const activeCount = computed(
     () => items.value.filter((task) => task.status === 'running' || task.status === 'paused').length,
@@ -225,8 +242,21 @@ export const useTaskStore = defineStore('tasks', () => {
     return true
   }
 
+  /** User intent: the Dock collapse button, or an explicit expand (pill / toast action). */
   function setCollapsed(value: boolean): void {
-    collapsed.value = value
+    collapsedByUser.value = value
+    if (!value) temporaryCollapseReasons.value = new Set()
+  }
+
+  /**
+   * Transient suppression owned by an overlay (e.g. detail sheet, Bell Task Center).
+   * Multiple overlays can hold a reason at once; removing one restores the user's state.
+   */
+  function setTemporaryCollapsed(reason: string, value: boolean): void {
+    const next = new Set(temporaryCollapseReasons.value)
+    if (value) next.add(reason)
+    else next.delete(reason)
+    temporaryCollapseReasons.value = next
   }
 
   function registerCancelHandler(id: string, handler: () => void | Promise<void>): void {
@@ -450,6 +480,8 @@ export const useTaskStore = defineStore('tasks', () => {
     items,
     history,
     collapsed,
+    collapsedByUser,
+    temporarilyCollapsed,
     activeCount,
     hasActive,
     upsert,
@@ -458,6 +490,7 @@ export const useTaskStore = defineStore('tasks', () => {
     clearCompleted,
     dismissHistoryEntry,
     setCollapsed,
+    setTemporaryCollapsed,
     registerCancelHandler,
     unregisterCancelHandler,
     hasCancelHandler,

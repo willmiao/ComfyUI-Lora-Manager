@@ -4264,7 +4264,6 @@
             "favoriteDone": "Ajoutés aux favoris : {count}",
             "copiedAll": "Syntaxe LoRA copiée",
             "deletedToastCount": "Modèles supprimés : {count}",
-            "exampleDownloadStarted": "Téléchargement des images d’exemple démarré",
             "noExampleHashes": "Les modèles sélectionnés n’ont aucun hash disponible pour le téléchargement des exemples",
             "examplePartialHashes": "Seuls {count} modèles sélectionnés ont un hash connu ; téléchargement des exemples pour ceux-ci",
             "excludedOk": "Modèle exclu de la bibliothèque",
@@ -4588,9 +4587,9 @@
         },
         "fetchAll": {
             "allUpdatedShort": "Métadonnées mises à jour",
+            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
             "reportScope": "Actualisation des métadonnées CivitAI",
             "viewReport": "Voir le rapport",
-            "started": "Récupération de toutes les métadonnées...",
             "continuesInTasks": "La récupération des métadonnées continue sur le serveur",
             "failed": "Impossible de récupérer les métadonnées depuis CivitAI",
             "menuItem": "Récupérer toutes les métadonnées CivitAI",
@@ -4609,9 +4608,7 @@
             "allSucceeded": "Les {count} éléments ont été mis à jour avec succès"
         },
         "examples": {
-            "syncStartFailed": "Impossible de démarrer la synchronisation des images d’exemple",
-            "forceStarted": "Synchronisation forcée des images d’exemple démarrée",
-            "missingStarted": "Synchronisation des images d’exemple manquantes démarrée"
+            "syncStartFailed": "Impossible de démarrer la synchronisation des images d’exemple"
         },
         "download": {
             "selectAtLeastOneFile": "Sélectionnez au moins un fichier",
@@ -4696,8 +4693,7 @@
             "onlyShow": "Afficher uniquement les mises à jour",
             "checkAllShort": "Vérifier les mises à jour...",
             "confirmTitle": "Vérifier les mises à jour pour tous les modèles ?",
-            "confirmBody": "La première vérification interroge tous les modèles suivis sur CivitAI (peut générer de nombreuses requêtes API).",
-            "checkDone": "Mises à jour disponibles : {count}"
+            "confirmBody": "La première vérification interroge tous les modèles suivis sur CivitAI (peut générer de nombreuses requêtes API)."
         },
         "autoOrganize": {
             "title": "Auto-organiser...",
@@ -4711,8 +4707,6 @@
             "created": "Dossier créé",
             "renamed": "Dossier renommé",
             "dropToMoveHint": "Déplacer les modèles vers le dossier : {count}",
-            "scanned": "Dossier analysé : {name}",
-            "updatesChecked": "Mises à jour trouvées dans le dossier : {count}",
             "nameTooLong": "Le nom du dossier est trop long (120 caractères max.)",
             "runningShort": "En cours...",
             "expandAria": "Développer {name}",

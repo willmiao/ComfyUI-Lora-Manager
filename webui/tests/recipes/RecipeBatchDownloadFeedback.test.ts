@@ -211,7 +211,7 @@ describe('Recipe missing batch download immediate feedback & incremental progres
     void wrapper
   })
 
-  it('no-detail-open context menu path auto-expands collapsed Task Dock', async () => {
+  it('context menu path respects an explicit user collapse of the Task Dock', async () => {
     dlMocks.runBatchDownloadJobs.mockResolvedValueOnce({
       total: 1, succeeded: 1, failed: 0, cancelled: 0, skipped: 0,
       results: [{ key: 'k', label: 'MissA', ok: true, cancelled: false, retryJob: {} }],
@@ -232,7 +232,7 @@ describe('Recipe missing batch download immediate feedback & incremental progres
     wrappers.push(host)
 
     await actions.openDownloadMissingForRecipe({ id: RECIPE_ID, loras: [{ name: 'MissA', modelVersionId: 101, inLibrary: false }] })
-    expect(taskStore.collapsed).toBe(false)
+    expect(taskStore.collapsed).toBe(true)
     expect(useToastStore().items.some((t) => t.message.includes('Started downloading 1 missing LoRAs'))).toBe(true)
   })
 

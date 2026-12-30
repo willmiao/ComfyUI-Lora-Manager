@@ -4264,7 +4264,6 @@
             "favoriteDone": "Zu Favoriten hinzugefügt: {count}",
             "copiedAll": "LoRA-Syntax kopiert",
             "deletedToastCount": "Gelöschte Modelle: {count}",
-            "exampleDownloadStarted": "Beispielbilder-Download gestartet",
             "noExampleHashes": "Ausgewählte Modelle haben keine Hashes für den Beispielbild-Download",
             "examplePartialHashes": "Nur bei {count} ausgewählten Modellen sind Hashes bekannt; Beispielbilder werden für diese heruntergeladen",
             "excludedOk": "Modell aus der Bibliothek ausgeschlossen",
@@ -4588,9 +4587,9 @@
         },
         "fetchAll": {
             "allUpdatedShort": "Metadaten aktualisiert",
+            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
             "reportScope": "CivitAI-Metadatenaktualisierung",
             "viewReport": "Bericht anzeigen",
-            "started": "Alle Metadaten werden abgerufen...",
             "continuesInTasks": "Der Metadatenabruf läuft auf dem Server weiter",
             "failed": "Metadaten konnten nicht von CivitAI abgerufen werden",
             "menuItem": "Alle CivitAI-Metadaten abrufen",
@@ -4609,9 +4608,7 @@
             "allSucceeded": "Alle {count} Elemente erfolgreich aktualisiert"
         },
         "examples": {
-            "syncStartFailed": "Synchronisierung der Beispielbilder konnte nicht gestartet werden",
-            "forceStarted": "Erzwungene Synchronisierung der Beispielbilder gestartet",
-            "missingStarted": "Synchronisierung fehlender Beispielbilder gestartet"
+            "syncStartFailed": "Synchronisierung der Beispielbilder konnte nicht gestartet werden"
         },
         "download": {
             "selectAtLeastOneFile": "Mindestens eine Datei auswählen",
@@ -4696,8 +4693,7 @@
             "onlyShow": "Nur Updates anzeigen",
             "checkAllShort": "Nach Updates suchen...",
             "confirmTitle": "Updates für alle Modelle prüfen?",
-            "confirmBody": "Die erste Prüfung fragt alle erfassten Modelle bei CivitAI ab (kann viele API-Anfragen verursachen).",
-            "checkDone": "Verfügbare Updates: {count}"
+            "confirmBody": "Die erste Prüfung fragt alle erfassten Modelle bei CivitAI ab (kann viele API-Anfragen verursachen)."
         },
         "autoOrganize": {
             "title": "Automatisch organisieren...",
@@ -4711,8 +4707,6 @@
             "created": "Ordner erstellt",
             "renamed": "Ordner umbenannt",
             "dropToMoveHint": "Modelle in Ordner verschieben: {count}",
-            "scanned": "Ordner gescannt: {name}",
-            "updatesChecked": "Im Ordner gefundene Updates: {count}",
             "nameTooLong": "Der Ordnername ist zu lang (maximal 120 Zeichen)",
             "runningShort": "Läuft...",
             "expandAria": "{name} ausklappen",

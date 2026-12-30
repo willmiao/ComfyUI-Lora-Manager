@@ -225,8 +225,8 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
         actionLabel: undefined,
       })
       const msgText = t('toast.agent.enrichComplete', { summary })
+      // The completed card carries the summary; only partial failures escalate to a warning.
       if (failCount > 0) deps.toasts.warning(msgText)
-      else deps.toasts.success(msgText)
     }
     void deps.queryClient.invalidateQueries({ queryKey: [deps.apiPrefix || 'loras'] })
     return true
