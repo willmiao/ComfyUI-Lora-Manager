@@ -336,12 +336,20 @@ def test_chosen_numbers_do_not_slow_down_lookups(tmp_path, weights, start, each,
     while len(numbers) < 310_000:
         numbers.append((5 * numbers[-1] + 1) % slots)
     numbers += [1 + slots * (i + 1) for i in range(1000)] * 300
-    crafted = start + b"".join(each % struct.pack("<i", n) for n in numbers) + end
 
-    started = time.monotonic()
-    result = convert(tmp_path, {"w": tensor("0", weights), "x": _Raw(crafted)}, weights)
-    assert time.monotonic() - started < 5
-    assert (result.tensor_count, result.skipped_count) == (1, 1)
+    def cpu_time(name, values):
+        directory = tmp_path / name
+        directory.mkdir()
+        raw = start + b"".join(each % struct.pack("<i", n) for n in values) + end
+        started = time.process_time()
+        result = convert(directory, {"w": tensor("0", weights), "x": _Raw(raw)}, weights)
+        elapsed = time.process_time() - started
+        assert (result.tensor_count, result.skipped_count) == (1, 1)
+        return elapsed
+
+    # Relative, so that a slow machine cannot fail it. Unprotected, it is 25x.
+    ordinary = cpu_time("ordinary", range(len(numbers)))
+    assert cpu_time("crafted", numbers) < 5 * ordinary
 
 
 def test_numbers_as_keys_do_not_replace_text(tmp_path, weights):
