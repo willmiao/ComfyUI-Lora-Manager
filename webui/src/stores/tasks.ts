@@ -223,6 +223,10 @@ export const useTaskStore = defineStore('tasks', () => {
     cancelHandlers.delete(id)
   }
 
+  function hasCancelHandler(id: string): boolean {
+    return cancelHandlers.has(id)
+  }
+
   async function cancelTask(id: string): Promise<void> {
     if (cancellingIds.has(id)) return
     const handler = cancelHandlers.get(id)
@@ -346,6 +350,10 @@ export const useTaskStore = defineStore('tasks', () => {
     if (handler) await handler()
   }
 
+  function hasPauseHandler(id: string): boolean {
+    return pauseHandlers.has(id)
+  }
+
   function registerRetryHandler(id: string, handler: (entry: TaskEntry) => void | Promise<void>): void {
     retryHandlers.set(id, handler)
   }
@@ -430,8 +438,10 @@ export const useTaskStore = defineStore('tasks', () => {
     setCollapsed,
     registerCancelHandler,
     unregisterCancelHandler,
+    hasCancelHandler,
     cancelTask,
     registerPauseHandler,
+    hasPauseHandler,
     togglePauseTask,
     registerRetryHandler,
     hasRetryHandler,

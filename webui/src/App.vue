@@ -196,9 +196,7 @@ let hub: FetchProgressHub | null = null
 let unsubscribeHub: (() => void) | null = null
 let modelsChangedTimer: ReturnType<typeof setTimeout> | null = null
 let disposeSelectionGuard: (() => void) | null = null
-const registeredCancelIds = new Set<string>()
 const taskCancelPrefixes = new Map<string, string>()
-const registeredPauseIds = new Set<string>()
 
 onMounted(() => {
   ui.init()
@@ -285,8 +283,7 @@ onMounted(() => {
         }
       }
     }
-    if (!registeredCancelIds.has(merged.id)) {
-      registeredCancelIds.add(merged.id)
+    if (!tasks.hasCancelHandler(merged.id)) {
       tasks.registerCancelHandler(merged.id, async () => {
         try {
           if (merged.kind === 'examples') await stopExampleImagesSync()
@@ -297,8 +294,7 @@ onMounted(() => {
         tasks.patch(merged.id, { canCancel: false })
       })
     }
-    if (merged.id === 'ws-examples' && !registeredPauseIds.has(merged.id)) {
-      registeredPauseIds.add(merged.id)
+    if (merged.id === 'ws-examples' && !tasks.hasPauseHandler(merged.id)) {
       tasks.registerPauseHandler(merged.id, async () => {
         const current = tasks.items.find((item) => item.id === merged.id)
         try {

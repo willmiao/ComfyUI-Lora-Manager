@@ -73,6 +73,33 @@ describe('useTaskStore — basic state', () => {
     expect(store.collapsed).toBe(true)
   })
 
+  it('reports handler removal so fixed-id tasks can bind fresh cancel and pause handlers on a later run', async () => {
+    const store = getStore()
+    const firstCancel = vi.fn()
+    const firstPause = vi.fn()
+    store.upsert(entry('ws-scan', { status: 'running' }))
+    store.registerCancelHandler('ws-scan', firstCancel)
+    expect(store.hasCancelHandler('ws-scan')).toBe(true)
+    store.patch('ws-scan', { status: 'completed' })
+    expect(store.remove('ws-scan')).toBe(true)
+    expect(store.hasCancelHandler('ws-scan')).toBe(false)
+
+    const secondCancel = vi.fn()
+    store.upsert(entry('ws-scan', { status: 'running', createdAt: 2000 }))
+    expect(store.hasCancelHandler('ws-scan')).toBe(false)
+    store.registerCancelHandler('ws-scan', secondCancel)
+    await store.cancelTask('ws-scan')
+    expect(firstCancel).not.toHaveBeenCalled()
+    expect(secondCancel).toHaveBeenCalledTimes(1)
+
+    store.upsert(entry('ws-examples', { status: 'running', canPause: true }))
+    store.registerPauseHandler('ws-examples', firstPause)
+    expect(store.hasPauseHandler('ws-examples')).toBe(true)
+    store.patch('ws-examples', { status: 'completed' })
+    expect(store.remove('ws-examples')).toBe(true)
+    expect(store.hasPauseHandler('ws-examples')).toBe(false)
+  })
+
   it('cancelTask invokes the registered handler once and guards concurrent double-cancel', async () => {
     const store = getStore()
     store.upsert(entry('t1'))
