@@ -20,6 +20,7 @@ function job(key: string, extra: Partial<DownloadJobSpec> = {}): DownloadJobSpec
 function makeDeps(
   overrides: Partial<Parameters<typeof runSequentialDownloadBatch>[1]> = {},
 ): Parameters<typeof runSequentialDownloadBatch>[1] & { taskStore: ReturnType<typeof useTaskStore> } {
+  localStorage.clear()
   setActivePinia(createPinia())
   const taskStore = useTaskStore()
   return {
@@ -209,5 +210,19 @@ describe('runSequentialDownloadBatch S8 skip, WS lifecycle and retry contract', 
     expect(summary.cancelled).toBe(2)
     expect(summary.results.every((r) => r.sourceUrl !== undefined)).toBe(true)
     expect(onRetryable).toHaveBeenCalledTimes(2)
+
+    // The interrupted job and every queued job become retryable History rows that survive reload.
+    const cancelledHistory = base.taskStore.history.filter((entry) => entry.status === 'cancelled')
+    expect(cancelledHistory.map((entry) => entry.title).sort()).toEqual(['Job 2', 'Job 3'])
+    for (const entry of cancelledHistory) {
+      expect(entry.canRetry).toBe(true)
+      expect(entry.retryKind).toBe('download-batch')
+      expect((entry.retryData as DownloadJobSpec | undefined)?.label).toBe(entry.title)
+    }
+    setActivePinia(createPinia())
+    const reloaded = useTaskStore()
+    const reloadedCancelled = reloaded.history.filter((entry) => entry.status === 'cancelled')
+    expect(reloadedCancelled).toHaveLength(2)
+    expect(reloadedCancelled.every((entry) => reloaded.hasRetryHandler(entry.id))).toBe(true)
   })
 })
