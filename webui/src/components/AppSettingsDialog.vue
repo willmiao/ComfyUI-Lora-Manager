@@ -2078,7 +2078,7 @@ onBeforeUnmount(() => {
             <nav
               :aria-label="t('webui.settings.sectionsAria', {})"
               data-testid="settings-nav"
-              class="flex min-w-0 flex-1 flex-row gap-1 overflow-x-auto p-2.5 min-[960px]:flex-col min-[960px]:overflow-x-visible min-[960px]:p-3.5"
+              class="flex min-w-0 flex-1 flex-row flex-wrap gap-1 p-2.5 min-[960px]:flex-col min-[960px]:flex-nowrap min-[960px]:p-3.5"
             >
               <button
                   v-for="sec in navSections"
