@@ -21,7 +21,8 @@ const ui = useUiStore()
 const COLLAPSED_STORAGE_KEY = 'theme_chips_collapsed'
 const COMMON_PRESET_IDS: readonly ThemePresetId[] = ['default', 'nord', 'midnight', 'monokai', 'dracula']
 
-const collapsed = ref(!props.compact && readStorage(COLLAPSED_STORAGE_KEY) === '1')
+// Collapsed by default in Settings; only an explicit expand ('0') opens the full list.
+const collapsed = ref(!props.compact && readStorage(COLLAPSED_STORAGE_KEY) !== '0')
 
 const visiblePresets = computed<readonly ThemePresetMeta[]>(() => {
   if (props.compact || !collapsed.value) return THEME_PRESETS

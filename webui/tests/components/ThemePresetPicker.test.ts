@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -63,6 +64,9 @@ describe('ThemePresetPicker and preset tokens', () => {
     const w = mount(ThemePresetPicker, { global: { plugins: [pinia] } })
     const ui = useUiStore(pinia)
 
+    // Settings opens collapsed; expanding reveals every preset.
+    await w.get('[data-testid="theme-preset-collapse-toggle"]').trigger('click')
+
     const group = w.get('[data-testid="theme-preset-picker"]')
     const labels = group.findAll('button').map((b) => b.text())
     expect(group.classes()).toContain('flex-wrap')
@@ -107,6 +111,8 @@ describe('ThemePresetPicker and preset tokens', () => {
   it('renders compact mode as 28px multi-color preview chips without a collapse toggle', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
+    // Compact header mode ignores a collapsed Settings preference and always shows every preset.
+    localStorage.setItem('lora_manager_theme_chips_collapsed', '1')
     const w = mount(ThemePresetPicker, {
       props: { compact: true },
       global: { plugins: [pinia] },
@@ -132,7 +138,7 @@ describe('ThemePresetPicker and preset tokens', () => {
     expect(w.get('[data-testid="theme-preset-nord"]').attributes('aria-pressed')).toBe('true')
   })
 
-  it('collapses Settings chips to common presets while keeping the active preset visible and remembered', async () => {
+  it('collapses Settings chips to common presets by default while keeping the active preset visible', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const w = mount(ThemePresetPicker, { global: { plugins: [pinia] } })
@@ -142,26 +148,61 @@ describe('ThemePresetPicker and preset tokens', () => {
     const chipIds = () =>
       w.get('[data-testid="theme-preset-picker"]').findAll('button[aria-pressed]').map((b) => b.attributes('data-testid'))
 
-    expect(chipIds()).toHaveLength(15)
-
-    await w.get('[data-testid="theme-preset-sakura"]').trigger('click')
-    await w.get('[data-testid="theme-preset-collapse-toggle"]').trigger('click')
-
-    // 5 common + active Sakura kept visible, plus the +9 overflow chip.
-    expect(chipIds()).toHaveLength(6)
-    expect(w.find('[data-testid="theme-preset-more-chip"]').text()).toBe('+9')
-    expect(w.get('[data-testid="theme-preset-sakura"]').attributes('aria-pressed')).toBe('true')
+    // Fresh Settings state: five common presets plus the overflow chip.
+    expect(chipIds()).toEqual([
+      'theme-preset-default',
+      'theme-preset-nord',
+      'theme-preset-midnight',
+      'theme-preset-monokai',
+      'theme-preset-dracula',
+    ])
+    expect(w.get('[data-testid="theme-preset-more-chip"]').text()).toBe('+10')
     expect(w.get('[data-testid="theme-preset-collapse-toggle"]').attributes('aria-expanded')).toBe('false')
-    expect(localStorage.getItem('lora_manager_theme_chips_collapsed')).toBe('1')
+    expect(localStorage.getItem('lora_manager_theme_chips_collapsed')).toBeNull()
 
-    // Remount reads the persisted collapsed preference; expanding via overflow chip resets it.
-    const w2 = mount(ThemePresetPicker, { global: { plugins: [pinia] } })
-    expect(w2.get('[data-testid="theme-preset-picker"]').findAll('button[aria-pressed]')).toHaveLength(6)
-    await w2.get('[data-testid="theme-preset-more-chip"]').trigger('click')
-    expect(w2.get('[data-testid="theme-preset-picker"]').findAll('button[aria-pressed]')).toHaveLength(15)
-    expect(localStorage.getItem('lora_manager_theme_chips_collapsed')).toBe('0')
+    // The active preset stays visible even when it lives outside the common set.
+    await ui.setThemePreset('sakura')
+    await nextTick()
+    expect(chipIds()).toEqual([
+      'theme-preset-default',
+      'theme-preset-nord',
+      'theme-preset-midnight',
+      'theme-preset-monokai',
+      'theme-preset-dracula',
+      'theme-preset-sakura',
+    ])
+    expect(w.get('[data-testid="theme-preset-sakura"]').attributes('aria-pressed')).toBe('true')
+    expect(w.find('[data-testid="theme-preset-more-chip"]').text()).toBe('+9')
 
     await ui.setThemePreset('default')
+  })
+
+  it('remembers an explicit expand or collapse in Settings', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const w = mount(ThemePresetPicker, { global: { plugins: [pinia] } })
+    const chipIds = (wrap: typeof w) =>
+      wrap.get('[data-testid="theme-preset-picker"]').findAll('button[aria-pressed]').map((b) => b.attributes('data-testid'))
+
+    expect(chipIds(w)).toHaveLength(5)
+
+    await w.get('[data-testid="theme-preset-more-chip"]').trigger('click')
+    expect(chipIds(w)).toHaveLength(15)
+    expect(w.get('[data-testid="theme-preset-collapse-toggle"]').attributes('aria-expanded')).toBe('true')
+    expect(localStorage.getItem('lora_manager_theme_chips_collapsed')).toBe('0')
+
+    // Remount keeps the expanded preference.
+    const w2 = mount(ThemePresetPicker, { global: { plugins: [pinia] } })
+    expect(chipIds(w2)).toHaveLength(15)
+
+    await w2.get('[data-testid="theme-preset-collapse-toggle"]').trigger('click')
+    expect(chipIds(w2)).toHaveLength(5)
+    expect(w2.get('[data-testid="theme-preset-collapse-toggle"]').attributes('aria-expanded')).toBe('false')
+    expect(localStorage.getItem('lora_manager_theme_chips_collapsed')).toBe('1')
+
+    // Remount keeps the collapsed preference as well.
+    const w3 = mount(ThemePresetPicker, { global: { plugins: [pinia] } })
+    expect(chipIds(w3)).toHaveLength(5)
   })
 
   it('defines complete Studio Console tokens for every preset in light and dark, synced with preview palettes', () => {
