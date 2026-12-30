@@ -4587,7 +4587,7 @@
         },
         "fetchAll": {
             "allUpdatedShort": "中繼資料已更新",
-            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
+            "allUpToDate": "所有中繼資料均為最新",
             "reportScope": "CivitAI 中繼資料重新整理",
             "viewReport": "檢視報告",
             "continuesInTasks": "中繼資料取得會在伺服器上繼續",

@@ -534,6 +534,11 @@ predate this policy.
 > adjacency with count labels. No `[TODO: Translate]` placeholder remains in the maintained
 > locales.
 
+> **Status (2026-12, task feedback no-op toast):** the new UI's metadata-fetch no-op toast
+> `webui.fetchAll.allUpToDate` ("All metadata is already up to date") is translated in the
+> eight maintained locales; `he`/`ar` keep their permanent `[TODO: Translate]` placeholders.
+> No placeholder remains in the maintained locales.
+
 ---
 
 ## 1. Hard rules (do not violate)

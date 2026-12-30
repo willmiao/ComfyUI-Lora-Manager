@@ -4587,7 +4587,7 @@
         },
         "fetchAll": {
             "allUpdatedShort": "Метаданные обновлены",
-            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
+            "allUpToDate": "Все метаданные уже актуальны",
             "reportScope": "Обновление метаданных CivitAI",
             "viewReport": "Просмотреть отчёт",
             "continuesInTasks": "Получение метаданных продолжается на сервере",

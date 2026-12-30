@@ -4587,7 +4587,7 @@
         },
         "fetchAll": {
             "allUpdatedShort": "元数据已更新",
-            "allUpToDate": "[TODO: Translate] All metadata is already up to date",
+            "allUpToDate": "所有元数据均为最新",
             "reportScope": "CivitAI 元数据刷新",
             "viewReport": "查看报告",
             "continuesInTasks": "元数据获取将在服务器上继续",
