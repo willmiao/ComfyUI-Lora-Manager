@@ -993,10 +993,6 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
   .app-header--nav-dense .header-search {
     width: clamp(250px, 21vw, 320px);
   }
-
-  .app-header--nav-dense .search-kbd {
-    display: none;
-  }
 }
 
 .app-header--measure-comfortable > .header-left,

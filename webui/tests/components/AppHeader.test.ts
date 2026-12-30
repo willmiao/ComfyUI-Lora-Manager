@@ -291,4 +291,14 @@ describe('AppHeader narrow viewport layout contract', () => {
     expect(mobile).toMatch(/\.header-search \{[^}]*min-width: 0;/)
     expect(mobile).not.toMatch(/\.header-search \{[^}]*min-width: 120px;/)
   })
+
+  it('keeps the search shortcut hint visible across desktop nav density tiers', () => {
+    const src = readFileSync('src/app/AppHeader.vue', 'utf8')
+    const denseStart = src.indexOf('@media (min-width: 921px)')
+    const measureStart = src.indexOf('.app-header--measure-comfortable')
+    expect(denseStart).toBeGreaterThan(-1)
+    expect(measureStart).toBeGreaterThan(denseStart)
+    const denseDesktop = src.slice(denseStart, measureStart)
+    expect(denseDesktop).not.toMatch(/\.search-kbd\s*\{[^}]*display:\s*none/)
+  })
 })
