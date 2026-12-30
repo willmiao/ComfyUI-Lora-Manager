@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from py.middleware.cache_middleware import cache_control
 from py.middleware.error_middleware import api_json_error
 from py.middleware.request_security import create_request_security_middleware
-from py.routes.webui_next import register_webui_next_middleware
+from py.routes.webui_next import register_spa_fallback, register_webui_next_middleware
 from py.utils.settings_paths import SETTINGS_DIR_ENV, ensure_settings_file
 
 # Set environment variable to indicate standalone mode
@@ -404,6 +404,12 @@ class StandaloneLoraManager(LoraManager):
         )
         app.router.add_get("/ws/init-progress", ws_manager.handle_init_connection)
         app.router.add_get("/ws/batch-import-progress", ws_manager.handle_connection)
+
+        # Unmatched browser navigations fall back to the SPA shell (next UI) or
+        # a branded 404 page (legacy UI) instead of a raw aiohttp text 404.
+        # Registered last and only in standalone so it never shadows ComfyUI's
+        # own routes when the plugin runs inside ComfyUI.
+        register_spa_fallback(app)
 
         # Schedule service initialization
         app.on_startup.append(lambda app: cls._initialize_services())
