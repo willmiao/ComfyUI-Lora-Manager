@@ -22,6 +22,9 @@ export interface ModelLibraryProfile {
   pageType: string
   /** Top-bar navigation key (`header.navigation.<navKey>`). */
   navKey: string
+  /** i18n key for the page's display title used by the H1 and document title. */
+  titleKey: string
+  titleFallback: string
   /** Singular model type for priority tags / example sync jobs (`lora` | `checkpoint` | `embedding`). */
   modelType: string
   /** Backend `model_types` array for example-image sync. */
@@ -68,6 +71,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     apiPrefix: 'loras',
     pageType: 'loras',
     navKey: 'loras',
+    titleKey: 'webui.library.title',
+    titleFallback: 'LoRA Library',
     modelType: 'lora',
     exampleModelTypes: ['lora'],
     subtypeBadgeMode: 'non-dominant',
@@ -96,6 +101,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     apiPrefix: 'checkpoints',
     pageType: 'checkpoints',
     navKey: 'checkpoints',
+    titleKey: 'header.navigation.checkpoints',
+    titleFallback: 'Checkpoints',
     modelType: 'checkpoint',
     exampleModelTypes: ['checkpoint'],
     subtypeBadgeMode: 'all',
@@ -125,6 +132,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     apiPrefix: 'embeddings',
     pageType: 'embeddings',
     navKey: 'embeddings',
+    titleKey: 'header.navigation.embeddings',
+    titleFallback: 'Embeddings',
     modelType: 'embedding',
     exampleModelTypes: ['embedding'],
     subtypeBadgeMode: 'none',
@@ -153,6 +162,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     apiPrefix: 'other',
     pageType: 'other',
     navKey: 'other',
+    titleKey: 'webui.library.otherModelsTitle',
+    titleFallback: 'Other Models',
     modelType: 'other',
     exampleModelTypes: ['other'],
     subtypeBadgeMode: 'all',
@@ -182,6 +193,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     apiPrefix: 'workflows',
     pageType: 'workflows',
     navKey: 'workflows',
+    titleKey: 'header.navigation.workflows',
+    titleFallback: 'Workflows',
     modelType: 'workflow',
     exampleModelTypes: ['workflow'],
     subtypeBadgeMode: 'none',
@@ -211,6 +224,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     apiPrefix: 'recipes',
     pageType: 'recipes',
     navKey: 'recipes',
+    titleKey: 'header.navigation.recipes',
+    titleFallback: 'Recipes',
     modelType: 'recipe',
     exampleModelTypes: [],
     subtypeBadgeMode: 'none',
@@ -239,6 +254,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     apiPrefix: 'wildcards',
     pageType: 'wildcards',
     navKey: 'wildcards',
+    titleKey: 'header.navigation.wildcards',
+    titleFallback: 'Wildcards',
     modelType: 'wildcard',
     exampleModelTypes: ['wildcard'],
     subtypeBadgeMode: 'none',
@@ -275,6 +292,8 @@ export function getModelLibraryProfile(apiPrefix: string | null | undefined): Mo
     apiPrefix: key,
     pageType: key,
     navKey: key,
+    titleKey: '',
+    titleFallback: key.charAt(0).toUpperCase() + key.slice(1),
     modelType: singular,
     exampleModelTypes: [singular],
     subtypeBadgeMode: 'all',
@@ -298,6 +317,12 @@ export function getModelLibraryProfile(apiPrefix: string | null | undefined): Mo
     pluralNounKey: 'webui.library.nouns.plural.model',
     pluralNounFallback: key.charAt(0).toUpperCase() + key.slice(1),
   }
+}
+
+/** Page H1 and document-title label for a model library (Title Case module name). */
+export function libraryDisplayTitle(apiPrefix: string | null | undefined): string {
+  const profile = getModelLibraryProfile(apiPrefix)
+  return profile.titleKey ? t(profile.titleKey, {}) : profile.titleFallback
 }
 
 export function profileForRoutePath(path: string): ModelLibraryProfile | null {

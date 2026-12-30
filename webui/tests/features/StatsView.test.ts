@@ -192,6 +192,7 @@ describe('StatsView integration', () => {
     expect(rows.length).toBe(2)
     expect(w.text()).toContain('Overview')
     expect(w.text()).toContain('Never used')
+    expect(document.title).toBe('Statistics · LoRA Manager')
   })
 
   it('navigates Overview insight to Storage filter and Review in library preselects native bulk mode', async () => {

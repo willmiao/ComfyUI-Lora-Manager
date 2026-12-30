@@ -4138,6 +4138,7 @@
       "bulkTagsHint": "Press Enter or comma to add",
       "removeTagAria": "Remove tag {tag}",
       "title": "LoRA Library",
+      "otherModelsTitle": "Other Models",
       "models": "models",
       "results": "results",
       "allFolders": "All folders",

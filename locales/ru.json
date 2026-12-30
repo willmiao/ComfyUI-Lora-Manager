@@ -4138,6 +4138,7 @@
             "bulkTagsHint": "Нажмите Enter или запятую, чтобы добавить",
             "removeTagAria": "Удалить тег {tag}",
             "title": "Библиотека LoRA",
+            "otherModelsTitle": "[TODO: Translate] Other Models",
             "models": "модели",
             "results": "результатов",
             "allFolders": "Все папки",

@@ -4138,6 +4138,7 @@
             "bulkTagsHint": "Appuyez sur Entrée ou sur une virgule pour ajouter",
             "removeTagAria": "Supprimer le tag {tag}",
             "title": "Bibliothèque LoRA",
+            "otherModelsTitle": "[TODO: Translate] Other Models",
             "models": "modèles",
             "results": "résultats",
             "allFolders": "Tous les dossiers",

@@ -4138,6 +4138,7 @@
             "bulkTagsHint": "Enter 또는 쉼표로 추가",
             "removeTagAria": "{tag} 태그 제거",
             "title": "LoRA 라이브러리",
+            "otherModelsTitle": "[TODO: Translate] Other Models",
             "models": "모델",
             "results": "결과",
             "allFolders": "모든 폴더",

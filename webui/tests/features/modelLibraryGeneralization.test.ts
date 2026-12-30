@@ -20,7 +20,7 @@ vi.mock('@/api/workflow', async (importOriginal) => {
 
 import { getCardSubtypeBadge, getSubtypeBadge } from '@/lib/model'
 import { createInitialLibraryQuery, readLibraryFilters } from '@/features/library/libraryQuery'
-import { getModelLibraryProfile, profileForRoutePath, rootLabelText } from '@/features/library/modelLibraryProfile'
+import { getModelLibraryProfile, libraryDisplayTitle, profileForRoutePath, rootLabelText } from '@/features/library/modelLibraryProfile'
 import {
   buildEmbeddingCode,
   buildModelCopyPayload,
@@ -98,6 +98,17 @@ describe('model library profiles, badges and card actions', () => {
     expect(rootLabelText('workflows')).toBe('Workflow root')
     expect(rootLabelText('wildcards')).toBe('Wildcard root')
     expect(rootLabelText('unknown')).toBe('Root')
+  })
+
+  it('uses one Title Case display title per module for H1 and document titles', () => {
+    expect(libraryDisplayTitle('loras')).toBe('LoRA Library')
+    expect(libraryDisplayTitle('checkpoints')).toBe('Checkpoints')
+    expect(libraryDisplayTitle('embeddings')).toBe('Embeddings')
+    expect(libraryDisplayTitle('other')).toBe('Other Models')
+    expect(libraryDisplayTitle('workflows')).toBe('Workflows')
+    expect(libraryDisplayTitle('wildcards')).toBe('Wildcards')
+    expect(libraryDisplayTitle('recipes')).toBe('Recipes')
+    expect(libraryDisplayTitle('future')).toBe('Future')
   })
 
   it('scopes stored sort/folder state per pageType without cross-page bleed', () => {

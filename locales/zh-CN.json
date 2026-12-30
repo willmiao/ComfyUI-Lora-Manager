@@ -4138,6 +4138,7 @@
             "bulkTagsHint": "按 Enter 或逗号添加",
             "removeTagAria": "移除标签 {tag}",
             "title": "LoRA 模型库",
+            "otherModelsTitle": "[TODO: Translate] Other Models",
             "models": "个模型",
             "results": "条结果",
             "allFolders": "所有文件夹",

@@ -162,7 +162,7 @@ import {
 } from '@/api/resourcePages'
 import { buildLoraSyntax } from '@/lib/syntax'
 import { getSubtypeBadge } from '@/lib/model'
-import { getModelLibraryProfile, profileForRoutePath, rootLabelText } from './modelLibraryProfile'
+import { getModelLibraryProfile, libraryDisplayTitle, profileForRoutePath, rootLabelText } from './modelLibraryProfile'
 import { buildModelCopyPayload, executePreparedModelSend, prepareModelSend, stripModelWeightExtension, type PreparedModelSend } from './modelCopySend'
 import { fetchRootList } from '@/api/settingsExtras'
 import type { DetailResourceKind } from '@/features/detail/overviewCapabilities'
@@ -388,9 +388,7 @@ function onRecipeDetailDeleted(): void {
   void queryClient.invalidateQueries({ queryKey: folderTreeKey })
 }
 const detailResourceKind = apiPrefix as DetailResourceKind
-const pageTitle = computed(() =>
-  apiPrefix === 'loras' ? t('webui.library.title', {}) : (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback),
-)
+const pageTitle = computed(() => libraryDisplayTitle(apiPrefix))
 
 const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly, setRecursive, setBaseModels } =
   useLibraryRouteState(profile.pageType)

@@ -4138,6 +4138,7 @@
             "bulkTagsHint": "[TODO: Translate] Press Enter or comma to add",
             "removeTagAria": "[TODO: Translate] Remove tag {tag}",
             "title": "[TODO: Translate] LoRA Library",
+            "otherModelsTitle": "[TODO: Translate] Other Models",
             "models": "[TODO: Translate] models",
             "results": "[TODO: Translate] results",
             "allFolders": "[TODO: Translate] All folders",

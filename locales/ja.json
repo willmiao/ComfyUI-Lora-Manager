@@ -4138,6 +4138,7 @@
             "bulkTagsHint": "Enter またはカンマで追加",
             "removeTagAria": "タグ {tag} を削除",
             "title": "LoRA ライブラリ",
+            "otherModelsTitle": "[TODO: Translate] Other Models",
             "models": "モデル",
             "results": "結果",
             "allFolders": "すべてのフォルダ",

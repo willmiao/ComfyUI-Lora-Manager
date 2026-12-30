@@ -4138,6 +4138,7 @@
             "bulkTagsHint": "Pulsa Intro o coma para añadir",
             "removeTagAria": "Quitar etiqueta {tag}",
             "title": "Biblioteca de LoRA",
+            "otherModelsTitle": "[TODO: Translate] Other Models",
             "models": "modelos",
             "results": "resultados",
             "allFolders": "Todas las carpetas",

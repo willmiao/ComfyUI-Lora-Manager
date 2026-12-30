@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useRoute, useRouter } from 'vue-router'
 import { RefreshCw } from '@lucide/vue'
 import type { ModelScope, StatsTab } from '@/api/stats'
-import { t } from '@/i18n'
+import { i18nState, t } from '@/i18n'
 import OverviewPanel from './OverviewPanel.vue'
 import UsagePanel from './UsagePanel.vue'
 import StoragePanel from './StoragePanel.vue'
@@ -22,6 +22,14 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.documentElement.classList.remove('lm-stats-stable-gutter')
 })
+
+watch(
+  [() => i18nState.locale, () => i18nState.messages],
+  () => {
+    document.title = `${t('webui.stats.title', {})} · LoRA Manager`
+  },
+  { immediate: true },
+)
 
 function firstString(v: unknown): string {
   if (typeof v === 'string') return v
