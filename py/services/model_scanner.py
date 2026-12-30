@@ -4906,7 +4906,11 @@ class ModelScanner:
                 try:
                     os.makedirs(os.path.dirname(moved_metadata_path), exist_ok=True)
                     shutil.move(source_metadata, moved_metadata_path)
-                    metadata = await self._update_metadata_paths(moved_metadata_path, target_file)
+                    metadata = await self._update_metadata_paths(
+                        moved_metadata_path,
+                        target_file,
+                        allow_unpersisted=True,
+                    )
                 except Exception as e:
                     logger.error(f"Error moving metadata file: {e}")
             
@@ -4920,7 +4924,14 @@ class ModelScanner:
                 if new_sub_type and metadata.get('sub_type') != new_sub_type:
                     metadata['sub_type'] = new_sub_type
                     try:
-                        await MetadataManager.save_metadata(moved_metadata_path, metadata)
+                        saved = await MetadataManager.save_metadata(
+                            moved_metadata_path, metadata
+                        )
+                        if not saved:
+                            logger.warning(
+                                "Failed to persist sub_type for moved model %s",
+                                moved_metadata_path,
+                            )
                     except Exception as e:
                         logger.error(f"Error persisting sub_type for moved model: {e}")
 
@@ -4975,7 +4986,11 @@ class ModelScanner:
             metadata = None
             metadata_path = get_metadata_path(new_path)
             if os.path.exists(metadata_path):
-                metadata = await self._update_metadata_paths(metadata_path, new_path)
+                metadata = await self._update_metadata_paths(
+                    metadata_path,
+                    new_path,
+                    allow_unpersisted=True,
+                )
 
             if metadata is None:
                 # No sidecar at the new location — reuse the stale cache entry
@@ -4998,8 +5013,14 @@ class ModelScanner:
         )
         return None
 
-    async def _update_metadata_paths(self, metadata_path: str, model_path: str) -> Optional[Dict[str, Any]]:
-        """Update file paths in metadata file"""
+    async def _update_metadata_paths(
+        self,
+        metadata_path: str,
+        model_path: str,
+        *,
+        allow_unpersisted: bool = False,
+    ) -> Optional[Dict[str, Any]]:
+        """Update file paths in metadata file."""
         try:
             with open(metadata_path, 'r', encoding='utf-8') as f:
                 metadata = json.load(f)
@@ -5013,7 +5034,15 @@ class ModelScanner:
                 new_preview_path = get_preview_path(model_path, preview_ext)
                 metadata['preview_url'] = new_preview_path.replace(os.sep, '/')
             
-            await MetadataManager.save_metadata(metadata_path, metadata)
+            saved = await MetadataManager.save_metadata(metadata_path, metadata)
+            if not saved:
+                logger.warning(
+                    "Updated metadata paths for %s could not be persisted to %s",
+                    model_path,
+                    metadata_path,
+                )
+                if not allow_unpersisted:
+                    return None
 
             return metadata
                 

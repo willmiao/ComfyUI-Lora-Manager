@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 import builtins
 import json
 import threading
+import time
 
 import pytest
 import os
 
+from py.utils import metadata_manager as metadata_manager_module
 from py.utils.metadata_manager import MetadataManager
 from py.utils.models import LoraMetadata
 
@@ -304,3 +307,161 @@ async def test_create_default_metadata_ignores_an_empty_model_file(tmp_path) -> 
     assert await MetadataManager.create_default_metadata(str(model_path)) is None
     assert not (tmp_path / "Emilia(RE0).safetensors.metadata.json").exists()
 
+
+
+
+@pytest.mark.asyncio
+async def test_save_metadata_retries_transient_replace_error(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model_path = tmp_path / "Retry.safetensors"
+    model_path.write_bytes(b"fake model data")
+    sidecar = tmp_path / "Retry.metadata.json"
+    sidecar.write_text('{"old": true}', encoding="utf-8")
+
+    real_replace = os.replace
+    attempts = 0
+    sleeps: list[float] = []
+
+    def flaky_replace(src, dst):
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            raise PermissionError(13, "Access is denied")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(metadata_manager_module.os, "replace", flaky_replace)
+    monkeypatch.setattr(metadata_manager_module.time, "sleep", sleeps.append)
+
+    payload = {
+        "file_path": str(model_path),
+        "file_name": "Retry",
+        "model_name": "Retry",
+        "sha256": "a" * 64,
+        "base_model": "Unknown",
+        "preview_url": "",
+    }
+    assert await MetadataManager.save_metadata(str(model_path), payload) is True
+    assert attempts == 3
+    assert len(sleeps) == 2
+    assert sleeps[0] == pytest.approx(0.02)
+    assert sleeps[1] == pytest.approx(0.04)
+
+    saved = json.loads(sidecar.read_text(encoding="utf-8"))
+    assert saved["file_name"] == "Retry"
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+@pytest.mark.asyncio
+async def test_save_metadata_gives_up_after_replace_retries(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model_path = tmp_path / "Denied.safetensors"
+    model_path.write_bytes(b"fake model data")
+    sidecar = tmp_path / "Denied.metadata.json"
+    sidecar.write_text('{"old": true}', encoding="utf-8")
+
+    attempts = 0
+    sleeps: list[float] = []
+
+    def always_denied(src, dst):
+        nonlocal attempts
+        attempts += 1
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(metadata_manager_module.os, "replace", always_denied)
+    monkeypatch.setattr(metadata_manager_module.time, "sleep", sleeps.append)
+
+    payload = {
+        "file_path": str(model_path),
+        "file_name": "Denied",
+        "model_name": "Denied",
+        "sha256": "b" * 64,
+        "base_model": "Unknown",
+        "preview_url": "",
+    }
+    assert await MetadataManager.save_metadata(str(model_path), payload) is False
+    assert attempts == metadata_manager_module._REPLACE_RETRY_ATTEMPTS
+    assert len(sleeps) == attempts - 1
+    assert sleeps[-1] == pytest.approx(metadata_manager_module._REPLACE_RETRY_MAX_DELAY)
+    assert sidecar.read_text(encoding="utf-8") == '{"old": true}'
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+@pytest.mark.asyncio
+async def test_save_metadata_does_not_retry_non_transient_errors(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model_path = tmp_path / "DiskFull.safetensors"
+    model_path.write_bytes(b"fake model data")
+
+    attempts = 0
+    sleeps: list[float] = []
+
+    def disk_full(src, dst):
+        nonlocal attempts
+        attempts += 1
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(metadata_manager_module.os, "replace", disk_full)
+    monkeypatch.setattr(metadata_manager_module.time, "sleep", sleeps.append)
+
+    payload = {
+        "file_path": str(model_path),
+        "file_name": "DiskFull",
+        "model_name": "DiskFull",
+        "sha256": "c" * 64,
+        "base_model": "Unknown",
+        "preview_url": "",
+    }
+    assert await MetadataManager.save_metadata(str(model_path), payload) is False
+    assert attempts == 1
+    assert sleeps == []
+
+
+@pytest.mark.asyncio
+async def test_concurrent_saves_to_same_sidecar_are_serialized(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model_path = tmp_path / "Concurrent.safetensors"
+    model_path.write_bytes(b"fake model data")
+    sidecar = tmp_path / "Concurrent.metadata.json"
+
+    real_replace = os.replace
+    active = 0
+    max_active = 0
+    active_guard = threading.Lock()
+
+    def tracking_replace(src, dst):
+        nonlocal active, max_active
+        with active_guard:
+            active += 1
+            max_active = max(max_active, active)
+        try:
+            time.sleep(0.05)
+            real_replace(src, dst)
+        finally:
+            with active_guard:
+                active -= 1
+
+    monkeypatch.setattr(metadata_manager_module.os, "replace", tracking_replace)
+
+    def payload(name: str) -> dict:
+        return {
+            "file_path": str(model_path),
+            "file_name": name,
+            "model_name": name,
+            "sha256": "d" * 64,
+            "base_model": "Unknown",
+            "preview_url": "",
+        }
+
+    results = await asyncio.gather(
+        MetadataManager.save_metadata(str(model_path), payload("First")),
+        MetadataManager.save_metadata(str(model_path), payload("Second")),
+    )
+
+    assert results == [True, True]
+    assert max_active == 1
+    saved = json.loads(sidecar.read_text(encoding="utf-8"))
+    assert saved["model_name"] in {"First", "Second"}

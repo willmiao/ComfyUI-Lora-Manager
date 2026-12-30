@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -20,6 +21,7 @@ from py import config as config_module
 from py.services.checkpoint_scanner import CheckpointScanner
 from py.services.model_cache import ModelCache
 from py.services.model_hash_index import ModelHashIndex
+from py.utils.metadata_manager import MetadataManager
 from py.utils.models import CheckpointMetadata
 
 
@@ -227,3 +229,35 @@ async def test_move_through_symlinked_directory(library: Path, tmp_path: Path):
 
     cache = await scanner.get_cached_data()
     assert [item["file_path"] for item in cache.raw_data] == [_normalize(target_file)]
+
+
+
+@pytest.mark.asyncio
+async def test_update_metadata_paths_reports_unpersisted_update(
+    library: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    source_dir = library / "old"
+    source_dir.mkdir()
+    source = _normalize(source_dir / "model.safetensors")
+    target = _normalize(library / "new" / "model.safetensors")
+    sidecar = source_dir / "model.metadata.json"
+    _write_metadata(sidecar, source, "model")
+
+    async def fail_save(*_args, **_kwargs):
+        return False
+
+    monkeypatch.setattr(MetadataManager, "save_metadata", fail_save)
+    scanner = _make_scanner([library])
+
+    with caplog.at_level(logging.WARNING):
+        result = await scanner._update_metadata_paths(str(sidecar), target)
+
+    assert result is None
+    assert "could not be persisted" in caplog.text
+    assert json.loads(sidecar.read_text())["file_path"] == source
+
+    result = await scanner._update_metadata_paths(
+        str(sidecar), target, allow_unpersisted=True
+    )
+    assert result is not None
+    assert result["file_path"] == target

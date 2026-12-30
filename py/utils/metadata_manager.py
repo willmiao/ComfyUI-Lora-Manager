@@ -3,6 +3,7 @@ from datetime import datetime
 import os
 import json
 import logging
+import threading
 import time
 import uuid
 from typing import Any, Dict, Optional, Type, Union, cast
@@ -22,6 +23,33 @@ from .sidecar_paths import (
 )
 
 logger = logging.getLogger(__name__)
+
+_METADATA_SAVE_LOCK_STRIPES = tuple(threading.Lock() for _ in range(64))
+_REPLACE_RETRY_ATTEMPTS = 6
+_REPLACE_RETRY_BASE_DELAY = 0.02
+_REPLACE_RETRY_MAX_DELAY = 0.25
+
+
+def _metadata_save_lock(metadata_path: str) -> threading.Lock:
+    """Return the write lock for *metadata_path*.
+
+    A fixed stripe table keeps the lock registry bounded while serializing all
+    writes to the same sidecar. Different paths sharing a stripe merely wait on
+    each other; correctness only depends on identical paths mapping to the same
+    lock.
+    """
+
+    key = os.path.normcase(os.path.abspath(metadata_path))
+    return _METADATA_SAVE_LOCK_STRIPES[hash(key) % len(_METADATA_SAVE_LOCK_STRIPES)]
+
+
+def _is_transient_replace_error(exc: OSError) -> bool:
+    """Return True for Windows sharing/access errors worth retrying."""
+
+    if isinstance(exc, PermissionError):
+        return True
+    return getattr(exc, "winerror", None) in (5, 32, 33)
+
 
 class MetadataManager:
     """
@@ -190,22 +218,56 @@ class MetadataManager:
         return model_data
     
     @staticmethod
+    def _replace_metadata_file(temp_path: str, metadata_path: str) -> None:
+        """Atomically replace a sidecar, retrying transient Windows locks.
+
+        Windows refuses ``os.replace`` while another process or thread holds
+        the destination open (antivirus scans, a concurrent metadata read).
+        Those locks are short-lived, so retry with a small backoff before
+        surfacing the failure.
+        """
+
+        for attempt in range(_REPLACE_RETRY_ATTEMPTS):
+            try:
+                os.replace(temp_path, metadata_path)
+                return
+            except OSError as exc:
+                is_last_attempt = attempt >= _REPLACE_RETRY_ATTEMPTS - 1
+                if is_last_attempt or not _is_transient_replace_error(exc):
+                    raise
+                delay = min(
+                    _REPLACE_RETRY_BASE_DELAY * (2 ** attempt),
+                    _REPLACE_RETRY_MAX_DELAY,
+                )
+                logger.debug(
+                    "Retrying metadata replace for %s after transient error "
+                    "(attempt %d/%d): %s",
+                    metadata_path,
+                    attempt + 1,
+                    _REPLACE_RETRY_ATTEMPTS,
+                    exc,
+                )
+                time.sleep(delay)
+
+    @staticmethod
     def _save_metadata_sync(
         path: str, metadata: Union[BaseModelMetadata, Dict[str, Any]]
     ) -> bool:
         metadata_path = resolve_metadata_path(path)
         temp_path = f"{metadata_path}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
+        save_lock = _metadata_save_lock(metadata_path)
 
         try:
-            # Centralized sidecar mirrors may not exist yet (unlike the model's
-            # own directory in alongside mode, which always does).
-            os.makedirs(os.path.dirname(metadata_path), exist_ok=True)
+            with save_lock:
+                # Centralized sidecar mirrors may not exist yet (unlike the model's
+                # own directory in alongside mode, which always does).
+                os.makedirs(os.path.dirname(metadata_path), exist_ok=True)
 
-            metadata_dict = MetadataManager._metadata_payload(metadata)
+                metadata_dict = MetadataManager._metadata_payload(metadata)
 
-            with open(temp_path, "w", encoding="utf-8") as f:
-                json.dump(metadata_dict, f, indent=2, ensure_ascii=False)
-            os.replace(temp_path, metadata_path)
+                with open(temp_path, "w", encoding="utf-8") as f:
+                    json.dump(metadata_dict, f, indent=2, ensure_ascii=False)
+                MetadataManager._replace_metadata_file(temp_path, metadata_path)
             return True
         except Exception as e:
             logger.error(f"Error saving metadata to {metadata_path}: {str(e)}")
@@ -556,4 +618,10 @@ class MetadataManager:
         
         # If path attributes were changed, save the metadata back to disk
         if need_update:
-            await MetadataManager.save_metadata(file_path, metadata)
+            saved = await MetadataManager.save_metadata(file_path, metadata)
+            if not saved:
+                logger.warning(
+                    "Failed to persist normalized metadata paths for %s; "
+                    "the sidecar remains stale until the next save",
+                    file_path,
+                )
