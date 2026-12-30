@@ -189,7 +189,7 @@ onBeforeUnmount(() => {
             <span v-if="model.count !== undefined" class="shrink-0 font-mono lm-t-micro text-muted">{{ model.count }}</span>
           </button>
           <p v-if="!filteredOptions.length" class="px-3 py-3 lm-t-label text-muted">
-            {{ t('webui.library.baseModelNoMatch', {}) }}
+            {{ query.trim() ? t('webui.library.baseModelNoMatch', {}) : t('header.filter.noBaseModelsAvailable', {}) }}
           </p>
         </div>
 

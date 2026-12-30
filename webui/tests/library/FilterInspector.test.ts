@@ -884,6 +884,15 @@ describe('FilterInspector', () => {
     expect(byTestId('filter-tag-empty').textContent?.trim()).toBe('No tags match the current search.')
   })
 
+  it('distinguishes an empty base-model facet from a search miss', async () => {
+    apiMocks.fetchBaseModels.mockResolvedValueOnce([])
+    await mountInspector()
+    expect(byTestId('filter-base-empty').textContent?.trim()).toBe('No base models available.')
+
+    await setInput(byTestId<HTMLInputElement>('filter-base-search'), 'no-such-base-xyz')
+    expect(byTestId('filter-base-empty').textContent?.trim()).toBe('No base models match the current search.')
+  })
+
   it('F06 wires license tooltips, header More permissions chevron and active count badge', async () => {
     await mountInspector()
     const moreBtn = byTestId('filter-license-more')

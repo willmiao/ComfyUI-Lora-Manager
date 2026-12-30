@@ -66,6 +66,16 @@ const levelOptions = computed(() =>
   })),
 )
 
+// The server reports the size of its whole buffer, so an empty view with
+// buffered entries is a filtered view (level/search/cleared), not an idle log.
+const hasBufferedLogs = computed(() => totalBuffered.value > 0)
+const emptyTitleText = computed(() =>
+  hasBufferedLogs.value ? t('webui.logs.emptyTitle', {}) : t('webui.logs.noLogsTitle', {}),
+)
+const emptyBodyText = computed(() =>
+  hasBufferedLogs.value ? t('webui.logs.emptyFilterBody', {}) : t('webui.logs.emptyBody', {}),
+)
+
 let requestSeq = 0
 let activeController: AbortController | null = null
 let pollTimer: ReturnType<typeof setTimeout> | null = null
@@ -569,8 +579,8 @@ onBeforeUnmount(() => {
                 data-testid="logs-empty"
               >
                 <template v-if="!loading || errorText">
-                  <p class="lm-t-base font-semibold text-ink">{{ t('webui.logs.emptyTitle', {}) }}</p>
-                  <p class="lm-t-label mt-1.5 max-w-lg text-muted">{{ t('webui.logs.emptyBody', {}) }}</p>
+                  <p class="lm-t-base font-semibold text-ink">{{ emptyTitleText }}</p>
+                  <p class="lm-t-label mt-1.5 max-w-lg text-muted">{{ emptyBodyText }}</p>
                 </template>
               </div>
             </div>

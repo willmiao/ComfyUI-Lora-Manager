@@ -154,7 +154,7 @@ function clearFilter(): void {
               </tr>
               <tr v-else-if="!items.length">
                 <td colspan="5" class="py-14 text-center">
-                  <p class="m-0 lm-t-base font-semibold text-ink">{{ t('webui.stats.noFilterResults', {}) }}</p>
+                  <p class="m-0 lm-t-base font-semibold text-ink" data-testid="usage-empty-title">{{ q ? t('webui.stats.noFilterResults', {}) : t('webui.stats.noData', {}) }}</p>
                   <button v-if="q" type="button" :class="ST_LINK_BTN" class="mt-2.5" @click="clearFilter">{{ t('webui.stats.clearFilter', {}) }}</button>
                 </td>
               </tr>

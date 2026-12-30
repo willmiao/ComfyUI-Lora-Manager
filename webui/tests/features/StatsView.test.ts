@@ -7,7 +7,7 @@ import StatsView from '@/features/statistics/StatsView.vue'
 import { setI18nMessagesForTests } from '@/i18n'
 import { useSelectionStore } from '@/stores/selection'
 import type { DashboardData, DashboardModelsPage, DownloadAnalyticsData, StatsModelItem } from '@/api/stats'
-import { fetchDownloadAnalytics } from '@/api/stats'
+import { fetchDownloadAnalytics, fetchStatsModels } from '@/api/stats'
 import enCatalog from '../../../locales/en.json'
 
 const runBatchMock = vi.fn(async (_jobs: unknown[]) => null)
@@ -245,5 +245,28 @@ describe('StatsView integration', () => {
     await flushPromises()
     expect(router.currentRoute.value.query.type).toBe('checkpoint')
     expect(fetchDl).toHaveBeenCalledWith(expect.objectContaining({ type: 'checkpoint' }))
+  })
+  it('distinguishes empty Usage data from a search that matches nothing', async () => {
+    const emptyPage = { items: [], total: 0, bytes: 0, limit: 8, offset: 0, filter: 'all' }
+    vi.mocked(fetchStatsModels).mockResolvedValueOnce(emptyPage).mockResolvedValueOnce(emptyPage)
+    const w = await mountStats('/statistics?tab=usage')
+    await flushPromises()
+    expect(w.get('[data-testid="usage-empty-title"]').text()).toBe('No data yet')
+
+    const input = w.get('[data-testid="most-used-card"] input')
+    await input.setValue('zzz')
+    await new Promise((r) => setTimeout(r, 300))
+    await flushPromises()
+    expect(w.get('[data-testid="usage-empty-title"]').text()).toBe('No models match this filter')
+  })
+
+  it('shows filter-specific copy when the Recent downloads table filter has no matches', async () => {
+    downloadsPayload = { ...makeDownloads(0), table: { items: [], total: 0, limit: 8, offset: 0, filter: 'used' } }
+    const w = await mountStats('/statistics?tab=downloads')
+    await flushPromises()
+    expect(w.get('[data-testid="recent-downloads-empty"]').text()).toBe('No downloads recorded in this window')
+    await w.get('[data-testid="recent-downloads-card"] [data-value="used"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="recent-downloads-empty"]').text()).toBe('No downloads match this filter')
   })
 })

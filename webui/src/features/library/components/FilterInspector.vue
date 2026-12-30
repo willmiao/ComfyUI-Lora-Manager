@@ -936,7 +936,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <p v-if="!displayedBaseModels.length" data-testid="filter-base-empty" class="py-1 lm-t-label text-muted">
-          {{ t('header.filter.noBaseModelMatches', {}) }}
+          {{ baseQuery.trim() ? t('header.filter.noBaseModelMatches', {}) : t('header.filter.noBaseModelsAvailable', {}) }}
         </p>
       </section>
 

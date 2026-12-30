@@ -3,6 +3,7 @@ import {
   bulkDeleteConfirmCopy,
   bulkDoneSummaryText,
   deletedToastText,
+  libraryEmptyStateCopy,
   libraryPluralNoun,
   librarySingularNoun,
   moveDoneToastText,
@@ -171,5 +172,72 @@ describe('bulkDeleteConfirmCopy', () => {
     expect(bulkDeleteConfirmCopy('embeddings', 'delete', 1).title).toBe('Delete embedding')
     expect(bulkDeleteConfirmCopy('wildcards', 'bulk-delete', 2).title).toBe('Delete 2 wildcards')
     expect(bulkDeleteConfirmCopy('other', 'bulk-delete', 2).message).toBe('Delete 2 other models from your library?')
+  })
+})
+
+
+describe('libraryEmptyStateCopy', () => {
+  const rootByPrefix: Record<string, string> = {
+    loras: 'LoRA root',
+    checkpoints: 'Checkpoint root',
+    recipes: 'Recipe root',
+    workflows: 'Workflow root',
+    wildcards: 'Wildcard root',
+  }
+  const copy = (prefix: string, narrowed: boolean, inFolder: boolean) =>
+    libraryEmptyStateCopy(prefix, { narrowed, inFolder, rootLabel: rootByPrefix[prefix] || 'Root' })
+
+  it('uses the search/filter copy for any narrowing filter, not just text search', () => {
+    const ckpt = copy('checkpoints', true, false)
+    expect(ckpt.title).toBe('No matching checkpoints')
+    expect(ckpt.body).toBe('Clear filters or try another search.')
+    expect(ckpt.clearFiltersLabel).toBe('Clear all')
+    expect(ckpt.backToRootLabel).toBe('Back to Checkpoint root')
+
+    expect(copy('loras', true, false).title).toBe('No matching LoRAs')
+    expect(copy('recipes', true, false).title).toBe('No matching recipes')
+    expect(copy('recipes', true, false).clearFiltersLabel).toBe('Clear filters')
+  })
+
+  it('uses the folder copy when a folder is selected without narrowing filters', () => {
+    const ckpt = copy('checkpoints', false, true)
+    expect(ckpt.title).toBe('No checkpoints in this folder')
+    expect(ckpt.body).toBe('This folder has no checkpoints in it. Pick another folder or return to the library root.')
+    expect(ckpt.backToRootLabel).toBe('Back to Checkpoint root')
+
+    const recipe = copy('recipes', false, true)
+    expect(recipe.title).toBe('No recipes in this folder')
+    expect(recipe.body).toBe('This folder has no recipes. Pick another folder or return to the library root.')
+    expect(recipe.backToRootLabel).toBe('Back to Recipe root')
+
+    const lora = copy('loras', false, true)
+    expect(lora.title).toBe('No LoRAs in this folder')
+    expect(lora.body).toBe('This folder has no LoRAs in it. Pick another folder or return to the library root.')
+  })
+
+  it('uses noun-specific library copy when nothing exists yet', () => {
+    expect(copy('loras', false, false)).toMatchObject({
+      title: 'No LoRAs here yet',
+      body: 'Download a model to get started.',
+      backToRootLabel: 'Back to LoRA root',
+    })
+    expect(copy('checkpoints', false, false)).toMatchObject({
+      title: 'No checkpoints here yet',
+      body: 'Add checkpoints to your library to see them here.',
+    })
+    expect(copy('workflows', false, false)).toMatchObject({
+      title: 'No workflows here yet',
+      body: 'Add workflows to your library to see them here.',
+    })
+    expect(copy('wildcards', false, false)).toMatchObject({
+      title: 'No wildcards here yet',
+      body: 'Add wildcards to your library to see them here.',
+    })
+    expect(copy('recipes', false, false)).toMatchObject({
+      title: 'No recipes yet',
+      body: 'Import recipe images to get started.',
+      clearFiltersLabel: 'Clear filters',
+      backToRootLabel: 'Back to Recipe root',
+    })
   })
 })

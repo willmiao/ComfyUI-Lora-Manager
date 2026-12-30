@@ -419,7 +419,7 @@ function showingRangeForAttention(shown: number, total: number): string {
               <td colspan="6" class="py-12 text-center lm-t-label text-muted">…</td>
             </tr>
             <tr v-else-if="!tableItems.length">
-              <td colspan="6" class="py-12 text-center lm-t-label text-muted">{{ t('webui.stats.noDownloadRecords', {}) }}</td>
+              <td colspan="6" class="py-12 text-center lm-t-label text-muted" data-testid="recent-downloads-empty">{{ tableFilter === 'all' ? t('webui.stats.noDownloadRecords', {}) : t('webui.stats.noFilteredDownloads', {}) }}</td>
             </tr>
             <tr v-for="m in tableItems" v-else :key="m.key" class="transition-colors hover:bg-hover/40">
               <td :class="ST_TD">

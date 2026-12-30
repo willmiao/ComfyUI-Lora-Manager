@@ -643,10 +643,20 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(0)
     const empty = wrapper.get('[data-testid="rich-versions-empty"]')
     expect(empty.classes()).toContain('border-dashed')
+    expect(empty.text()).toContain('No versions match the current base model filter.')
     await wrapper.get('[data-testid="versions-show-all"]').trigger('click')
     await settle()
     expect(wrapper.get('[data-testid="versions-filter-all"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(1)
+  })
+
+  it('shows no-version-history copy (not filter copy) when the model has no versions at all', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({ versions: [] }))
+    const wrapper = await mountPanel()
+    const empty = wrapper.get('[data-testid="rich-versions-empty"]')
+    expect(empty.text()).toContain('No version history available for this model yet.')
+    expect(empty.text()).not.toContain('No versions match')
+    expect(document.body.querySelector('[data-testid="versions-show-all"]')).toBeNull()
   })
 
   it('deletes a local file after confirm, offers Undo toast, and restores on undo', async () => {

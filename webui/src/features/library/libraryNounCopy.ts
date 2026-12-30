@@ -112,3 +112,78 @@ export function bulkDeleteConfirmCopy(
     acceptLabel: t('common.actions.delete', {}),
   }
 }
+
+export interface LibraryEmptyStateCopy {
+  title: string
+  body: string
+  clearFiltersLabel: string
+  backToRootLabel: string
+}
+
+/**
+ * Copy for the library grid empty state. Distinguishes an active narrowing
+ * filter (no matches) from an empty folder and a truly empty library, and
+ * names the library's own items instead of always saying LoRAs.
+ */
+export function libraryEmptyStateCopy(
+  apiPrefix: string | undefined,
+  state: { narrowed: boolean; inFolder: boolean; rootLabel: string },
+): LibraryEmptyStateCopy {
+  const kind = apiPrefix || 'loras'
+  const clearFiltersLabel =
+    kind === 'recipes' ? t('webui.recipes.clearFilters', {}) : t('webui.library.clearFilters', {})
+  const backToRootLabel =
+    kind === 'loras'
+      ? t('webui.library.backToRoot', {})
+      : t('webui.library.backToRootNoun', { root: state.rootLabel })
+
+  if (kind === 'recipes') {
+    return {
+      title: state.narrowed
+        ? t('webui.recipes.emptyFilterTitle', {})
+        : state.inFolder
+          ? t('webui.recipes.emptyFolderTitle', {})
+          : t('webui.recipes.emptyLibraryTitle', {}),
+      body: state.narrowed
+        ? t('webui.library.noResultsBody', {})
+        : state.inFolder
+          ? t('webui.recipes.emptyFolderBody', {})
+          : t('webui.recipes.emptyLibraryBody', {}),
+      clearFiltersLabel,
+      backToRootLabel,
+    }
+  }
+
+  const type = libraryPluralNoun(apiPrefix)
+  if (kind === 'loras') {
+    return {
+      title: state.narrowed
+        ? t('webui.library.noResultsTitleNoun', { type })
+        : state.inFolder
+          ? t('webui.library.folderEmptyTitleNoun', { type })
+          : t('webui.library.emptyTitle', {}),
+      body: state.narrowed
+        ? t('webui.library.noResultsBody', {})
+        : state.inFolder
+          ? t('webui.library.folderEmptyBody', {})
+          : t('webui.library.emptyBody', {}),
+      clearFiltersLabel,
+      backToRootLabel,
+    }
+  }
+
+  return {
+    title: state.narrowed
+      ? t('webui.library.noResultsTitleNoun', { type })
+      : state.inFolder
+        ? t('webui.library.folderEmptyTitleNoun', { type })
+        : t('webui.library.emptyTitleNoun', { type }),
+    body: state.narrowed
+      ? t('webui.library.noResultsBody', {})
+      : state.inFolder
+        ? t('webui.library.folderEmptyBodyNoun', { type })
+        : t('webui.library.emptyBodyNoun', { type }),
+    clearFiltersLabel,
+    backToRootLabel,
+  }
+}

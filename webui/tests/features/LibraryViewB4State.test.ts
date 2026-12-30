@@ -51,7 +51,13 @@ async function mountLibrary(initialUrl = '/loras') {
   const ui = useUiStore()
   Object.assign(ui.settings, { blur_mature_content: false, group_by_model: false })
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'library', path: '/loras', component: LibraryView }] })
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { name: 'library', path: '/loras', component: LibraryView },
+      { name: 'library-checkpoints', path: '/checkpoints', component: LibraryView },
+    ],
+  })
   await router.push(initialUrl)
   await router.isReady()
   wrapper = mount(LibraryView, {
@@ -196,6 +202,20 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
     expect(document.querySelectorAll('[data-testid="model-card"]')).toHaveLength(0)
     expect(q('active-filter-chip').textContent).toContain('No preset matches')
     expect(q('active-filter-chip').textContent).not.toContain(EMPTY_WILDCARD_MARKER)
+    expect(q('library-empty').textContent).toContain('No matching LoRAs')
+    expect(q('library-empty').textContent).not.toContain('No LoRAs here yet')
+  })
+
+  it('names the current library and filter state in the checkpoints empty state', async () => {
+    api.fetchLoras.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 60, total_pages: 0 })
+    await mountLibrary('/checkpoints?base_model=SDXL')
+    await settle(30)
+    const empty = q('library-empty')
+    expect(empty.textContent).toContain('No matching checkpoints')
+    expect(empty.textContent).toContain('Clear filters or try another search.')
+    expect(empty.textContent).not.toContain('LoRAs')
+    expect(empty.textContent).not.toContain('No checkpoints here yet')
+    expect(empty.textContent).toContain('Clear all')
   })
 
   it('uses replace on Duplicates exit so browser Back cannot bounce back into Duplicates', async () => {

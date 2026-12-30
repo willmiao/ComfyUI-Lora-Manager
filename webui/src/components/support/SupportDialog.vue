@@ -417,7 +417,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                   class="flex h-7 items-center truncate lm-t-label text-ink-soft"
                 >{{ name }}</div>
                 <div v-if="!hasMatches" class="py-3 lm-t-label text-muted" data-testid="support-no-matches">
-                  {{ t('webui.support.noMatches', {}) }}
+                  {{ query.trim() ? t('webui.support.noMatches', {}) : t('webui.support.empty', {}) }}
                 </div>
               </div>
             </template>

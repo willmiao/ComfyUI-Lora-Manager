@@ -94,6 +94,26 @@ describe('LogsDialog', () => {
     expect(q('logs-list').textContent).toContain('Hard failure')
   })
 
+  it('distinguishes an empty log buffer from a filter that matches nothing', async () => {
+    mockedFetch.mockResolvedValueOnce(
+      makeResponse([], { total_buffered: 0, capacity: 5000 }),
+    )
+    wrapper = mount(LogsDialog, { props: { open: true }, attachTo: document.body })
+    await flushPromises()
+    expect(q('logs-empty').textContent).toContain('No log entries yet')
+    expect(q('logs-empty').textContent).toContain('Run an operation')
+    expect(q('logs-empty').textContent).not.toContain('No log entries match')
+
+    mockedFetch.mockResolvedValueOnce(
+      makeResponse([], { total_buffered: 5, capacity: 5000 }),
+    )
+    q('logs-level-error').click()
+    await flushPromises()
+    expect(q('logs-empty').textContent).toContain('No log entries match')
+    expect(q('logs-empty').textContent).toContain('Try a different log level or search term.')
+    expect(q('logs-empty').textContent).not.toContain('Run an operation')
+  })
+
   it('polls incrementally while live, appends new entries, and stops after closing', async () => {
     mockedFetch.mockResolvedValueOnce(
       makeResponse([makeEntry(10, 'Initial entry')], { next_since: 10, last_id: 10 }),

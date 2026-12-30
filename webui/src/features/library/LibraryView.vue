@@ -70,7 +70,7 @@ import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
 import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
 import AppConfirmDialog from '@/components/AppConfirmDialog.vue'
-import { bulkDeleteConfirmCopy, bulkDoneSummaryText, deletedToastText, libraryPluralNoun, moveDoneToastText } from './libraryNounCopy'
+import { bulkDeleteConfirmCopy, bulkDoneSummaryText, deletedToastText, libraryEmptyStateCopy, libraryPluralNoun, moveDoneToastText } from './libraryNounCopy'
 import RecipeRematchSummaryDialog from '@/features/recipes/components/RecipeRematchSummaryDialog.vue'
 import { importWizardState } from '@/features/recipes/recipeImportState'
 import { useRecipeActions } from '@/features/recipes/useRecipeActions'
@@ -2367,6 +2367,14 @@ const hasNarrowingFilter = computed(
 )
 const narrowKey = computed(() =>
   [filterKey(filters.value), searchOptionsKey(ui.searchOptions)].join('\u0000'),
+)
+
+const emptyStateCopy = computed(() =>
+  libraryEmptyStateCopy(apiPrefix, {
+    narrowed: hasNarrowingFilter.value,
+    inFolder: Boolean(filters.value.folder),
+    rootLabel,
+  }),
 )
 
 const breadcrumbs = computed(() => {
@@ -4994,18 +5002,10 @@ function clearFilters(): void {
             <SearchX :size="20" :stroke-width="1.8" aria-hidden="true" />
           </span>
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
-            {{ isRecipeLibrary ? (filters.search.trim() ? t('webui.recipes.emptyFilterTitle', {}) : t('webui.recipes.emptyLibraryTitle', {})) : (filters.search.trim() ? t('webui.library.noResultsTitle', {}) : t('webui.library.emptyTitle', {})) }}
+            {{ emptyStateCopy.title }}
           </h2>
           <p class="mt-1 max-w-[500px] lm-t-label leading-relaxed text-muted">
-            <template v-if="hasNarrowingFilter">
-              {{ t('webui.library.noResultsBody', {}) }}
-            </template>
-            <template v-else-if="filters.folder">
-              {{ t('webui.library.folderEmptyBody', {}) }}
-            </template>
-            <template v-else>
-              {{ t('webui.library.emptyBody', {}) }}
-            </template>
+            {{ emptyStateCopy.body }}
           </p>
           <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
@@ -5015,7 +5015,7 @@ function clearFilters(): void {
               @click="clearFilters"
             >
               <X :size="12" :stroke-width="2" aria-hidden="true" />
-              {{ t('webui.library.clearFilters', {}) }}
+              {{ emptyStateCopy.clearFiltersLabel }}
             </button>
             <button
               v-if="filters.folder"
@@ -5024,7 +5024,7 @@ function clearFilters(): void {
               @click="selectFolder('')"
             >
               <House :size="12" :stroke-width="2" aria-hidden="true" />
-              {{ t('webui.library.backToRoot', {}) }}
+              {{ emptyStateCopy.backToRootLabel }}
             </button>
           </div>
         </div>
