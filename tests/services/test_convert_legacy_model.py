@@ -54,12 +54,12 @@ def library(tmp_path):
     model = write_legacy(tmp_path / "up.pth", {"w": tensor("0", weights)}, {"0": weights})
     sidecar = tmp_path / "up.metadata.json"
     sidecar.write_text(json.dumps({
-        "file_name": "up", "model_name": "Nice name", "file_path": str(model),
+        "file_name": "up", "model_name": "Nice name", "file_path": model.as_posix(),
         "size": model.stat().st_size, "modified": 1.0, "sha256": "", "hash_status": "pending",
         "base_model": "Other", "preview_url": "", "notes": "keep me", "favorite": True,
         "custom_field": 7,
     }))
-    scanner = Scanner(tmp_path, [{"file_path": str(model)}])
+    scanner = Scanner(tmp_path, [{"file_path": model.as_posix()}])
     return SimpleNamespace(root=tmp_path, model=model, sidecar=sidecar, scanner=scanner)
 
 
@@ -87,7 +87,7 @@ async def test_convert_keeps_backup_metadata_and_original_hash(library):
     result = await make_service(library).convert_legacy_model(str(library.model))
 
     converted = library.root / "up.safetensors"
-    assert result["new_file_path"] == str(converted)
+    assert result["new_file_path"] == converted.as_posix()
     assert not library.model.exists()
     assert sha(library.root / "up.pth.legacy") == original
 
@@ -95,10 +95,10 @@ async def test_convert_keeps_backup_metadata_and_original_hash(library):
     assert saved["sha256"] == sha(converted)
     assert saved["source_sha256"] == original
     assert saved["hash_status"] == "completed"
-    assert saved["file_path"] == str(converted)
+    assert saved["file_path"] == converted.as_posix()
     assert saved["size"] == converted.stat().st_size
     assert (saved["notes"], saved["favorite"], saved["custom_field"]) == ("keep me", True, 7)
-    assert library.scanner.updates[0][:2] == (str(library.model), str(converted))
+    assert library.scanner.updates[0][:2] == (str(library.model), converted.as_posix())
 
 
 @pytest.mark.asyncio
