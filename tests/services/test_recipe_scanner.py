@@ -5838,3 +5838,22 @@ def test_populate_checkpoint_from_local_copies_sub_type():
         },
     )
     assert checkpoint["sub_type"] == "diffusion_model"
+
+def test_format_file_url_falls_back_for_missing_source(recipe_scanner, tmp_path: Path):
+    scanner, _ = recipe_scanner
+    missing = tmp_path / "missing.png"
+    assert (
+        scanner._format_file_url(str(missing))
+        == "/loras_static/images/no-preview.png"
+    )
+
+    existing = tmp_path / "exists.png"
+    existing.write_bytes(b"fake-image")
+    assert scanner._format_file_url(str(existing)).startswith(
+        "/api/lm/previews?path="
+    )
+
+    assert (
+        scanner._format_file_url("https://example.com/source.png")
+        == "https://example.com/source.png"
+    )

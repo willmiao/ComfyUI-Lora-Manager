@@ -12,6 +12,7 @@ import logging
 import os
 import random
 import time
+import urllib.parse
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, Union, cast
 from ..config import config
 from ..utils.constants import VALID_CHECKPOINT_SUB_TYPES, VALID_LORA_TYPES
@@ -4067,7 +4068,17 @@ class RecipeScanner:
             return "/loras_static/images/no-preview.png"
 
         try:
-            normalized_path = os.path.normpath(file_path)
+            # Remote recipe sources are already usable URLs; local sources must
+            # exist, otherwise the client would request a preview that 404s.
+            is_remote = urllib.parse.urlsplit(file_path).scheme.lower() in {
+                "http",
+                "https",
+                "data",
+                "blob",
+            }
+            normalized_path = file_path if is_remote else os.path.normpath(file_path)
+            if not is_remote and not os.path.isfile(normalized_path):
+                return "/loras_static/images/no-preview.png"
             static_url = config.get_preview_static_url(normalized_path)
             if static_url:
                 return static_url

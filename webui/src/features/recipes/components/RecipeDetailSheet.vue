@@ -227,7 +227,15 @@ const blurStyle = computed(() => (effectiveBlur.value ? { '--lm-blur-px': `${blu
 const imageUrl = computed(() =>
   recipe.value?.file_url ? runtime.mediaUrl(recipe.value.file_url) : runtime.assetUrl('images/no-preview.png'),
 )
+const previewImageFailed = ref(false)
+watch(
+  [() => props.recipeId, () => recipe.value?.file_url],
+  () => {
+    previewImageFailed.value = false
+  },
+)
 const hasPreviewImage = computed(() => {
+  if (previewImageFailed.value) return false
   const raw = String(recipe.value?.file_url || '').trim()
   return Boolean(raw) && !raw.toLowerCase().includes('no-preview.png')
 })
@@ -1322,6 +1330,7 @@ const rowTextBtnClass =
                 draggable="false"
                 loading="eager"
                 data-testid="recipe-detail-image"
+                @error="previewImageFailed = true"
               />
               <ModelPreviewFallback
                 v-else

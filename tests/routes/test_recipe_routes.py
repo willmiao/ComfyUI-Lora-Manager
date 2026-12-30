@@ -538,6 +538,8 @@ async def test_save_from_widget_without_body_still_saves(monkeypatch, tmp_path: 
 async def test_list_recipes_provides_file_urls(monkeypatch, tmp_path: Path) -> None:
     async with recipe_harness(monkeypatch, tmp_path) as harness:
         recipe_path = harness.tmp_dir / "recipes" / "demo.png"
+        recipe_path.parent.mkdir(parents=True, exist_ok=True)
+        recipe_path.write_bytes(b"fake-image")
         harness.scanner.listing_items = [
             {
                 "id": "recipe-1",
@@ -552,8 +554,34 @@ async def test_list_recipes_provides_file_urls(monkeypatch, tmp_path: Path) -> N
         payload = await response.json()
 
         assert response.status == 200
-        assert payload["items"][0]["file_url"].endswith("demo.png")
+        file_url = payload["items"][0]["file_url"]
+        assert file_url.startswith("/api/lm/previews?path=")
+        assert "demo.png" in file_url
         assert payload["items"][0]["loras"] == []
+
+
+async def test_list_recipes_uses_no_preview_for_missing_source_file(
+    monkeypatch, tmp_path: Path
+) -> None:
+    async with recipe_harness(monkeypatch, tmp_path) as harness:
+        missing_path = harness.tmp_dir / "recipes" / "missing.png"
+        harness.scanner.listing_items = [
+            {
+                "id": "recipe-missing",
+                "file_path": str(missing_path),
+                "title": "Missing",
+                "loras": [],
+            }
+        ]
+        harness.scanner.cached_raw = list(harness.scanner.listing_items)
+
+        response = await harness.client.get("/api/lm/recipes")
+        payload = await response.json()
+
+        assert response.status == 200
+        assert payload["items"][0]["file_url"] == "/loras_static/images/no-preview.png"
+        assert "width" not in payload["items"][0]
+        assert "height" not in payload["items"][0]
 
 
 async def test_list_recipe_paths_returns_all_matching_ids(monkeypatch, tmp_path: Path) -> None:

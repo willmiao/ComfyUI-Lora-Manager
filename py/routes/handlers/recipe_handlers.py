@@ -9,6 +9,7 @@ import re
 import shutil
 import asyncio
 import tempfile
+import urllib.parse
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Protocol, Tuple
 
@@ -504,7 +505,17 @@ class RecipeListingHandler:
 
     def format_recipe_file_url(self, file_path: str) -> str:
         try:
-            normalized_path = os.path.normpath(file_path)
+            # Remote recipe sources are already usable URLs; local sources that
+            # no longer exist must not produce a preview URL that 404s.
+            is_remote = urllib.parse.urlsplit(file_path).scheme.lower() in {
+                "http",
+                "https",
+                "data",
+                "blob",
+            }
+            normalized_path = file_path if is_remote else os.path.normpath(file_path)
+            if not is_remote and not os.path.isfile(normalized_path):
+                return "/loras_static/images/no-preview.png"
             static_url = config.get_preview_static_url(normalized_path)
             if static_url:
                 return static_url

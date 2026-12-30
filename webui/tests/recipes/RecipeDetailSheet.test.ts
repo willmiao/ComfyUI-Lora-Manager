@@ -115,7 +115,6 @@ describe('RecipeDetailSheet layout and behavior contracts', () => {
   it('shows only Base model in context card, clean meta footer with location link & ID copy, and no timestamp', async () => {
     const wrapper = await mountSheet()
     await flushAll()
-
     expect(textOf(q('recipe-detail-breadcrumb'))).toBe('Recipe')
 
     const contextCard = q('recipe-detail-context-panel')
@@ -408,6 +407,44 @@ describe('RecipeDetailSheet layout and behavior contracts', () => {
     q('recipe-discard-confirm').click()
     await flushAll()
     expect(wrapper.emitted('next')).toEqual([[]])
+    wrapper.unmount()
+  })
+})
+
+describe('RecipeDetailSheet preview fallback', () => {
+  beforeEach(() => {
+    resetI18n()
+    setActivePinia(createPinia())
+    localStorage.clear()
+    document.body.innerHTML = ''
+    vi.clearAllMocks()
+    apiMocks.fetchWorkflowRegistry.mockResolvedValue({})
+    apiMocks.injectPromptTextToNodes.mockResolvedValue({ success: true, partialFailure: false })
+    apiMocks.sendWidgetValueToNodes.mockResolvedValue({ success: true })
+  })
+
+  it('falls back when the recipe source image fails to load', async () => {
+    const wrapper = await mountSheet({ file_url: '/api/lm/previews?path=missing.png' })
+    await flushAll()
+    const img = q('recipe-detail-image')
+    expect(document.querySelector('[data-testid="recipe-detail-fallback"]')).toBeNull()
+
+    img.dispatchEvent(new Event('error'))
+    await flushAll()
+
+    expect(document.querySelector('[data-testid="recipe-detail-image"]')).toBeNull()
+    expect(document.querySelector('[data-testid="recipe-detail-fallback"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="recipe-stage-expand"]')).toBeNull()
+    expect(document.querySelector('[data-testid="recipe-stage-fit"]')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('shows the fallback without requesting a preview when the source is missing', async () => {
+    const wrapper = await mountSheet({ file_url: '/loras_static/images/no-preview.png' })
+    await flushAll()
+
+    expect(document.querySelector('[data-testid="recipe-detail-image"]')).toBeNull()
+    expect(document.querySelector('[data-testid="recipe-detail-fallback"]')).not.toBeNull()
     wrapper.unmount()
   })
 })
