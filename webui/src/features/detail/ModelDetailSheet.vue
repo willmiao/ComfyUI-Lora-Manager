@@ -2194,11 +2194,11 @@ const notesError = computed(() => inlineError.value)
 const headingModelName = computed(() => {
   const current = detail.value
   if (!current) return ''
-  return current.modelName || fileStemLabel(current.fileName) || current.title
+  return current.modelName || stripModelExtension(current.fileName) || current.title
 })
 const displayFileStem = computed(() => {
   const current = detail.value?.fileName || targetFilePath.value.split(/[\\/]/).pop() || ''
-  return fileStemLabel(current)
+  return stripModelExtension(current)
 })
 const actualDiskFileName = computed(() => {
   const base = targetFilePath.value.split(/[\\/]/).pop()
@@ -2241,11 +2241,6 @@ const effectiveShaShort = computed(() => {
 })
 const validModelId = computed(() => validIdValue(detail.value?.modelId))
 const validVersionId = computed(() => validIdValue(detail.value?.versionId))
-
-function fileStemLabel(name: string): string {
-  const base = (name || '').trim()
-  return base.replace(/\.[^./\\]+$/, '')
-}
 
 function validIdValue(value: number | null | undefined): boolean {
   return value !== null && value !== undefined && String(value).trim() !== '' && String(value) !== '0'

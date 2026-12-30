@@ -1354,6 +1354,24 @@ describe('ModelDetailSheet — F01 header actions, Notes and Overview grid', () 
     expect(q('detail-meta-file').getAttribute('title')).toBe('custom_style.gguf')
   })
 
+  it('keeps dotted filename stems intact in the context row and rename editor', async () => {
+    const path = '/models/loras/KreaTurbo/kreaturbo.em4f.safetensors'
+    api.renameModelFile.mockResolvedValueOnce({ success: true, new_file_path: path })
+    await mountReady(
+      { file_path: path, file_name: 'kreaturbo.em4f' },
+      { filePath: path, initialModel: makeListModel({ file_path: path, file_name: 'kreaturbo.em4f' }) },
+    )
+    expect(textOf(q('detail-meta-file'))).toBe('kreaturbo.em4f')
+    expect(q('detail-meta-file').getAttribute('title')).toBe('kreaturbo.em4f.safetensors')
+
+    await click(q('detail-edit-file-name'))
+    const input = q<HTMLInputElement>('detail-file-name-input')
+    expect(input.value).toBe('kreaturbo.em4f')
+    await click(q('detail-file-name-save'))
+    await settle()
+    expect(api.renameModelFile).toHaveBeenLastCalledWith(path, 'kreaturbo.em4f')
+  })
+
   it('edits Notes inline, saves immediately and cancels Escape without closing the sheet', async () => {
     const { wrapper, toast } = await mountReady()
     await click(q('detail-notes-edit'))

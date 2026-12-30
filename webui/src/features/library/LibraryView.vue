@@ -163,7 +163,7 @@ import {
 import { buildLoraSyntax } from '@/lib/syntax'
 import { getSubtypeBadge } from '@/lib/model'
 import { getModelLibraryProfile, profileForRoutePath, rootLabelText } from './modelLibraryProfile'
-import { buildModelCopyPayload, executePreparedModelSend, prepareModelSend, type PreparedModelSend } from './modelCopySend'
+import { buildModelCopyPayload, executePreparedModelSend, prepareModelSend, stripModelWeightExtension, type PreparedModelSend } from './modelCopySend'
 import { fetchRootList } from '@/api/settingsExtras'
 import type { DetailResourceKind } from '@/features/detail/overviewCapabilities'
 import { i18nState, t } from '@/i18n'
@@ -490,7 +490,7 @@ const selectionScopeKey = computed(() => {
 
 function fallbackModelForPath(filePath: string): LoraModel {
   const fileName = filePath.split(/[\\/]/).pop() || filePath
-  const stem = fileName.replace(/\.[^.]+$/, '')
+  const stem = stripModelWeightExtension(fileName)
   return {
     file_path: filePath,
     file_name: stem,
