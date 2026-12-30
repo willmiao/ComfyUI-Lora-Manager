@@ -2104,10 +2104,10 @@ onBeforeUnmount(() => {
                   type="button"
                   class="flex min-h-[32px] min-w-0 flex-1 items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-2.5 text-left font-mono lm-t-label text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                   :title="t('update.title', {})"
-                  :aria-label="t('update.title', {})"
                   data-testid="settings-rail-updates"
                   @click="appUpdate.openDialog()"
                 >
+                  <span class="sr-only">{{ t('update.title', {}) }}</span>
                   <span v-if="shortAppVersion" data-testid="settings-rail-version">{{ shortAppVersion }}</span>
                   <span v-else class="font-sans">LoRA Manager</span>
                   <RefreshCw :size="12" :stroke-width="2" class="shrink-0 text-subtle" aria-hidden="true" />

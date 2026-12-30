@@ -4570,7 +4570,6 @@ onBeforeUnmount(() => {
                     type="button"
                     class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-8"
                     :disabled="!canManageExamples"
-                    :aria-label="t('webui.detail.contentRating', {})"
                     :title="t('webui.detail.contentRating', {})"
                     data-testid="detail-rating"
                     @click="activeExample && openExampleActions(activeExample, $event, 'rating', 'left')"
@@ -4587,7 +4586,6 @@ onBeforeUnmount(() => {
                     v-else
                     type="button"
                     class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-8"
-                    :aria-label="t('webui.detail.contentRating', {})"
                     :disabled="previewRatingBusy"
                     data-testid="detail-preview-rating"
                     aria-haspopup="menu"
@@ -5646,11 +5644,11 @@ onBeforeUnmount(() => {
                           type="button"
                           class="lm-hash-chip"
                           :class="{ 'is-copied': copiedKey === 'sha' }"
-                          :aria-label="t('webui.detail.copyHash', {})"
                           :title="effectiveSha"
                           data-testid="detail-copy-hash"
                           @click="copyInlineValue('sha', effectiveSha, t('webui.detail.hashCopied', {}))"
                         >
+                          <span class="sr-only">{{ t('webui.detail.copyHash', {}) }}</span>
                           <span class="lm-hash-kind">SHA256</span>
                           <span class="lm-hash-value" :title="effectiveSha" data-testid="detail-meta-sha">{{ effectiveShaShort }}</span>
                           <Check v-if="copiedKey === 'sha'" :size="12" :stroke-width="2" aria-hidden="true" />
@@ -5667,11 +5665,11 @@ onBeforeUnmount(() => {
                         type="button"
                         class="lm-hash-chip"
                         :class="{ 'is-copied': copiedKey === 'auto' }"
-                        :aria-label="t('webui.detail.copyAutoV3', {})"
                         :title="detail.autov3"
                         data-testid="detail-copy-autov3"
                         @click="copyInlineValue('auto', detail.autov3)"
                       >
+                        <span class="sr-only">{{ t('webui.detail.copyAutoV3', {}) }}</span>
                         <span class="lm-hash-kind">AutoV3</span>
                         <span class="lm-hash-value" :title="detail.autov3" data-testid="detail-meta-autov3">{{ detail.autov3 }}</span>
                         <Check v-if="copiedKey === 'auto'" :size="12" :stroke-width="2" aria-hidden="true" />
@@ -5685,11 +5683,11 @@ onBeforeUnmount(() => {
                         type="button"
                         class="lm-hash-chip"
                         :class="{ 'is-copied': copiedKey === 'mid' }"
-                        :aria-label="t('webui.detail.copyModelId', {})"
                         :title="String(detail.modelId)"
                         data-testid="detail-copy-model-id"
                         @click="copyInlineValue('mid', String(detail.modelId))"
                       >
+                        <span class="sr-only">{{ t('webui.detail.copyModelId', {}) }}</span>
                         <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiModelId', {}) }}</span>
                         <span class="lm-hash-value" data-testid="detail-meta-model-id">{{ detail.modelId }}</span>
                         <Check v-if="copiedKey === 'mid'" :size="12" :stroke-width="2" aria-hidden="true" />
@@ -5700,11 +5698,11 @@ onBeforeUnmount(() => {
                         type="button"
                         class="lm-hash-chip"
                         :class="{ 'is-copied': copiedKey === 'vid' }"
-                        :aria-label="t('webui.detail.copyVersionId', {})"
                         :title="String(detail.versionId)"
                         data-testid="detail-copy-version-id"
                         @click="copyInlineValue('vid', String(detail.versionId))"
                       >
+                        <span class="sr-only">{{ t('webui.detail.copyVersionId', {}) }}</span>
                         <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiVersionId', {}) }}</span>
                         <span class="lm-hash-value" data-testid="detail-meta-version-id">{{ detail.versionId }}</span>
                         <Check v-if="copiedKey === 'vid'" :size="12" :stroke-width="2" aria-hidden="true" />

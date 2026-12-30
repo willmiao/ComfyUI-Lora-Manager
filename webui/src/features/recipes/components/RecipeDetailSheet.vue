@@ -1004,13 +1004,6 @@ function onLocalRowClick(kind: 'loras' | 'checkpoints', entry: { inLibrary?: boo
   openLocalModelDetail(kind, entry)
 }
 
-function onLocalRowKeydown(kind: 'loras' | 'checkpoints', entry: { inLibrary?: boolean; localPath?: string }, event: KeyboardEvent): void {
-  if (event.target !== event.currentTarget) return
-  if (event.key !== 'Enter' && event.key !== ' ') return
-  event.preventDefault()
-  openLocalModelDetail(kind, entry)
-}
-
 async function onLocalModelToggleFavorite(filePath: string, next: boolean): Promise<void> {
   if (localModelFavoritePending.value || !localModelDetail.value) return
   const resourceKind = localModelDetail.value.resourceKind
@@ -1430,7 +1423,6 @@ const rowTextBtnClass =
                       type="button"
                       class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-8"
                       :title="t('webui.recipes.contentRatingLabel', {})"
-                      :aria-label="t('webui.recipes.contentRatingLabel', {})"
                       aria-haspopup="menu"
                       data-testid="recipe-rating-select"
                     >
@@ -2075,15 +2067,19 @@ const rowTextBtnClass =
                   <!-- Checkpoint -->
                   <div v-if="recipe.checkpoint">
                     <div
-                      class="flex min-h-[50px] items-center gap-2.5 px-3.5 py-2"
+                      class="recipe-resource-row relative flex min-h-[50px] items-center gap-2.5 px-3.5 py-2"
                       :class="isLocalRowNavigable(recipe.checkpoint) ? 'cursor-pointer transition-colors hover:bg-hover/40' : ''"
-                      :role="isLocalRowNavigable(recipe.checkpoint) ? 'button' : undefined"
-                      :tabindex="isLocalRowNavigable(recipe.checkpoint) ? 0 : undefined"
-                      :aria-label="isLocalRowNavigable(recipe.checkpoint) ? t('recipes.resources.openCheckpointDetails', { name: checkpointDisplayName(recipe.checkpoint) }) : undefined"
                       data-testid="recipe-resource-checkpoint"
                       @click="onLocalRowClick('checkpoints', recipe.checkpoint, $event)"
-                      @keydown="onLocalRowKeydown('checkpoints', recipe.checkpoint, $event)"
                     >
+                      <button
+                        v-if="isLocalRowNavigable(recipe.checkpoint)"
+                        type="button"
+                        class="recipe-resource-open absolute inset-0 rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                        :aria-label="t('recipes.resources.openCheckpointDetails', { name: checkpointDisplayName(recipe.checkpoint) })"
+                        data-testid="recipe-resource-checkpoint-open"
+                        @click.stop="openLocalModelDetail('checkpoints', recipe.checkpoint)"
+                      />
                       <span class="grid size-8 flex-none place-items-center rounded-md bg-surface-2 text-muted">
                         <Workflow :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </span>
@@ -2096,7 +2092,7 @@ const rowTextBtnClass =
                           :href="civitaiResourceUrl(recipe.checkpoint) || undefined"
                           target="_blank"
                           rel="noopener noreferrer"
-                          class="flex-none rounded p-0.5 text-subtle transition-colors hover:bg-hover hover:text-accent"
+                          class="grid size-6 flex-none place-items-center rounded text-subtle transition-colors hover:bg-hover hover:text-accent"
                           :title="t('recipes.resources.viewOnCivitai', {})"
                           :aria-label="t('recipes.resources.viewOnCivitai', {})"
                           data-testid="recipe-checkpoint-civitai-link"
@@ -2232,15 +2228,19 @@ const rowTextBtnClass =
                   <!-- LoRAs -->
                   <div v-for="(lora, idx) in recipe.loras || []" :key="`${idx}-${lora.file_name || lora.name}`">
                     <div
-                      class="flex min-h-[50px] items-center gap-2.5 px-3.5 py-2"
+                      class="recipe-resource-row relative flex min-h-[50px] items-center gap-2.5 px-3.5 py-2"
                       :class="[lora.exclude ? 'opacity-60' : '', isLocalRowNavigable(lora) ? 'cursor-pointer transition-colors hover:bg-hover/40' : '']"
-                      :role="isLocalRowNavigable(lora) ? 'button' : undefined"
-                      :tabindex="isLocalRowNavigable(lora) ? 0 : undefined"
-                      :aria-label="isLocalRowNavigable(lora) ? t('recipes.resources.openLoraDetails', { name: loraDisplayName(lora) }) : undefined"
                       data-testid="recipe-resource-lora"
                       @click="onLocalRowClick('loras', lora, $event)"
-                      @keydown="onLocalRowKeydown('loras', lora, $event)"
                     >
+                      <button
+                        v-if="isLocalRowNavigable(lora)"
+                        type="button"
+                        class="recipe-resource-open absolute inset-0 rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                        :aria-label="t('recipes.resources.openLoraDetails', { name: loraDisplayName(lora) })"
+                        data-testid="recipe-resource-lora-open"
+                        @click.stop="openLocalModelDetail('loras', lora)"
+                      />
                       <template v-if="lora.preview_url && !failedLoraPreviews.has(lora.preview_url)">
                         <video
                           v-if="isVideoPreviewUrl(lora.preview_url)"
@@ -2274,7 +2274,7 @@ const rowTextBtnClass =
                           :href="civitaiResourceUrl(lora) || undefined"
                           target="_blank"
                           rel="noopener noreferrer"
-                          class="flex-none rounded p-0.5 text-subtle transition-colors hover:bg-hover hover:text-accent"
+                          class="grid size-6 flex-none place-items-center rounded text-subtle transition-colors hover:bg-hover hover:text-accent"
                           :title="t('recipes.resources.viewOnCivitai', {})"
                           :aria-label="t('recipes.resources.viewOnCivitai', {})"
                           data-testid="recipe-lora-civitai-link"
@@ -2445,7 +2445,7 @@ const rowTextBtnClass =
                     type="button"
                     class="lm-t-micro inline-flex min-w-0 max-w-[68%] items-center gap-1.5 rounded px-1 py-0.5 font-mono text-subtle transition-colors hover:bg-hover hover:text-accent"
                     :title="folderLocationLabel"
-                    :aria-label="t('recipes.modal.actions.openFileLocation', {})"
+                    :aria-label="`${t('recipes.modal.actions.openFileLocation', {})}: ${folderLocationLabel}`"
                     :disabled="locationBusy"
                     data-testid="recipe-open-location"
                     @click="onOpenLocation"
@@ -2534,3 +2534,16 @@ const rowTextBtnClass =
     />
   </Teleport>
 </template>
+
+<style scoped>
+/* Row content stays above the full-row open button so nested controls and
+   text selection work exactly as before without nesting interactive roles. */
+.recipe-resource-row > :not(.recipe-resource-open) {
+  position: relative;
+  z-index: 2;
+}
+
+.recipe-resource-open {
+  z-index: 1;
+}
+</style>

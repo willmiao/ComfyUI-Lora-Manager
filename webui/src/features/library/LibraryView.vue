@@ -4312,7 +4312,7 @@ function includeSubfoldersFromListView(): void {
                   <DropdownMenuTrigger as-child>
                     <button
                       type="button"
-                      class="grid size-5 place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
+                      class="grid size-6 place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
                       :aria-label="t('webui.folder.switchFolderAria', {})"
                       data-testid="crumb-menu-root"
                     >
@@ -4353,7 +4353,7 @@ function includeSubfoldersFromListView(): void {
                     <DropdownMenuTrigger as-child>
                       <button
                         type="button"
-                        class="grid size-5 flex-none place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
+                        class="grid size-6 flex-none place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
                         :aria-label="t('webui.folder.switchFolderAria', {})"
                         :data-testid="`crumb-menu-${crumb.path}`"
                       >
@@ -4441,7 +4441,7 @@ function includeSubfoldersFromListView(): void {
                     @keydown="onSortMenuTriggerKeydown"
                     @pointerdown="onSortMenuTriggerPointerdown"
                     class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-label text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-                    :aria-label="t('loras.controls.sort.title', {})"
+                    :aria-label="`${t('loras.controls.sort.title', {})}: ${currentSortLabel}`"
                     :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}) : undefined"
                     :disabled="Boolean(filters.vlmModelId)"
                   >
@@ -4530,7 +4530,7 @@ function includeSubfoldersFromListView(): void {
                   <DropdownMenuTrigger as-child>
                     <button
                       type="button"
-                      class="grid h-8 w-5 place-items-center rounded-r-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      class="grid h-8 w-6 place-items-center rounded-r-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
                       :class="
                         filters.updatesOnly
                           ? 'bg-accent-soft text-ink-strong hover:bg-accent-soft'

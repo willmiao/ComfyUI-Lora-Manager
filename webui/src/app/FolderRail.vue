@@ -559,13 +559,13 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
               v-if="row.hasChildren"
               type="button"
               tabindex="-1"
-              class="grid size-5 flex-none place-items-center rounded text-subtle transition-colors hover:bg-active hover:text-ink"
+              class="grid size-6 flex-none place-items-center rounded text-subtle transition-colors hover:bg-active hover:text-ink"
               :aria-label="row.isExpanded ? t('webui.folder.collapseAria', { name: row.node.name }) : t('webui.folder.expandAria', { name: row.node.name })"
               @click.stop="toggleExpanded(row.node.path)"
             >
               <component :is="row.isExpanded ? ChevronDown : ChevronRight" :size="12" :stroke-width="2" aria-hidden="true" />
             </button>
-            <span v-else class="size-5 flex-none" aria-hidden="true" />
+            <span v-else class="size-6 flex-none" aria-hidden="true" />
             <button
               type="button"
               class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left lm-t-rail transition-colors"

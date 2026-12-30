@@ -337,13 +337,9 @@ function onCardClick(event: MouseEvent): void {
   emitActivate(event)
 }
 
-function onCardKeydown(event: KeyboardEvent): void {
-  // Only the card itself handles Enter/Space; nested buttons keep their native
-  // keyboard activation.
-  if (event.target !== event.currentTarget || event.repeat) return
-  if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return
-  event.preventDefault()
-  event.stopPropagation()
+function onOpenClick(event: MouseEvent): void {
+  if (event.shiftKey) event.preventDefault()
+  blurOnMouseClick(event)
   emitActivate(event)
 }
 
@@ -880,10 +876,6 @@ onBeforeUnmount(() => {
       'has-legacy-badge': Boolean(model.legacy_format),
     }"
     :draggable="draggableCard"
-    role="button"
-    tabindex="0"
-    :aria-label="cardAriaLabel"
-    :aria-pressed="bulkMode ? (selected ? 'true' : 'false') : undefined"
     :data-preview-dropover="previewDragOver ? 'true' : undefined"
     data-testid="model-card"
     :data-file-path="model.file_path"
@@ -893,7 +885,6 @@ onBeforeUnmount(() => {
     :data-update-available="model.update_available ? 'true' : undefined"
     @mousedown="onCardMouseDown"
     @click="onCardClick"
-    @keydown="onCardKeydown"
     @mouseenter="onCardMouseEnter"
     @mouseleave="onCardMouseLeave"
     @dragstart="onCardDragStart"
@@ -914,6 +905,16 @@ onBeforeUnmount(() => {
       @pointermove.passive="onCoverCyclePointerMove"
       @mouseleave="onCoverCycleLeave"
     >
+      <!-- Drawn below scrim/badges/pill so every nested control keeps its own
+           hit target; the whole cover opens details from mouse and keyboard. -->
+      <button
+        v-if="!bulkMode"
+        type="button"
+        class="lm-card-open absolute inset-0 z-[1] rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ground"
+        :aria-label="cardAriaLabel"
+        data-testid="card-open"
+        @click="onOpenClick"
+      />
       <video
         v-if="showVideo"
         ref="videoEl"
@@ -1045,6 +1046,7 @@ onBeforeUnmount(() => {
       >
         <span
           class="lm-card-workflow-chip grid h-[var(--lm-card-chip-h)] w-[var(--lm-card-chip-h)] place-items-center rounded-md border bg-[var(--lm-glass)] backdrop-blur-md transition-colors duration-150"
+          role="img"
           :title="workflowTip"
           :aria-label="workflowTip"
           data-testid="card-workflow-chip"
@@ -1071,6 +1073,7 @@ onBeforeUnmount(() => {
         <span
           v-if="model.update_available"
           class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+          role="img"
           :title="updateTitle"
           :aria-label="updateTitle"
           data-testid="card-update-chip"
@@ -1078,6 +1081,7 @@ onBeforeUnmount(() => {
         <span
           v-if="model.skip_metadata_refresh"
           class="inline-grid size-[18px] place-items-center rounded-[5px] border border-[#F2B563]/45 bg-[rgba(12,15,19,0.8)] text-[#F2B563]"
+          role="img"
           :title="skipRefreshTitle"
           :aria-label="skipRefreshTitle"
           data-testid="card-skip-refresh-badge"
