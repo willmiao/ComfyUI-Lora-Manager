@@ -74,7 +74,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
 
   const items: ContextMenuActionItem[] = [
     // 0. Metadata
-    item('bulk-refresh', 'loras.contextMenu.refreshMetadata', 'Refresh CivitAI data', 0, RefreshCw),
+    item('bulk-refresh', 'loras.contextMenu.refreshMetadata', 'Refresh Civitai data', 0, RefreshCw),
     item('bulk-check-updates', 'loras.contextMenu.checkUpdates', 'Check updates', 0, RotateCw),
   ]
 

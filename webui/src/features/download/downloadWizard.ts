@@ -57,7 +57,7 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: 'URL must use http(s)' }
   const host = u.hostname.toLowerCase().replace(/^www\./, '')
 
-  // CivitAI direct download links /api/download/models/<versionId> (classic parseDownloadUrl).
+  // Civitai direct download links /api/download/models/<versionId> (classic parseDownloadUrl).
   if (CIVITAI_DOWNLOAD_HOSTS.has(host)) {
     const dlMatch = u.pathname.match(/^\/api\/download\/models\/(\d+)\/?$/)
     if (dlMatch) {
@@ -77,7 +77,7 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
         value: { rawUrl: trimmed, family: 'civitai', modelId: modelMatch[1]!, modelVersionId: versionId },
       }
     }
-    return { ok: false, error: 'Expected a CivitAI model page or /api/download/models URL' }
+    return { ok: false, error: 'Expected a Civitai model page or /api/download/models URL' }
   }
 
   if (CIVARCHIVE_HOSTS.has(host)) {
@@ -164,7 +164,7 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     }
   }
 
-  return { ok: false, error: 'Supported: CivitAI, CivArchive, Hugging Face (or owner/repo), ModelScope or OpenModelDB URLs' }
+  return { ok: false, error: 'Supported: Civitai, CivArchive, Hugging Face (or owner/repo), ModelScope or OpenModelDB URLs' }
 }
 
 /** Splits whitespace/newlines, dedupes, and enforces single source-family per batch. */
@@ -198,7 +198,7 @@ export function parseDownloadBatchUrls(text: string): ParsedDownloadBatch {
       items: [],
       errors: [
         ...errors,
-        { line: '', error: 'Mixed source families: submit CivitAI and external repository URLs in separate batches.' },
+        { line: '', error: 'Mixed source families: submit Civitai and external repository URLs in separate batches.' },
       ],
     }
   }

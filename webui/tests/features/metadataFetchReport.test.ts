@@ -247,7 +247,7 @@ describe('MetadataFetchSummaryModal', () => {
     expect(statGrid.children).toHaveLength(5)
     // Subtitle is a short scope phrase, never repeating stat card numbers.
     const subtitle = q('fetch-summary-subtitle').textContent?.trim() ?? ''
-    expect(subtitle).toBe('CivitAI metadata refresh')
+    expect(subtitle).toBe('Civitai metadata refresh')
     expect(subtitle).not.toMatch(/\d/)
     expect(q('fetch-summary-modal').getAttribute('aria-label')).toBe('Metadata fetch report')
     expect(q('fetch-stat-updated').textContent).toBe('7')
@@ -272,10 +272,10 @@ describe('MetadataFetchSummaryModal', () => {
     expect(document.querySelector('[data-testid="fetch-summary-modal"] h2')?.textContent).toBe('Metadata fetch paused — rate limit')
     const limitedSubtitle = document.querySelector('[data-testid="fetch-summary-subtitle"]')?.textContent?.trim() ?? ''
     // Single rate-limit hint line without repeating the stat card numbers.
-    expect(limitedSubtitle).toBe('CivitAI rate limit reached. Remaining items were deferred — retry later.')
+    expect(limitedSubtitle).toBe('Civitai rate limit reached. Remaining items were deferred — retry later.')
     expect(limitedSubtitle).not.toContain('4')
     expect(limitedSubtitle).not.toContain('20')
-    expect(document.body.textContent?.split('CivitAI rate limit reached')).toHaveLength(2)
+    expect(document.body.textContent?.split('Civitai rate limit reached')).toHaveLength(2)
     limitedWrapper.unmount()
 
     const cancelledWrapper = mountModal(normalizeFetchSummary({ success: false, message: 'Operation cancelled', updated: 4, total: 20 }))

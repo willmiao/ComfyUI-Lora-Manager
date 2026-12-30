@@ -170,7 +170,7 @@ export function detectLinkPreview(
       modelId: Number(classified.modelId),
       versionId: classified.modelVersionId ? Number(classified.modelVersionId) : null,
       platform: classified.source,
-      label: classified.source === 'civarchive' ? 'CivArchive' : 'CivitAI',
+      label: classified.source === 'civarchive' ? 'CivArchive' : 'Civitai',
     }
   }
 

@@ -99,11 +99,11 @@
         "steps": {
             "fetch": {
                 "title": "모델 메타데이터 가져오기",
-                "content": "<strong>가져오기</strong> 버튼을 클릭하여 CivitAI에서 모델 메타데이터와 미리보기 이미지를 다운로드하세요."
+                "content": "<strong>가져오기</strong> 버튼을 클릭하여 Civitai에서 모델 메타데이터와 미리보기 이미지를 다운로드하세요."
             },
             "download": {
                 "title": "새 모델 다운로드",
-                "content": "<strong>다운로드</strong> 버튼을 사용하여 CivitAI URL에서 모델을 직접 다운로드하세요."
+                "content": "<strong>다운로드</strong> 버튼을 사용하여 Civitai URL에서 모델을 직접 다운로드하세요."
             },
             "bulk": {
                 "title": "일괄 작업",
@@ -148,8 +148,8 @@
             "addToFavorites": "즐겨찾기에 추가",
             "moreActions": "추가 작업",
             "removeFromFavorites": "즐겨찾기에서 제거",
-            "viewOnCivitai": "CivitAI에서 보기",
-            "notAvailableFromCivitai": "CivitAI에서 사용할 수 없음",
+            "viewOnCivitai": "Civitai에서 보기",
+            "notAvailableFromCivitai": "Civitai에서 사용할 수 없음",
             "viewOnHuggingFace": "Hugging Face에서 보기",
             "viewOnSource": "{source}에서 보기",
             "sendToWorkflow": "ComfyUI로 전송 (클릭: 추가, Shift+클릭: 교체)",
@@ -186,7 +186,7 @@
         "exampleImages": {
             "checkError": "예시 이미지 확인 중 오류",
             "missingHash": "모델 해시 정보가 없습니다.",
-            "noRemoteImagesAvailable": "CivitAI에서 이 모델의 원격 예시 이미지를 사용할 수 없습니다"
+            "noRemoteImagesAvailable": "Civitai에서 이 모델의 원격 예시 이미지를 사용할 수 없습니다"
         },
         "badges": {
             "update": "업데이트",
@@ -310,7 +310,7 @@
             "sellModel": "모델 판매",
             "sellModelTooltip": "모델 자체 또는 병합 버전의 판매 허용",
             "generationServices": "생성 서비스",
-            "generationServicesTooltip": "CivitAI 또는 다른 생성 서비스에서 모델 제공 허용",
+            "generationServicesTooltip": "Civitai 또는 다른 생성 서비스에서 모델 제공 허용",
             "createMerges": "병합 생성",
             "createMergesTooltip": "이 모델과 다른 모델을 병합해 만든 모델의 공유 허용",
             "mergeRelicense": "병합 권한 변경",
@@ -379,9 +379,9 @@
         "webuiUiMode": {
             "help": "새 UI(Beta)와 클래식 UI 중에서 선택합니다. 전환하면 LoRA 페이지가 다시 로드됩니다."
         },
-        "civitaiApiKey": "CivitAI API 키",
-        "civitaiApiKeyPlaceholder": "CivitAI API 키를 입력하세요",
-        "civitaiApiKeyHelp": "CivitAI에서 모델을 다운로드할 때 인증에 사용됩니다",
+        "civitaiApiKey": "Civitai API 키",
+        "civitaiApiKeyPlaceholder": "Civitai API 키를 입력하세요",
+        "civitaiApiKeyHelp": "Civitai에서 모델을 다운로드할 때 인증에 사용됩니다",
         "civitaiApiKeyConfigured": "설정됨",
         "civitaiApiKeyNotConfigured": "설정되지 않음",
         "civitaiApiKeySet": "설정",
@@ -392,8 +392,8 @@
         "huggingfaceApiKeyNotConfigured": "설정되지 않음",
         "huggingfaceApiKeySet": "설정",
         "civitaiHost": {
-            "label": "CivitAI 호스트",
-            "help": "\"View on CivitAI\" 링크를 사용할 때 어떤 CivitAI 사이트를 열지 선택합니다.",
+            "label": "Civitai 호스트",
+            "help": "\"View on Civitai\" 링크를 사용할 때 어떤 Civitai 사이트를 열지 선택합니다.",
             "options": {
                 "com": "civitai.com(SFW 전용)",
                 "red": "civitai.red(무제한)"
@@ -415,15 +415,15 @@
         "aria2HelpLink": "aria2 다운로드 백엔드 설정 방법 알아보기",
         "unknownBaseModelRouting": {
             "label": "알 수 없는 베이스 모델 라우팅",
-            "help": "CivitAI가 보고한 베이스 모델이 알려진 Checkpoint(SD 1.x/2.x/3.x, SDXL, Pony, Illustrious, NoobAI)도 알려진 Diffusion Model도 아닐 때 Checkpoint 다운로드의 저장 위치를 결정합니다. 새로운 확산 아키텍처는 자주 등장하므로 일반적으로 Diffusion Model로 라우팅하는 것이 올바릅니다.",
+            "help": "Civitai가 보고한 베이스 모델이 알려진 Checkpoint(SD 1.x/2.x/3.x, SDXL, Pony, Illustrious, NoobAI)도 알려진 Diffusion Model도 아닐 때 Checkpoint 다운로드의 저장 위치를 결정합니다. 새로운 확산 아키텍처는 자주 등장하므로 일반적으로 Diffusion Model로 라우팅하는 것이 올바릅니다.",
             "options": {
                 "diffusionModel": "Diffusion Model",
                 "checkpoint": "Checkpoint"
             }
         },
         "civitaiHostBanner": {
-            "title": "CivitAI 호스트 기본 설정 사용 가능",
-            "content": "이제 CivitAI는 SFW 콘텐츠에 civitai.com을, 무제한 콘텐츠에 civitai.red를 사용합니다. 설정에서 기본으로 열 사이트를 변경할 수 있습니다.",
+            "title": "Civitai 호스트 기본 설정 사용 가능",
+            "content": "이제 Civitai는 SFW 콘텐츠에 civitai.com을, 무제한 콘텐츠에 civitai.red를 사용합니다. 설정에서 기본으로 열 사이트를 변경할 수 있습니다.",
             "openSettings": "설정 열기"
         },
         "openSettingsFileLocation": {
@@ -646,7 +646,7 @@
         },
         "layoutSettings": {
             "groupByModel": "모델별 그룹화",
-            "groupByModelHelp": "활성화하면 각 CivitAI 모델의 최신 버전만 단일 카드로 표시되며, 이전 버전은 숨겨집니다.",
+            "groupByModelHelp": "활성화하면 각 Civitai 모델의 최신 버전만 단일 카드로 표시되며, 이전 버전은 숨겨집니다.",
             "stickyControls": "작업 표시줄 항상 표시",
             "stickyControlsHelp": "활성화하면 작업 표시줄(새로고침, 다운로드 등)이 스크롤 시 브레드크럼 내비게이션과 함께 상단에 고정됩니다.",
             "displayDensity": "표시 밀도",
@@ -723,7 +723,7 @@
             "enableOtherModels": "기타 모델 관리",
             "enableOtherModelsHelp": "끄면 VAE / Upscaler / Text Encoder / CLIP Vision / ControlNet 폴더를 스캔하지 않으며, 기타 모델 페이지가 비활성화된 상태로 유지되고 이러한 모델 유형은 다운로드할 수 없습니다.",
             "enableWorkflows": "워크플로 관리",
-            "enableWorkflowsHelp": "끄면 워크플로 라이브러리 폴더를 스캔하지 않으며, 워크플로 페이지가 비활성화된 상태로 유지되고 CivitAI의 Workflow 리소스를 연결하거나 다운로드할 수 없습니다.",
+            "enableWorkflowsHelp": "끄면 워크플로 라이브러리 폴더를 스캔하지 않으며, 워크플로 페이지가 비활성화된 상태로 유지되고 Civitai의 Workflow 리소스를 연결하거나 다운로드할 수 없습니다.",
             "enableWildcards": "와일드카드 리소스 관리",
             "enableWildcardsHelp": "끄면 와일드카드 라이브러리 폴더를 스캔하지 않으며 와일드카드 페이지가 비활성화된 상태로 유지됩니다. 기존 수동 와일드카드와 활성화된 리소스는 계속 작동합니다.",
             "wildcardFolder": "와일드카드 라이브러리 폴더",
@@ -847,7 +847,7 @@
         },
         "downloadPathTemplates": {
             "title": "다운로드 경로 템플릿",
-            "help": "CivitAI에서 다운로드할 때 다양한 모델 유형의 폴더 구조를 구성합니다.",
+            "help": "Civitai에서 다운로드할 때 다양한 모델 유형의 폴더 구조를 구성합니다.",
             "availablePlaceholders": "사용 가능한 플레이스홀더:",
             "templateOptions": {
                 "flatStructure": "플랫 구조",
@@ -902,7 +902,7 @@
         "exampleImages": {
             "downloadLocation": "다운로드 위치",
             "downloadLocationPlaceholder": "예시 이미지 폴더 경로를 입력하세요",
-            "downloadLocationHelp": "CivitAI의 예시 이미지가 저장될 폴더 경로를 입력하세요",
+            "downloadLocationHelp": "Civitai의 예시 이미지가 저장될 폴더 경로를 입력하세요",
             "autoDownload": "예시 이미지 자동 다운로드",
             "autoDownloadHelp": "예시 이미지가 없는 모델의 예시 이미지를 자동으로 다운로드합니다 (다운로드 위치 설정 필요)",
             "openMode": "예시 이미지 열기 동작",
@@ -942,7 +942,7 @@
             "help": "활성화하면 유료 업데이트만 있는 모델에 '업데이트 가능' 배지가 표시되지 않습니다"
         },
         "priceTracking": {
-            "help": "CivitAI 공개 API는 다운로드 가격을 제공하지 않으므로 모델 페이지에서 읽어옵니다. 유료 모델마다 요청이 한 번씩 추가되며, 아래 간격에 따라 갱신됩니다. 가격은 아직 보유하지 않은 버전에만 표시됩니다.",
+            "help": "Civitai 공개 API는 다운로드 가격을 제공하지 않으므로 모델 페이지에서 읽어옵니다. 유료 모델마다 요청이 한 번씩 추가되며, 아래 간격에 따라 갱신됩니다. 가격은 아직 보유하지 않은 버전에만 표시됩니다.",
             "enabled": "유료 버전의 다운로드 가격 표시",
             "enabledHelp": "모델 페이지에서 다운로드 가격을 읽어 유료 및 얼리 액세스 버전의 비용과 얼리 액세스 종료 시점을 표시합니다",
             "refreshHours": "가격 갱신 간격(시간)",
@@ -950,7 +950,7 @@
         },
         "licenseIcons": {
             "useNewStyle": "업데이트된 라이선스 아이콘 사용",
-            "useNewStyleHelp": "색상 표시기가 있는 라이선스 권한(새 스타일) 또는 제한 전용 아이콘(클래식 스타일)을 표시합니다. 현재 CivitAI 디자인을 반영합니다."
+            "useNewStyleHelp": "색상 표시기가 있는 라이선스 권한(새 스타일) 또는 제한 전용 아이콘(클래식 스타일)을 표시합니다. 현재 Civitai 디자인을 반영합니다."
         },
         "misc": {
             "includeTriggerWords": "LoRA 문법에 트리거 단어 포함",
@@ -964,7 +964,7 @@
         },
         "metadataArchive": {
             "enableArchiveDb": "메타데이터 아카이브 데이터베이스 활성화",
-            "enableArchiveDbHelp": "CivitAI에서 삭제된 모델의 메타데이터에 접근하기 위해 로컬 데이터베이스를 사용합니다.",
+            "enableArchiveDbHelp": "Civitai에서 삭제된 모델의 메타데이터에 접근하기 위해 로컬 데이터베이스를 사용합니다.",
             "status": "상태",
             "statusAvailable": "사용 가능",
             "statusUnavailable": "사용 불가",
@@ -986,13 +986,13 @@
             "completed": "완료됨",
             "downloadComplete": "다운로드가 성공적으로 완료되었습니다",
             "enableCivarchiveApi": "CivArchive API를 메타데이터 제공자로 활성화",
-            "enableCivarchiveApiHelp": "활성화하면 CivArchive API가 모델 메타데이터의 대체 소스로 사용됩니다 (예: CivitAI에서 삭제된 모델의 경우). 비활성화하면 CivArchive의 속도 제한을 완전히 피할 수 있습니다.",
+            "enableCivarchiveApiHelp": "활성화하면 CivArchive API가 모델 메타데이터의 대체 소스로 사용됩니다 (예: Civitai에서 삭제된 모델의 경우). 비활성화하면 CivArchive의 속도 제한을 완전히 피할 수 있습니다.",
             "enableOpenmodeldbApi": "OpenModelDB를 메타데이터 제공자로 활성화",
-            "enableOpenmodeldbApiHelp": "활성화하면 CivitAI에 기록이 없을 때 OpenModelDB 카탈로그(openmodeldb.info)에서도 Upscaler 메타데이터를 조회합니다. 카탈로그는 로컬에 캐시되며 매일 새로 고쳐집니다.",
+            "enableOpenmodeldbApiHelp": "활성화하면 Civitai에 기록이 없을 때 OpenModelDB 카탈로그(openmodeldb.info)에서도 Upscaler 메타데이터를 조회합니다. 카탈로그는 로컬에 캐시되며 매일 새로 고쳐집니다.",
             "providerOrder": "메타데이터 제공자 폴백 순서",
-            "providerOrderHelp": "CivitAI API가 항상 먼저 시도됩니다. 메타데이터 조회 시 나머지 제공자의 순서를 선택하세요.",
-            "providerOrderCivitaiArchiveSqlite": "CivitAI → CivArchive → Archive DB",
-            "providerOrderCivitaiSqliteArchive": "CivitAI → Archive DB → CivArchive"
+            "providerOrderHelp": "Civitai API가 항상 먼저 시도됩니다. 메타데이터 조회 시 나머지 제공자의 순서를 선택하세요.",
+            "providerOrderCivitaiArchiveSqlite": "Civitai → CivArchive → Archive DB",
+            "providerOrderCivitaiSqliteArchive": "Civitai → Archive DB → CivArchive"
         },
         "sidecarStorage": {
             "mode": "사이드카 파일 저장 모드",
@@ -1114,7 +1114,7 @@
                 "rootModels": "모델 {count}개"
             },
             "fetch": {
-                "title": "CivitAI에서 메타데이터 가져오기",
+                "title": "Civitai에서 메타데이터 가져오기",
                 "action": "가져오기"
             },
             "download": {
@@ -1187,11 +1187,11 @@
             "enrichHfAgent": "AI로 메타데이터 보강"
         },
         "contextMenu": {
-            "refreshMetadata": "CivitAI 데이터 새로고침",
+            "refreshMetadata": "Civitai 데이터 새로고침",
             "checkUpdates": "업데이트 확인",
             "editPrecision": "정밀도 편집",
             "linkModel": "모델 연결",
-            "linkCivitai": "CivitAI에 연결",
+            "linkCivitai": "Civitai에 연결",
             "linkModelSource": "모델 소스에 연결",
             "copySyntax": "LoRA 문법 복사",
             "copyFilename": "모델 파일명 복사",
@@ -1296,7 +1296,7 @@
             "inLibraryTooltip": "이 모델은 로컬 라이브러리에 있습니다",
             "notInLibraryTooltip": "이 모델은 라이브러리에 없습니다",
             "deletedTooltip": "이 LoRA는 소스에서 삭제되어 더 이상 다운로드할 수 없습니다",
-            "hashInvalidTooltip": "이 LoRA 해시는 CivitAI에서 해석할 수 없습니다 - 모델이 업데이트되었을 수 있습니다",
+            "hashInvalidTooltip": "이 LoRA 해시는 Civitai에서 해석할 수 없습니다 - 모델이 업데이트되었을 수 있습니다",
             "noLorasAssociated": "이 레시피에 연결된 LoRA가 없습니다",
             "noLorasWhyToggle": "LoRA가 없는 이유",
             "noLorasImportMethod": "가져오기 방법",
@@ -1313,7 +1313,7 @@
             },
             "noLorasReasons": {
                 "no_loras_used": "생성 메타데이터가 완전하며 LoRA를 참조하지 않습니다.",
-                "api_meta_no_lora_resources": "소스 API가 이 이미지에 대한 LoRA 리소스 데이터를 반환하지 않았습니다. CivitAI 페이지에 표시되는 LoRA는 공개 API가 노출하지 않는 내부 데이터에서 비롯될 수 있습니다.",
+                "api_meta_no_lora_resources": "소스 API가 이 이미지에 대한 LoRA 리소스 데이터를 반환하지 않았습니다. Civitai 페이지에 표시되는 LoRA는 공개 API가 노출하지 않는 내부 데이터에서 비롯될 수 있습니다.",
                 "api_meta_missing": "소스 API가 이 이미지에 대한 생성 메타데이터를 반환하지 않았습니다.",
                 "no_embedded_metadata": "이미지에 내장된 생성 메타데이터가 없어 LoRA 정보를 복구할 수 없습니다.",
                 "workflow_metadata_limited": "이미지에 내장된 메타데이터는 ComfyUI 워크플로입니다. 워크플로에서 LoRA 정보를 추출하는 것은 제한적입니다.",
@@ -1347,11 +1347,11 @@
             "undoReconnect": "실행 취소",
             "undoReconnectTooltip": "이 항목을 다시 연결 전의 연결 상태로 복원",
             "undoReconnectTooltipNamed": "이전 연결 상태로 복원: {name}",
-            "viewOnCivitai": "CivitAI에서 보기",
+            "viewOnCivitai": "Civitai에서 보기",
             "openLoraDetails": "LoRA 라이브러리에서 {name} 보기",
             "openCheckpointDetails": "모델 라이브러리에서 {name} 보기",
             "checkpointDeletedTooltip": "이 Checkpoint는 소스에서 삭제되어 더 이상 다운로드할 수 없습니다 - 로컬 모델로 다시 연결하세요",
-            "checkpointHashInvalidTooltip": "이 Checkpoint의 해시를 CivitAI에서 확인할 수 없습니다 - 모델이 업데이트되었을 수 있습니다",
+            "checkpointHashInvalidTooltip": "이 Checkpoint의 해시를 Civitai에서 확인할 수 없습니다 - 모델이 업데이트되었을 수 있습니다",
             "reconnectCheckpoint": "다시 연결",
             "reconnectCheckpointTooltip": "로컬 Checkpoint와 다시 연결",
             "checkpointReconnectInstructions": "다시 연결할 Checkpoint 이름을 입력하세요：",
@@ -1395,7 +1395,7 @@
                 "downloadingLoras": "LoRA 다운로드 중...",
                 "savingRecipe": "레시피 저장 중...",
                 "startingDownload": "LoRA {current}/{total} 다운로드 시작",
-                "deletedFromCivitai": "CivitAI에서 삭제됨",
+                "deletedFromCivitai": "Civitai에서 삭제됨",
                 "inLibrary": "라이브러리에 있음",
                 "notInLibrary": "라이브러리에 없음",
                 "earlyAccessRequired": "이 LoRA는 얼리 액세스 결제가 필요합니다.",
@@ -1569,7 +1569,7 @@
         "title": "기타 모델",
         "disabled": {
             "title": "기타 모델 관리가 꺼져 있습니다",
-            "description": "활성화하면 VAE, Upscaler, Text Encoder, CLIP Vision, ControlNet 파일을 스캔하고 관리하며 CivitAI에서 다운로드할 수 있습니다.",
+            "description": "활성화하면 VAE, Upscaler, Text Encoder, CLIP Vision, ControlNet 파일을 스캔하고 관리하며 Civitai에서 다운로드할 수 있습니다.",
             "enableButton": "기타 모델 활성화",
             "hint": "관리할 모델 유형은 나중에 설정 > 라이브러리에서 변경할 수 있습니다.",
             "enableFailed": "기타 모델 활성화 실패",
@@ -1711,7 +1711,7 @@
             }
         },
         "relink": {
-            "success": "워크플로가 CivitAI에 성공적으로 다시 연결되었습니다",
+            "success": "워크플로가 Civitai에 성공적으로 다시 연결되었습니다",
             "civArchiveSuccess": "워크플로가 CivitArchive을 통해 성공적으로 다시 연결되었습니다"
         },
         "sendToComfy": {
@@ -1737,7 +1737,7 @@
         },
         "disabled": {
             "title": "워크플로 관리가 꺼져 있습니다",
-            "description": "활성화하면 ComfyUI 워크플로 파일을 스캔하고 관리하며, CivitAI 메타데이터와 미리보기를 유지하고 실행 중인 ComfyUI로 전송할 수 있습니다.",
+            "description": "활성화하면 ComfyUI 워크플로 파일을 스캔하고 관리하며, Civitai 메타데이터와 미리보기를 유지하고 실행 중인 ComfyUI로 전송할 수 있습니다.",
             "enableButton": "워크플로 활성화",
             "hint": "나중에 설정 > 라이브러리에서 이 기능을 다시 끌 수 있습니다.",
             "enableFailed": "워크플로 활성화 실패"
@@ -2067,7 +2067,7 @@
             "titleWithType": "URL에서 {type} 다운로드",
             "civitaiUrl": "모델 URL:",
             "placeholder": "https://civitai.com/models/...",
-            "urlHint": "한 줄에 하나의 CivitAI, CivArchive, Hugging Face 또는 ModelScope URL을 입력하세요. 여러 URL을 일괄 다운로드할 수 있습니다.",
+            "urlHint": "한 줄에 하나의 Civitai, CivArchive, Hugging Face 또는 ModelScope URL을 입력하세요. 여러 URL을 일괄 다운로드할 수 있습니다.",
             "selectHfFiles": "이 저장소에서 다운로드할 파일을 선택하세요：",
             "selectAll": "모두 선택",
             "fetchingRepoFiles": "저장소 파일을 가져오는 중...",
@@ -2112,7 +2112,7 @@
                 "noVersions": "이 모델에 사용 가능한 버전이 없습니다",
                 "linkedFileNotFound": "요청한 모델 버전에서 파일 {fileId}을(를) 찾을 수 없습니다.",
                 "linkedFileNotWeightFile": "파일 {fileId}은(는) 다운로드 가능한 모델 파일이 아닙니다.",
-                "mixedSources": "동일한 배치에서 CivitAI와 Hugging Face / ModelScope URL을 혼합할 수 없습니다.",
+                "mixedSources": "동일한 배치에서 Civitai와 Hugging Face / ModelScope URL을 혼합할 수 없습니다.",
                 "noModelFiles": "이 저장소에서 모델 파일을 찾을 수 없습니다."
             },
             "status": {
@@ -2300,7 +2300,7 @@
             "title": "로컬 예시 이미지",
             "message": "이 모델의 로컬 예시 이미지를 찾을 수 없습니다. 보기 옵션:",
             "downloadOption": {
-                "title": "CivitAI에서 다운로드",
+                "title": "Civitai에서 다운로드",
                 "description": "오프라인 사용 및 빠른 로딩을 위해 원격 예시를 로컬에 저장"
             },
             "importOption": {
@@ -2332,7 +2332,7 @@
             "confirmAction": "저장 및 연결"
         },
         "relinkCivitai": {
-            "title": "CivitAI에 다시 연결",
+            "title": "Civitai에 다시 연결",
             "warning": "경고:",
             "warningText": "이것은 잠재적으로 파괴적인 작업입니다. 다시 연결하면:",
             "warningList": {
@@ -2341,10 +2341,10 @@
                 "unintendedConsequences": "기타 의도하지 않은 결과가 있을 수 있음"
             },
             "proceedText": "원하는 작업이 확실한 경우에만 진행하세요.",
-            "urlLabel": "CivitAI 모델 URL:",
+            "urlLabel": "Civitai 모델 URL:",
             "urlPlaceholder": "https://civitai.com/models/12345/model-name?modelVersionId=67890 또는 https://civitai.red/models/12345/model-name?modelVersionId=67890",
             "helpText": {
-                "title": "CivitAI 또는 CivitArchive 모델 URL을 붙여넣으세요. 지원되는 형식:",
+                "title": "Civitai 또는 CivitArchive 모델 URL을 붙여넣으세요. 지원되는 형식:",
                 "format1": "https://civitai.com/models/12345",
                 "format2": "https://civitai.com/models/12345?modelVersionId=67890",
                 "format3": "https://civitai.com/models/12345/model-name?modelVersionId=67890",
@@ -2360,8 +2360,8 @@
                 "editBaseModel": "베이스 모델 편집",
                 "editVersionName": "버전명 편집",
                 "editPrecision": "정밀도 편집",
-                "viewOnCivitai": "CivitAI에서 보기",
-                "viewOnCivitaiText": "CivitAI에서 보기",
+                "viewOnCivitai": "Civitai에서 보기",
+                "viewOnCivitaiText": "Civitai에서 보기",
                 "viewOnHuggingFace": "Hugging Face에서 보기",
                 "viewOnHuggingFaceText": "Hugging Face에서 보기",
                 "viewCreatorProfile": "제작자 프로필 보기",
@@ -2548,7 +2548,7 @@
             },
             "license": {
                 "noImageSell": "생성 콘텐츠 판매 금지",
-                "noRentCivit": "CivitAI 생성 불가",
+                "noRentCivit": "Civitai 생성 불가",
                 "noRent": "생성 서비스 불가",
                 "noSell": "모델 판매 금지",
                 "creditRequired": "제작자 크레딧 필요",
@@ -2620,7 +2620,7 @@
                     "newer": "최신 버전",
                     "newerTooltip": "이 버전은 로컬의 최신 버전보다 더 새롭습니다",
                     "earlyAccess": "얼리 액세스",
-                    "earlyAccessTooltip": "이 버전은 현재 CivitAI 얼리 액세스가 필요합니다",
+                    "earlyAccessTooltip": "이 버전은 현재 Civitai 얼리 액세스가 필요합니다",
                     "paid": "유료",
                     "paidTooltip": "이 버전은 다운로드하려면 결제가 필요합니다",
                     "priceSaleTooltip": "할인 중, 원래 {list} Buzz",
@@ -2630,23 +2630,23 @@
                     "ignored": "무시됨",
                     "ignoredTooltip": "이 버전은 업데이트 알림이 비활성화되어 있습니다",
                     "onSiteOnly": "사이트 내 전용",
-                    "onSiteOnlyTooltip": "이 버전은 CivitAI 사이트 내에서만 사용 가능하며 다운로드할 수 없습니다",
+                    "onSiteOnlyTooltip": "이 버전은 Civitai 사이트 내에서만 사용 가능하며 다운로드할 수 없습니다",
                     "earlyAccessTooltipUntil": "{date}까지 얼리 액세스, 이후 무료로 다운로드할 수 있습니다"
                 },
                 "actions": {
                     "download": "다운로드",
                     "downloadTooltip": "이 버전 다운로드",
                     "downloadChooseFilesTooltip": "다운로드할 파일 선택",
-                    "downloadEarlyAccessTooltip": "CivitAI에서 이 얼리 액세스 버전 다운로드",
-                    "downloadPaidTooltip": "CivitAI에서 이 유료 버전 다운로드",
-                    "downloadNotAllowedTooltip": "이 버전은 CivitAI 사이트 내에서만 사용 가능하며 다운로드할 수 없습니다",
+                    "downloadEarlyAccessTooltip": "Civitai에서 이 얼리 액세스 버전 다운로드",
+                    "downloadPaidTooltip": "Civitai에서 이 유료 버전 다운로드",
+                    "downloadNotAllowedTooltip": "이 버전은 Civitai 사이트 내에서만 사용 가능하며 다운로드할 수 없습니다",
                     "delete": "삭제",
                     "deleteTooltip": "이 로컬 버전 삭제",
                     "ignore": "무시",
                     "unignore": "무시 해제",
                     "ignoreTooltip": "이 버전의 업데이트 알림 무시",
                     "unignoreTooltip": "이 버전의 업데이트 알림 다시 받기",
-                    "viewVersionOnCivitai": "CivitAI에서 버전 보기",
+                    "viewVersionOnCivitai": "Civitai에서 버전 보기",
                     "earlyAccessTooltip": "얼리 액세스 구매 필요",
                     "resumeModelUpdates": "이 모델 업데이트 재개",
                     "ignoreModelUpdates": "이 모델 업데이트 무시",
@@ -2667,7 +2667,7 @@
                 },
                 "empty": "이 모델에는 아직 버전 기록이 없습니다.",
                 "error": "버전을 불러오지 못했습니다.",
-                "missingModelId": "이 모델에는 CivitAI 모델 ID가 없습니다.",
+                "missingModelId": "이 모델에는 Civitai 모델 ID가 없습니다.",
                 "sourceGroupInfo": "{source} 모델 그룹입니다. 라이브러리를 열어 그리드에서 모든 버전을 확인하세요.",
                 "confirm": {
                     "delete": "이 버전을 라이브러리에서 삭제하시겠습니까?"
@@ -2697,7 +2697,7 @@
             "downloadCsv": "CSV 다운로드",
             "columnModelName": "모델 이름",
             "columnError": "오류",
-            "rateLimitedNotice": "가져오기를 중단했습니다: 메타데이터 제공자의 속도 제한에 도달했습니다. 나머지 모델을 다시 시도하려면 나중에 'CivitAI에서 메타데이터 가져오기'를 다시 실행하세요.",
+            "rateLimitedNotice": "가져오기를 중단했습니다: 메타데이터 제공자의 속도 제한에 도달했습니다. 나머지 모델을 다시 시도하려면 나중에 'Civitai에서 메타데이터 가져오기'를 다시 실행하세요.",
             "providerCooldownNotice": "CivArchive가 일시적으로 속도 제한 중이라 모델 {count}개를 건너뛰었습니다. 해당 모델은 대기 상태로 남아 다음 가져오기 때 다시 시도됩니다."
         },
         "downloadBatchSummary": {
@@ -2763,14 +2763,14 @@
         "tips": {
             "title": "팁 & 요령",
             "civitai": {
-                "title": "CivitAI 통합",
-                "description": "CivitAI 계정 연결: 프로필 아바타 → 설정 → API 키 → API 키 추가를 방문한 후 LoRA Manager 설정에 붙여넣으세요.",
-                "alt": "CivitAI API 설정"
+                "title": "Civitai 통합",
+                "description": "Civitai 계정 연결: 프로필 아바타 → 설정 → API 키 → API 키 추가를 방문한 후 LoRA Manager 설정에 붙여넣으세요.",
+                "alt": "Civitai API 설정"
             },
             "download": {
                 "title": "간편 다운로드",
-                "description": "CivitAI URL을 사용하여 새로운 모델을 빠르게 다운로드하고 설치하세요.",
-                "alt": "CivitAI 다운로드"
+                "description": "Civitai URL을 사용하여 새로운 모델을 빠르게 다운로드하고 설치하세요.",
+                "alt": "Civitai 다운로드"
             },
             "recipes": {
                 "title": "레시피 저장",
@@ -2938,7 +2938,7 @@
             "title": "LoRA Manager 시작하기",
             "stepsTitle": "첫 단계",
             "steps": {
-                "configure": "모델 폴더를 구성하고 모델을 다운로드할 계획이라면 CivitAI API 키를 추가하세요.",
+                "configure": "모델 폴더를 구성하고 모델을 다운로드할 계획이라면 Civitai API 키를 추가하세요.",
                 "find": "폴더를 탐색하거나 이름, 태그, 트리거 단어로 검색하여 모델을 찾으세요.",
                 "send": "ComfyUI로 전송을 사용하거나 LoRA 구문을 호환되는 LoRA Manager 노드에 복사하세요.",
                 "refresh": "LoRA Manager 외부에서 파일을 변경한 후 새로고침을 사용하세요. 캐시가 일치하지 않을 때만 캐시를 다시 빌드하세요."
@@ -3077,13 +3077,13 @@
     },
     "extension": {
         "title": "LM Civitai Extension",
-        "headline": "CivitAI에서 LoRA Manager를 바로 사용하세요",
-        "description": "로컬 라이브러리와 다운로드 워크플로를 CivitAI 및 CivArchive에서 사용하세요.",
-        "shortDescription": "로컬 라이브러리 상태를 확인하고 CivitAI에서 모델, 레시피, 워크플로를 한 번의 클릭으로 다운로드하세요.",
+        "headline": "Civitai에서 LoRA Manager를 바로 사용하세요",
+        "description": "로컬 라이브러리와 다운로드 워크플로를 Civitai 및 CivArchive에서 사용하세요.",
+        "shortDescription": "로컬 라이브러리 상태를 확인하고 Civitai에서 모델, 레시피, 워크플로를 한 번의 클릭으로 다운로드하세요.",
         "features": {
             "libraryStatus": "로컬 라이브러리에 있는 모델과 버전을 한눈에 확인하세요.",
             "oneClickDownloads": "모델, 레시피, 워크플로, 필수 구성 요소를 한 번의 클릭으로 다운로드하세요.",
-            "downloadQueue": "CivitAI를 떠나지 않고 병렬 다운로드와 다운로드 대기열을 관리하세요."
+            "downloadQueue": "Civitai를 떠나지 않고 병렬 다운로드와 다운로드 대기열을 관리하세요."
         },
         "status": {
             "optional": "선택적 확장 기능",
@@ -3119,7 +3119,7 @@
             "submitGithubIssue": "GitHub 이슈 제출",
             "joinDiscord": "Discord 참여",
             "youtubeChannel": "YouTube 채널",
-            "civitaiProfile": "CivitAI 프로필",
+            "civitaiProfile": "Civitai 프로필",
             "supportKofi": "Ko-fi에서 지원",
             "supportPatreon": "Patreon에서 지원"
         },
@@ -3228,9 +3228,9 @@
             "checkpointReconnectFailed": "Checkpoint 다시 연결 오류: {message}",
             "checkpointRestored": "Checkpoint가 이전 연결 상태로 복원되었습니다",
             "checkpointRestoreFailed": "Checkpoint 복원 오류: {message}",
-            "checkpointDownloadUnavailable": "CivitAI 식별자가 없어 이 Checkpoint를 다운로드할 수 없습니다 - 로컬 Checkpoint로 다시 연결해 보세요",
+            "checkpointDownloadUnavailable": "Civitai 식별자가 없어 이 Checkpoint를 다운로드할 수 없습니다 - 로컬 Checkpoint로 다시 연결해 보세요",
             "missingLoraDownloadInfo": "이 LoRA의 다운로드 정보가 없습니다",
-            "hashNotFoundOnCivitai": "이 LoRA 해시는 CivitAI에서 해석할 수 없습니다 - 모델이 업데이트되었거나 해시가 유효하지 않을 수 있습니다",
+            "hashNotFoundOnCivitai": "이 LoRA 해시는 Civitai에서 해석할 수 없습니다 - 모델이 업데이트되었거나 해시가 유효하지 않을 수 있습니다",
             "downloadLoraFailed": "LoRA 다운로드 실패: {message}",
             "cannotDelete": "레시피를 삭제할 수 없습니다: 레시피 ID 누락",
             "deleteConfirmationError": "삭제 확인 표시 오류",
@@ -3312,8 +3312,8 @@
             "bulkUpdatesChecking": "선택한 {type}의 업데이트를 확인하는 중...",
             "bulkUpdatesSuccess": "선택한 {count}개의 {type}에 사용할 수 있는 업데이트가 있습니다",
             "bulkUpdatesNone": "선택한 {type}에 대한 업데이트가 없습니다",
-            "bulkUpdatesMissing": "선택한 {type}이 CivitAI 업데이트에 연결되어 있지 않습니다",
-            "bulkUpdatesPartialMissing": "CivitAI 링크가 없는 {missing}개의 {type}을 건너뛰었습니다",
+            "bulkUpdatesMissing": "선택한 {type}이 Civitai 업데이트에 연결되어 있지 않습니다",
+            "bulkUpdatesPartialMissing": "Civitai 링크가 없는 {missing}개의 {type}을 건너뛰었습니다",
             "bulkUpdatesFailed": "선택한 {type}의 업데이트 확인에 실패했습니다: {message}",
             "invalidCharactersRemoved": "파일명에서 잘못된 문자가 제거되었습니다",
             "filenameCannotBeEmpty": "파일 이름은 비어있을 수 없습니다",
@@ -3449,13 +3449,13 @@
         "contextMenu": {
             "contentRatingSet": "콘텐츠 등급이 {level}로 설정되었습니다",
             "contentRatingFailed": "콘텐츠 등급 설정 실패: {message}",
-            "relinkSuccess": "모델이 CivitAI에 성공적으로 다시 연결되었습니다",
+            "relinkSuccess": "모델이 Civitai에 성공적으로 다시 연결되었습니다",
             "relinkFailed": "오류: {message}",
             "linkHfSuccess": "모델이 모델 소스에 연결되었습니다",
             "linkHfFailed": "오류: {message}",
             "linkCivArchSuccess": "모델이 CivitArchive을 통해 성공적으로 다시 연결되었습니다",
-            "fetchMetadataFirst": "먼저 CivitAI에서 메타데이터를 가져와주세요",
-            "noCivitaiInfo": "사용 가능한 CivitAI 정보가 없습니다",
+            "fetchMetadataFirst": "먼저 Civitai에서 메타데이터를 가져와주세요",
+            "noCivitaiInfo": "사용 가능한 Civitai 정보가 없습니다",
             "missingHash": "모델 해시를 사용할 수 없습니다",
             "enrichNeedsSource": "먼저 이 모델을 모델 소스에 연결하세요 (모델 연결 → 모델 소스에 연결)",
             "enrichUnsupportedSource": "{source} 모델에서는 AI 보강을 사용할 수 없습니다"
@@ -3500,7 +3500,7 @@
             "metadataUpdateComplete": "메타데이터 업데이트 완료",
             "operationCancelled": "사용자에 의해 작업이 취소되었습니다",
             "operationCancelledPartial": "작업이 취소되었습니다. {success}개 항목이 처리되었습니다.",
-            "metadataFetchRateLimited": "속도 제한으로 메타데이터 가져오기가 중단되었습니다 — {total}개 중 {success}개 업데이트, {failed}개 실패, {skipped}개 건너뜀. 나머지를 다시 시도하려면 나중에 CivitAI에서 메타데이터를 다시 가져오세요.",
+            "metadataFetchRateLimited": "속도 제한으로 메타데이터 가져오기가 중단되었습니다 — {total}개 중 {success}개 업데이트, {failed}개 실패, {skipped}개 건너뜀. 나머지를 다시 시도하려면 나중에 Civitai에서 메타데이터를 다시 가져오세요.",
             "metadataFetchFailed": "메타데이터 가져오기 실패: {message}",
             "bulkMetadataCompleteAll": "모든 {count}개 {type}이(가) 성공적으로 새로고침되었습니다",
             "bulkMetadataCompletePartial": "{total}개 중 {success}개 {type}이(가) 새로고침되었습니다",
@@ -3551,7 +3551,7 @@
         },
         "issues": {
             "civitai_api_key": {
-                "title": "CivitAI API 키"
+                "title": "Civitai API 키"
             },
             "cache_health": {
                 "title": "모델 캐시 상태"
@@ -3607,14 +3607,14 @@
             "seconds": "초"
         },
         "civitaiExtension": {
-            "title": "CivitAI에서 LoRA Manager 사용",
+            "title": "Civitai에서 LoRA Manager 사용",
             "content": "LM Civitai Extension을 사용해 이미 보유한 모델을 확인하고 모델, 레시피, 워크플로를 한 번의 클릭으로 다운로드하세요."
         },
         "communitySupport": {
             "title": "여러분의 지원으로 LoRA Manager가 계속 성장합니다 ❤️",
-            "content": "LoRA Manager는 한 명의 개발자가 전담으로 유지하는 열정적인 프로젝트입니다. Ko-fi에서의 지원은 개발 비용을 충당하고 새로운 업데이트를 제공하는 데 도움이 되며, 감사의 의미로 LM CivitAI 확장 기능의 라이선스 키를 드립니다. 모든 기여가 실질적인 차이를 만듭니다.",
+            "content": "LoRA Manager는 한 명의 개발자가 전담으로 유지하는 열정적인 프로젝트입니다. Ko-fi에서의 지원은 개발 비용을 충당하고 새로운 업데이트를 제공하는 데 도움이 되며, 감사의 의미로 LM Civitai 확장 기능의 라이선스 키를 드립니다. 모든 기여가 실질적인 차이를 만듭니다.",
             "supportCta": "Ko-fi에서 지원하기",
-            "learnMore": "LM CivitAI 확장 기능 튜토리얼"
+            "learnMore": "LM Civitai 확장 기능 튜토리얼"
         },
         "cacheHealth": {
             "corrupted": {
@@ -3632,13 +3632,13 @@
         },
         "otherModels": {
             "title": "기타 모델 관리를 사용할 수 있습니다",
-            "content": "전용 페이지에서 VAE, Upscaler, Text Encoder, CLIP Vision, ControlNet 파일을 스캔 및 관리하고 CivitAI에서 다운로드할 수 있습니다.",
+            "content": "전용 페이지에서 VAE, Upscaler, Text Encoder, CLIP Vision, ControlNet 파일을 스캔 및 관리하고 Civitai에서 다운로드할 수 있습니다.",
             "enable": "기타 모델 활성화",
             "openSettings": "설정 열기"
         },
         "bulkFetchPrompt": {
             "title": "라이브러리에 생기를 불어넣으세요",
-            "content": "첫 스캔에서 메타데이터가 없는 모델이 {count}개 발견되었습니다. CivitAI에서 정보를 가져오면 미리보기 이미지, 설명, 트리거 단어를 얻을 수 있습니다.",
+            "content": "첫 스캔에서 메타데이터가 없는 모델이 {count}개 발견되었습니다. Civitai에서 정보를 가져오면 미리보기 이미지, 설명, 트리거 단어를 얻을 수 있습니다.",
             "fetch": "메타데이터 가져오기",
             "later": "나중에 하기"
         },
@@ -3940,7 +3940,7 @@
                 "stepReview": "검토",
                 "stepMissing": "누락된 LoRA",
                 "sourceLabel": "이미지 URL 또는 로컬 경로",
-                "sourceTip": "CivitAI 이미지 URL, 직접 이미지 URL 또는 로컬 이미지 경로. 한 줄에 하나씩 입력하세요.",
+                "sourceTip": "Civitai 이미지 URL, 직접 이미지 URL 또는 로컬 이미지 경로. 한 줄에 하나씩 입력하세요.",
                 "sourceInfoAria": "지원되는 소스",
                 "sourcePlaceholder": "https://civitai.com/images/1048293\n/path/to/recipe.png",
                 "uploadImages": "이미지 업로드",
@@ -3952,7 +3952,7 @@
                 "downloadMissingNoneTip": "다운로드 가능한 누락된 LoRA 없음",
                 "selectedToDownload": "{count}개 다운로드 선택됨",
                 "loraRootLabel": "LoRA 루트",
-                "deletedLoraTip": "CivitAI에서 삭제되어 다운로드할 수 없습니다",
+                "deletedLoraTip": "Civitai에서 삭제되어 다운로드할 수 없습니다",
                 "importOne": "레시피 가져오기",
                 "importMany": "레시피 {count}개 가져오기",
                 "importAndDownload": "가져오기 및 다운로드 ({count})",
@@ -4017,6 +4017,7 @@
             "dirRelocate": "중앙 집중식 저장 폴더 재배치",
             "helpTitle": "도움말 및 단축키",
             "keyboardShortcuts": "키보드 단축키",
+            "sectionsAria": "[TODO: Translate] Settings sections",
             "docsLinks": "문서 및 지원",
             "shortcutSearch": "검색창으로 포커스 이동",
             "shortcutBulk": "일괄 선택 전환",
@@ -4095,7 +4096,7 @@
             "saved": "메타데이터 저장됨",
             "saveFailed": "메타데이터를 저장하지 못했습니다",
             "renameFailed": "모델 파일 이름을 변경하지 못했습니다",
-            "relinked": "모델이 CivitAI에 다시 연결되었습니다",
+            "relinked": "모델이 Civitai에 다시 연결되었습니다",
             "sourceLinked": "모델 소스 URL이 연결되었습니다",
             "linkFailed": "모델 소스를 연결하지 못했습니다"
         },
@@ -4172,6 +4173,7 @@
             "baseModelChip": "베이스",
             "directFilesOnly": "직접 파일만",
             "rootFilesOnly": "루트 파일만",
+            "excludedBadge": "[TODO: Translate] Excluded",
             "listScopeEmptyTitleNoun": "[TODO: Translate] No {type} directly here",
             "listScopeEmptyBody": "[TODO: Translate] Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
             "sortShuffleGroup": "섞기",
@@ -4233,7 +4235,7 @@
             "movedNoun": "{type} {count}개가 이동되었습니다",
             "deletedNounToast": "{type} {count}개 삭제됨",
             "copyEmbeddingSyntaxLabel": "Embedding 구문 복사",
-            "noCivitaiModelId": "이 모델에는 CivitAI 모델 ID가 없습니다.",
+            "noCivitaiModelId": "이 모델에는 Civitai 모델 ID가 없습니다.",
             "typeChip": "유형",
             "autoOrganize": {
                 "scopeAll": "모든 라이브러리 모델",
@@ -4275,7 +4277,7 @@
             "movedOne": "모델이 이동되었습니다",
             "movedMany": "모델 {count}개가 이동되었습니다",
             "movePartial": "{ok}개 이동, {fail}개 실패 ({name})",
-            "noCivitaiIds": "선택한 모델에 CivitAI 모델 ID가 없습니다.",
+            "noCivitaiIds": "선택한 모델에 Civitai 모델 ID가 없습니다.",
             "partialResult": "{ok}개 업데이트, {fail}개 실패",
             "partialResultFail": "{ok}개 업데이트, {fail}개 실패{name}",
             "cancelledSummary": "{ok}개 업데이트 후 취소됨",
@@ -4303,7 +4305,7 @@
         "menu": {
             "title": "모델 작업",
             "metadataRefreshFailed": "메타데이터를 새로고침하지 못했습니다",
-            "metadataRefreshed": "CivitAI에서 메타데이터를 새로고침했습니다",
+            "metadataRefreshed": "Civitai에서 메타데이터를 새로고침했습니다",
             "standaloneShort": "독립 실행"
         },
         "detail": {
@@ -4381,14 +4383,14 @@
             "negativePromptCopied": "네거티브 프롬프트가 클립보드에 복사되었습니다.",
             "nextExample": "다음 예시",
             "nextModel": "다음 모델",
-            "noCivitaiExamples": "아직 CivitAI 예시가 없습니다.",
+            "noCivitaiExamples": "아직 Civitai 예시가 없습니다.",
             "noCustomExamples": "아직 사용자 지정 예시가 없습니다.",
             "noExamplePathHint": "예시 이미지 폴더가 설정되지 않았습니다. 로컬 예시 이미지를 사용하려면 설정에서 설정하세요.",
             "noExamplesTitle": "아직 예시가 없습니다",
             "noGenerationMeta": "이 예시에서 생성 메타데이터를 찾을 수 없습니다.",
             "noSelection": "선택된 모델이 없습니다.",
             "notes": "메모",
-            "openOnCivitai": "CivitAI에서 열기",
+            "openOnCivitai": "Civitai에서 열기",
             "openOriginal": "원본 열기",
             "openViewer": "전체 화면 뷰어 열기",
             "paramClipSkip": "CLIP 스킵",
@@ -4410,7 +4412,7 @@
             "setAsPreview": "미리보기로 설정",
             "setPreviewFailed": "미리보기 설정 실패: {message}",
             "showAllExamples": "모든 예시 표시",
-            "sourceCivitai": "CivitAI",
+            "sourceCivitai": "Civitai",
             "sourceCustom": "사용자 지정",
             "tabsLabel": "모델 정보",
             "title": "모델 세부 정보",
@@ -4421,18 +4423,18 @@
             "editMetadataModelName": "모델 이름",
             "editMetadataVersion": "버전 이름",
             "triggerRemove": "트리거 단어 제거",
-            "linkCivitaiTitle": "CivitAI / CivArchive에 연결",
+            "linkCivitaiTitle": "Civitai / CivArchive에 연결",
             "relinkModelSubmit": "모델 다시 연결",
             "linkSourceSubmit": "소스 연결",
             "linkSourceClose": "연결 대화 상자 닫기",
-            "relinkWarning": "CivitAI 메타데이터를 덮어쓰고 해시가 변경될 수 있습니다",
+            "relinkWarning": "Civitai 메타데이터를 덮어쓰고 해시가 변경될 수 있습니다",
             "linkUrlCivitaiLabel": "모델 페이지 URL",
             "linkUrlSourceLabel": "소스 URL",
             "versions": {
                 "ignoreModelFailed": "모델 무시 설정을 업데이트하지 못했습니다",
                 "ignoreVersionFailed": "버전 무시 설정을 업데이트하지 못했습니다",
                 "restored": "로컬 파일 복원됨",
-                "refreshTooltip": "CivitAI에서 버전 새로고침",
+                "refreshTooltip": "Civitai에서 버전 새로고침",
                 "empty": "이 필터와 일치하는 버전이 없습니다.",
                 "onsiteOnly": "Civitai에서만 생성 가능",
                 "downloading": "다운로드 중...",
@@ -4561,7 +4563,7 @@
             "titleRefreshMetadata": "메타데이터 새로고침 중",
             "titleUnfavoriting": "즐겨찾기에서 제거 중",
             "titleFavoriting": "즐겨찾기에 추가 중",
-            "detailCheckingUpdates": "CivitAI에서 업데이트 확인 중...",
+            "detailCheckingUpdates": "Civitai에서 업데이트 확인 중...",
             "titleCheckUpdates": "모델 업데이트 확인",
             "titleExampleImagesSync": "예시 이미지 동기화",
             "titleMetadataFetch": "메타데이터 가져오기",
@@ -4593,17 +4595,17 @@
         "fetchAll": {
             "allUpdatedShort": "메타데이터 업데이트됨",
             "allUpToDate": "모든 메타데이터가 이미 최신 상태입니다",
-            "reportScope": "CivitAI 메타데이터 새로고침",
+            "reportScope": "Civitai 메타데이터 새로고침",
             "viewReport": "보고서 보기",
             "continuesInTasks": "메타데이터 가져오기가 서버에서 계속됩니다",
-            "failed": "CivitAI에서 메타데이터를 가져오지 못했습니다",
-            "menuItem": "모든 CivitAI 메타데이터 가져오기",
+            "failed": "Civitai에서 메타데이터를 가져오지 못했습니다",
+            "menuItem": "모든 Civitai 메타데이터 가져오기",
             "cancelledInfo": "메타데이터 가져오기가 취소되었습니다 — 보고서에서 부분 결과 확인",
             "alreadyRunning": "일괄 메타데이터 가져오기가 이미 실행 중입니다",
             "rateLimitedTitle": "메타데이터 가져오기 일시 중지 — 속도 제한",
             "cancelledTitle": "메타데이터 가져오기 취소됨",
             "reportTitle": "메타데이터 가져오기 보고서",
-            "rateLimitedHint": "CivitAI 속도 제한에 도달했습니다. 남은 항목은 보류되었습니다 — 나중에 다시 시도하세요.",
+            "rateLimitedHint": "Civitai 속도 제한에 도달했습니다. 남은 항목은 보류되었습니다 — 나중에 다시 시도하세요.",
             "cancelledHint": "모든 항목이 끝나기 전에 작업이 중지되었습니다.",
             "reportCopied": "보고서가 클립보드에 복사되었습니다",
             "csvDownloadStarted": "CSV 다운로드 시작됨",
@@ -4650,7 +4652,7 @@
                 "omittedFilesNote": "가중치가 아닌 파일 제외됨: {count}",
                 "stepReviewVersion": "검토 및 버전",
                 "stepFiles": "파일",
-                "sourceSubtitle": "CivitAI, CivArchive, Hugging Face, ModelScope, OpenModelDB",
+                "sourceSubtitle": "Civitai, CivArchive, Hugging Face, ModelScope, OpenModelDB",
                 "fileCountOne": "파일 1개",
                 "fileCountMany": "파일 {count}개",
                 "weightFileOne": "파일 1개 선택됨",
@@ -4664,13 +4666,13 @@
                 "succeededCount": "{count}개 성공",
                 "failedCount": "{count}개 실패",
                 "cancelledCount": "{count}개 취소됨",
-                "buyOrUnlock": "CivitAI에서 구매 또는 잠금 해제",
+                "buyOrUnlock": "Civitai에서 구매 또는 잠금 해제",
                 "retryUnfinished": "미완료 재시도 ({count})",
                 "skippedCount": "{count}개 건너뜀",
                 "totalCount": "총 {count}개",
                 "openSource": "소스 열기"
             },
-            "unlockOnCivitai": "CivitAI에서 잠금 해제",
+            "unlockOnCivitai": "Civitai에서 잠금 해제",
             "openWizard": "모델 다운로드...",
             "batchAlreadyRunning": "다운로드 배치가 이미 실행 중입니다 — 완료된 후 다시 시도하세요.",
             "batchStoppedSummary": "다운로드 중지됨: {succeeded}개 완료, {cancelled}개 취소됨",
@@ -4698,7 +4700,7 @@
             "onlyShow": "업데이트만 표시",
             "checkAllShort": "업데이트 확인...",
             "confirmTitle": "모든 모델의 업데이트를 확인할까요?",
-            "confirmBody": "첫 확인 시 CivitAI에서 추적 중인 모든 모델을 조회합니다(많은 API 요청이 발생할 수 있음)."
+            "confirmBody": "첫 확인 시 Civitai에서 추적 중인 모든 모델을 조회합니다(많은 API 요청이 발생할 수 있음)."
         },
         "autoOrganize": {
             "title": "자동 정리...",

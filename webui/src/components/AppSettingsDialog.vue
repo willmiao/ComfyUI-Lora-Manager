@@ -2076,7 +2076,7 @@ onBeforeUnmount(() => {
           <!-- Left sidebar: nav + bottom version/update and config folder row -->
           <aside class="flex shrink-0 flex-col border-b border-line bg-[var(--lm-rail)] min-[960px]:w-[224px] min-[960px]:border-b-0 min-[960px]:border-r" data-testid="settings-sidebar">
             <nav
-              aria-label="Settings sections"
+              :aria-label="t('webui.settings.sectionsAria', {})"
               data-testid="settings-nav"
               class="flex min-w-0 flex-1 flex-row gap-1 overflow-x-auto p-2.5 min-[960px]:flex-col min-[960px]:overflow-x-visible min-[960px]:p-3.5"
             >
@@ -3165,7 +3165,7 @@ onBeforeUnmount(() => {
                   <div v-for="(row, idx) in mappingRows" :key="idx" class="flex flex-wrap items-center gap-2.5 border-b border-line px-[18px] py-2">
                     <input v-model="row.from" type="text" list="settings-base-model-datalist" :placeholder="t('webui.settings.baseModelName', {})" class="w-[210px] flex-1 min-w-[140px]" :class="inputCls" :data-testid="`settings-mapping-from-${idx}`" />
                     <span class="text-muted">→</span>
-                    <input v-model="row.to" type="text" placeholder="Folder name" class="w-[180px] flex-1 min-w-[120px]" :class="inputMonoCls" :data-testid="`settings-mapping-to-${idx}`" />
+                    <input v-model="row.to" type="text" :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {})" class="w-[180px] flex-1 min-w-[120px]" :class="inputMonoCls" :data-testid="`settings-mapping-to-${idx}`" />
                     <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-subtle hover:border-danger/40 hover:text-danger" :aria-label="t('settings.downloadRootRules.removeRule', {})" :data-testid="`settings-mapping-remove-${idx}`" @click="removeMappingRow(idx)">
                       <X :size="14" :stroke-width="1.8" />
                     </button>

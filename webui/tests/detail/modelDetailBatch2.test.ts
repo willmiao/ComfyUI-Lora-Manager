@@ -251,7 +251,7 @@ describe('ModelDetailSheet Batch 2 — workflow prompt/params/image sends', () =
 })
 
 describe('ModelDetailSheet Batch 2 — links, creator, tags, usage, base and model description', () => {
-  it('shows CivitAI (on civitai_host mirror) and external links together and creator homepage link', async () => {
+  it('shows Civitai (on civitai_host mirror) and external links together and creator homepage link', async () => {
     await mountReady(
       {
         source_url: 'https://huggingface.co/org/repo',
@@ -261,14 +261,14 @@ describe('ModelDetailSheet Batch 2 — links, creator, tags, usage, base and mod
       { civitai_host: 'civitai.red' } as Partial<AppSettings>,
     )
     expect(q('detail-source-link').getAttribute('href')).toBe('https://civitai.red/models/667004?modelVersionId=746484')
-    expect(textOf(q('detail-source-link'))).toContain('View on CivitAI')
+    expect(textOf(q('detail-source-link'))).toContain('View on Civitai')
     expect(q('detail-external-source-link').getAttribute('href')).toBe('https://huggingface.co/org/repo')
     expect(textOf(q('detail-external-source-link'))).toContain('View on Hugging Face')
     expect(q('detail-creator-link').getAttribute('href')).toBe('https://civitai.red/user/Alicient')
     expect(textOf(q('detail-creator-manual'))).toBe('Manual')
   })
 
-  it('builds version-only CivitAI link and hides remote model.description as local Model Description', () => {
+  it('builds version-only Civitai link and hides remote model.description as local Model Description', () => {
     const versionOnly = normalizeModelDetail(
       makeListModel({ civitai: { id: 999 } }),
       { civitai: { id: 999 }, model: { description: 'REMOTE MODEL DOC' } } as never,

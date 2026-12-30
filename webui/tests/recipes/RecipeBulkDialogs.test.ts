@@ -154,7 +154,7 @@ describe('useRecipeActions.openDownloadMissingForRecipes', () => {
         failed: jobs.length,
         skipped: 0,
         cancelled: 0,
-        results: jobs.map((j) => ({ key: j.key, ok: false, skipped: false, cancelled: false, error: 'Model not found on CivitAI' })),
+        results: jobs.map((j) => ({ key: j.key, ok: false, skipped: false, cancelled: false, error: 'Model not found on Civitai' })),
       }),
     )
 

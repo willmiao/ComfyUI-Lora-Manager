@@ -108,7 +108,7 @@ describe('bulk menu reuses scope-free action labels', () => {
   it('matches single-card labels for shared actions without repeating scope words', () => {
     setI18nMessagesForTests('en', withLibraryKeys())
     const byId = (id: string) => buildBulkMenuItems({ count: 5, standalone: false }).find((i) => i.id === id)!
-    expect(byId('bulk-refresh').label).toBe('Refresh CivitAI data')
+    expect(byId('bulk-refresh').label).toBe('Refresh Civitai data')
     expect(byId('bulk-check-updates').label).toBe('Check updates')
     expect(byId('bulk-rating').label).toBe('Set content rating')
     expect(byId('bulk-move').label).toBe('Move to folder')

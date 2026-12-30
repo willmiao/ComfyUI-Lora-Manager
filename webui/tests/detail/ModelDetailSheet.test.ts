@@ -286,13 +286,13 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(favorite.classList.contains('text-gold')).toBe(true)
     expect(favorite.querySelector('svg')?.getAttribute('fill')).toBe('currentColor')
 
-    // Source link targets CivitAI in a new tab.
+    // Source link targets Civitai in a new tab.
     const source = q('detail-source-link')
     expect(source.tagName).toBe('A')
     expect(source.getAttribute('href')).toBe('https://civitai.com/models/667004?modelVersionId=746484')
     expect(source.getAttribute('target')).toBe('_blank')
     expect(source.getAttribute('rel')).toBe('noopener noreferrer')
-    expect(textOf(source)).toContain('View on CivitAI')
+    expect(textOf(source)).toContain('View on Civitai')
   })
 
   it('only paints the collapse fade over Notes and About when their collapsed text overflows', async () => {
@@ -1955,7 +1955,7 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     }
   })
 
-  it('labels external source examples with their ecosystem instead of CivitAI', async () => {
+  it('labels external source examples with their ecosystem instead of Civitai', async () => {
     await mountReady({
       source_platform: 'huggingface',
       source_url: 'https://huggingface.co/org/lora',
@@ -1963,7 +1963,7 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     const thumb = qa('detail-showcase-thumb').find((el) => el.getAttribute('data-example-key') === 'civitai:1')!
     await click(thumb)
     expect(textOf(q('detail-example-meta'))).toContain('Hugging Face')
-    expect(textOf(q('detail-example-meta'))).not.toContain('CivitAI')
+    expect(textOf(q('detail-example-meta'))).not.toContain('Civitai')
     expect(q<HTMLAnchorElement>('detail-example-source').getAttribute('href')).toBe('https://huggingface.co/org/lora')
     expect(textOf(q('detail-example-source'))).toContain('Hugging Face')
     await click(q('detail-tab-examples'))

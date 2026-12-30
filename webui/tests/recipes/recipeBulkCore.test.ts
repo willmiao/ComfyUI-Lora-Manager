@@ -101,7 +101,7 @@ describe('buildBulkMenuItems recipeBulk variant', () => {
 })
 
 describe('extensionReimport bridge', () => {
-  it('parses CivitAI image URLs on supported hosts only', () => {
+  it('parses Civitai image URLs on supported hosts only', () => {
     expect(getCivitaiImageInfo('https://civitai.com/images/12345?modelId=1')).toEqual({
       imageId: 12345,
       imageUrl: 'https://civitai.com/images/12345?modelId=1',
@@ -149,7 +149,7 @@ describe('reimportRecipes orchestration', () => {
     { id: 'c2', title: 'C2', source_path: 'https://civitai.green/images/102' },
   ]
 
-  it('delegates CivitAI image recipes when extension is ready and runs native loop for the rest', async () => {
+  it('delegates Civitai image recipes when extension is ready and runs native loop for the rest', async () => {
     const probe = vi.fn().mockResolvedValue({ supported: true, licenseValid: true })
     const delegate = vi.fn().mockResolvedValue({ completed: 2, failed: 0 })
     const postReimport = vi.fn().mockResolvedValue({ success: true })

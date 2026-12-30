@@ -121,7 +121,7 @@ async function onFetch(): Promise<void> {
   <section
     v-if="visible"
     class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-border bg-sheet px-4 py-3"
-    aria-label="Fetch metadata"
+    :aria-label="t('banners.bulkFetchPrompt.fetch', {})"
     data-testid="startup-metadata-card"
   >
     <div class="flex min-w-0 items-center gap-3">

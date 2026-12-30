@@ -33,7 +33,7 @@ describe('detail API helpers', () => {
     expect(query.get('file_path')).toBe('/models/a.safetensors')
   })
 
-  it('fetches CivitAI versions and unwraps the bare array', async () => {
+  it('fetches Civitai versions and unwraps the bare array', async () => {
     const versions: CivitaiVersion[] = [{ id: 11, name: 'V1', modelId: 22 }]
     const get = vi.fn().mockResolvedValue(versions)
     const signal = new AbortController().signal
@@ -43,9 +43,9 @@ describe('detail API helpers', () => {
   })
 
   it('throws a readable error when the versions endpoint returns an error body', async () => {
-    const get = vi.fn().mockResolvedValue({ success: false, error: 'CivitAI API key missing' })
-    await expect(fetchCivitaiVersions(22, mockClient(get))).rejects.toThrow('CivitAI API key missing')
+    const get = vi.fn().mockResolvedValue({ success: false, error: 'Civitai API key missing' })
+    await expect(fetchCivitaiVersions(22, mockClient(get))).rejects.toThrow('Civitai API key missing')
     const generic = vi.fn().mockResolvedValue({ success: false })
-    await expect(fetchCivitaiVersions(22, mockClient(generic))).rejects.toThrow('Could not load CivitAI versions')
+    await expect(fetchCivitaiVersions(22, mockClient(generic))).rejects.toThrow('Could not load Civitai versions')
   })
 })

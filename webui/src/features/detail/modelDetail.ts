@@ -25,7 +25,7 @@ export function examplePlatformLabel(example: Pick<ModelDetailExample, 'source' 
   if (example.source === 'custom' || example.platform === 'custom') return 'CUSTOM'
   switch (normalizePlatformKey(example.platform)) {
     case 'civitai':
-      return 'CivitAI'
+      return 'Civitai'
     case 'huggingface':
       return 'Hugging Face'
     case 'modelscope':
@@ -43,7 +43,7 @@ export function examplePlatformLabel(example: Pick<ModelDetailExample, 'source' 
   }
 }
 
-/** Normalized generation metadata for an example image (CivitAI or embedded PNG info). */
+/** Normalized generation metadata for an example image (Civitai or embedded PNG info). */
 export interface ExampleGenerationMeta {
   prompt: string
   negativePrompt: string
@@ -71,11 +71,11 @@ export interface ModelDetailExample {
   civitaiIndex: number | null
   /** Custom example short id (`civitai.customImages[].id`). */
   customId: string | null
-  /** Original CivitAI/custom image id from `civitai.images` or `customImages`. */
+  /** Original Civitai/custom image id from `civitai.images` or `customImages`. */
   imageId?: string | number | null
   /** Displayable media: the local file wins over the remote URL. */
   url: string
-  /** Remote original URL when known (CivitAI). */
+  /** Remote original URL when known (Civitai). */
   remoteUrl: string
   /** Local server URL (`/example_images_static/...`) when the file exists on disk. */
   localUrl: string
@@ -83,7 +83,7 @@ export interface ModelDetailExample {
   localFileName: string
   /** True when the entry is a locally retained historical image missing from remote `images`. */
   archivedFromCivitai?: boolean
-  /** 450px CivitAI derivative for grid tiles; local paths stay local. */
+  /** 450px Civitai derivative for grid tiles; local paths stay local. */
   thumbUrl: string
   /** 240px derivative for filmstrip tiles; local paths stay local. */
   showcaseThumbUrl: string
@@ -204,7 +204,7 @@ function textValue(value: unknown): string {
   return ''
 }
 
-/** CivitAI / legacy `model_type` / `sub_type` spellings -> canonical subtype keys. */
+/** Civitai / legacy `model_type` / `sub_type` spellings -> canonical subtype keys. */
 const MODEL_TYPE_COMPACT_ALIASES: Record<string, string> = {
   lora: 'lora',
   locon: 'locon',
@@ -245,7 +245,7 @@ function formatDimensions(width?: number, height?: number): string {
   return width && height ? `${width}×${height}` : ''
 }
 
-/** Parse CivitAI `meta` or embedded PNG-info metadata into display strings. */
+/** Parse Civitai `meta` or embedded PNG-info metadata into display strings. */
 export function parseExampleMetadata(image: CivitaiImage | null | undefined): ExampleGenerationMeta | null {
   const raw = image?.meta
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
@@ -387,7 +387,7 @@ function makeExample(
 }
 
 /**
- * Merge regular CivitAI images and custom imports into one ordered list.
+ * Merge regular Civitai images and custom imports into one ordered list.
  * Local files under `example_images_path` win over remote URLs:
  * explicit `localFile` (or legacy `image_<index>.<ext>`) pairs with `images`, and
  * `custom_<id>.<ext>` pairs with `civitai.customImages[].id`.

@@ -297,7 +297,7 @@ describe('Settings completion and Basic/Advanced grouping', () => {
   it('search jumps to an advanced field and reveals it automatically', async () => {
     await mountDialog()
     expect(exists('settings-field-civitai_host')).toBe(false)
-    const label = String(((enCatalog as Record<string, any>).settings?.civitaiHost?.label) || 'CivitAI Host')
+    const label = String(((enCatalog as Record<string, any>).settings?.civitaiHost?.label) || 'Civitai Host')
     const search = q<HTMLInputElement>('settings-search')
     search.value = label
     search.dispatchEvent(new Event('input', { bubbles: true }))

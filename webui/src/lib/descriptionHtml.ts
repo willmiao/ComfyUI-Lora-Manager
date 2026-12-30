@@ -1,5 +1,5 @@
 /**
- * Sanitize CivitAI description HTML before rendering with v-html.
+ * Sanitize Civitai description HTML before rendering with v-html.
  * Ported from the legacy `descriptionHtml.js` allowlist so rich descriptions
  * keep basic formatting while scripts, event handlers, styles and unsafe URLs
  * are stripped.
@@ -11,7 +11,7 @@ export function sanitizeDescriptionHtml(value: unknown): string {
   if (value === null || value === undefined) return ''
   const source = String(value).trim()
   if (!source.trim()) return ''
-  // CivitAI serializes missing version/model descriptions as the literal string "null".
+  // Civitai serializes missing version/model descriptions as the literal string "null".
   if (source.toLowerCase() === 'null' || source.toLowerCase() === 'undefined') return ''
   if (typeof DOMParser === 'undefined') return ''
   const documentNode = new DOMParser().parseFromString(source, 'text/html')

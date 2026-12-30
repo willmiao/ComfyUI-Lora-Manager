@@ -441,20 +441,20 @@ describe('ModelCard — favorite, source, copy actions', () => {
     const globe = wrapper.get('[data-testid="card-open-source"]')
     expect(globe.attributes('disabled')).toBeDefined()
     expect(globe.attributes('aria-disabled')).toBe('true')
-    expect(globe.attributes('aria-label')).toBe('Not available from CivitAI')
-    expect(globe.attributes('title')).toBe('Not available from CivitAI')
+    expect(globe.attributes('aria-label')).toBe('Not available from Civitai')
+    expect(globe.attributes('title')).toBe('Not available from Civitai')
 
     await globe.trigger('click')
     expect(wrapper.emitted('open-source')).toBeUndefined()
     expect(wrapper.emitted('activate')).toBeUndefined()
   })
 
-  it('emits open-source when a CivitAI, Hugging Face or other source target exists', async () => {
+  it('emits open-source when a Civitai, Hugging Face or other source target exists', async () => {
     const civitai = mountCard()
     await civitai.wrapper.get('[data-testid="card-open-source"]').trigger('click')
     expect(civitai.wrapper.emitted('open-source')).toEqual([[civitai.model]])
     expect(civitai.wrapper.emitted('activate')).toBeUndefined()
-    expect(civitai.wrapper.get('[data-testid="card-open-source"]').attributes('title')).toBe('View on CivitAI')
+    expect(civitai.wrapper.get('[data-testid="card-open-source"]').attributes('title')).toBe('View on Civitai')
 
     const hf = mountCard({ civitai: null, hf_url: 'https://huggingface.co/example/model' })
     expect(hf.wrapper.get('[data-testid="card-open-source"]').attributes('title')).toBe('View on Hugging Face')

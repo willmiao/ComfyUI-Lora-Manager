@@ -94,7 +94,7 @@ describe('example media API helpers', () => {
     expect(JSON.parse(String(form.get('preview_source')))).toEqual({ type: 'custom', id: 'abc' })
   })
 
-  it('updates content rating for custom and CivitAI examples', async () => {
+  it('updates content rating for custom and Civitai examples', async () => {
     const post = vi.fn().mockResolvedValue({ success: true })
     const client = mockClient({ post })
     await setExampleNsfwLevel({ modelHash: 'hash', nsfwLevel: 8, source: 'custom', id: 'abc' }, client)

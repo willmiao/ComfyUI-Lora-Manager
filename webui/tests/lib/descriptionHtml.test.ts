@@ -45,7 +45,7 @@ describe('sanitizeDescriptionHtml', () => {
     expect(sanitizeDescriptionHtml(123)).toContain('123')
   })
 
-  it('treats serialized null and undefined strings from CivitAI as empty', () => {
+  it('treats serialized null and undefined strings from Civitai as empty', () => {
     expect(sanitizeDescriptionHtml('null')).toBe('')
     expect(sanitizeDescriptionHtml('  NULL ')).toBe('')
     expect(sanitizeDescriptionHtml('undefined')).toBe('')

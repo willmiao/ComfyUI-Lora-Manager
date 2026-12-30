@@ -809,7 +809,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               data-testid="dup-confirm-close"
-              aria-label="Close"
+              :aria-label="t('common.actions.close', {})"
               :disabled="cleanupBusy"
               class="grid size-8 flex-none place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
               @click="closeConfirm()"

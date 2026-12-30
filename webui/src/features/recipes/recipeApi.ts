@@ -237,7 +237,7 @@ export async function fetchCheckpointReconnectSuggestions(recipeId: string, quer
   return Array.isArray(data?.suggestions) ? data.suggestions : []
 }
 
-/** Resolve a CivitAI model version (incl. owning modelId) from a file SHA256 hash. Throws ApiError(404) when unknown. */
+/** Resolve a Civitai model version (incl. owning modelId) from a file SHA256 hash. Throws ApiError(404) when unknown. */
 export async function fetchCivitaiModelByHash(hash: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   return http.get<Record<string, unknown>>(
     `/api/lm/loras/civitai/model/hash/${encodeURIComponent(hash)}`,

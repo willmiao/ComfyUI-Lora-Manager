@@ -142,7 +142,7 @@ describe('RichVersionsPanel F02/F03', () => {
   it('renders the no-model info box and skips API when modelId is null', async () => {
     const wrapper = await mountPanel({ modelId: null })
     expect(q('rich-versions-no-model').textContent).toContain(
-      'This model is missing a CivitAI model id.',
+      'This model is missing a Civitai model id.',
     )
     expect(q('rich-versions-no-model').classList.contains('text-xs')).toBe(true)
     expect(api.fetchLoraUpdateVersionsRecord).not.toHaveBeenCalled()
@@ -555,7 +555,7 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(true)
   })
 
-  it('inline error strip shows Unlock on CivitAI, Retry and dismiss without bulky nested box', async () => {
+  it('inline error strip shows Unlock on Civitai, Retry and dismiss without bulky nested box', async () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
       versions: [makeVersion({ versionId: 101, isInLibrary: false, fileCount: 1 })],
     }))
@@ -698,7 +698,7 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(q('version-thumb-placeholder')).toBeTruthy()
   })
 
-  it('renders host-aware CivitAI icon link on every row and year + formatFileSize meta', async () => {
+  it('renders host-aware Civitai icon link on every row and year + formatFileSize meta', async () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
       versions: [
         makeVersion({

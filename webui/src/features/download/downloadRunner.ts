@@ -303,7 +303,7 @@ export async function runSequentialDownloadBatch(
         failed++
         const earlyAccess = isEarlyAccessError(error)
         const friendly = earlyAccess
-          ? 'Early Access: purchase or unlock on CivitAI before downloading.'
+          ? 'Early Access: purchase or unlock on Civitai before downloading.'
           : message
         deps.taskStore.patch(taskId, {
           status: 'error',

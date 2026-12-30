@@ -18,7 +18,7 @@ import type { DownloadJobSpec } from '@/features/download/downloadUiState'
 import { setI18nMessagesForTests, t } from '@/i18n'
 
 describe('downloadWizard pure URL & version helpers', () => {
-  it('parses CivitAI page, CivArchive and direct download URLs with fileId', () => {
+  it('parses Civitai page, CivArchive and direct download URLs with fileId', () => {
     const a = classifyAndParseDownloadUrl('https://civitai.com/models/667004?modelVersionId=746484')
     expect(a).toMatchObject({ ok: true, value: { family: 'civitai', modelId: '667004', modelVersionId: '746484' } })
     const b = classifyAndParseDownloadUrl('https://civarchive.com/models/123')

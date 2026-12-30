@@ -308,7 +308,7 @@ afterEach(() => {
 })
 
 describe('ModelDetailSheet — example metadata and local files', () => {
-  it('keeps the preview stage but hides the filmstrip in the empty gallery, with a CivitAI exit', async () => {
+  it('keeps the preview stage but hides the filmstrip in the empty gallery, with a Civitai exit', async () => {
     await mountReady(buildMetadata({ images: [], customImages: [] }))
     await click(q('detail-gallery-open'))
 
@@ -526,7 +526,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(qExists('detail-example-no-meta')).toBe(false)
   })
 
-  it('pairs local files with CivitAI and custom examples, counts them and filters the grid', async () => {
+  it('pairs local files with Civitai and custom examples, counts them and filters the grid', async () => {
     api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
     await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
 
@@ -541,7 +541,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(qa('detail-example-tile')).toHaveLength(4)
     expect(qa('detail-example-image')).toHaveLength(3)
     expect(qa('detail-example-video')).toHaveLength(1)
-    // Local files win over remote URLs for downloaded CivitAI entries and custom imports.
+    // Local files win over remote URLs for downloaded Civitai entries and custom imports.
     const localImages = qa<HTMLImageElement>('detail-example-image').map((image) => image.getAttribute('src'))
     expect(localImages).toEqual([
       `${LOCAL_BASE}/image_0.jpeg`,
@@ -611,7 +611,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
 })
 
 describe('ModelDetailSheet — set as preview', () => {
-  it('uses set-preview-from-url for a remote CivitAI example, stays on it and updates its PREVIEW state', async () => {
+  it('uses set-preview-from-url for a remote Civitai example, stays on it and updates its PREVIEW state', async () => {
     const remoteExample: CivitaiImage = {
       url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
       nsfwLevel: 8,
@@ -825,19 +825,19 @@ describe('ModelDetailSheet — set as preview', () => {
     expect(textOf(button)).toContain('Setting')
     expect(api.setPreviewFromUrl).toHaveBeenCalledTimes(1)
 
-    deferred.reject(new Error('CivitAI download failed'))
+    deferred.reject(new Error('Civitai download failed'))
     await settle()
     const retryButton = q<HTMLButtonElement>('detail-set-preview')
     expect(retryButton.disabled).toBe(false)
     expect(textOf(retryButton)).toContain('Set as preview')
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
     expect(await previewSourceTileKey()).toBe('civitai:0')
-    expect(toastMessages(toast).some((message) => message.includes('CivitAI download failed'))).toBe(true)
+    expect(toastMessages(toast).some((message) => message.includes('Civitai download failed'))).toBe(true)
   })
 })
 
 describe('ModelDetailSheet — content rating, menus and deletion', () => {
-  it('sets a CivitAI example rating from the metadata panel and updates blur state', async () => {
+  it('sets a Civitai example rating from the metadata panel and updates blur state', async () => {
     const { toast } = await mountReady(buildMetadata())
     // Select the R-rated video example from the filmstrip.
     await click(qAExampleThumb('civitai:1'))
@@ -1053,7 +1053,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     await settle()
 
     // The preview image itself remains; it simply no longer maps to an example,
-    // so all remaining CivitAI examples return to the filmstrip.
+    // so all remaining Civitai examples return to the filmstrip.
     expect(await previewSourceTileKey()).toBeNull()
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
     expect(qa('detail-example-tile')).toHaveLength(3)
@@ -1128,7 +1128,7 @@ describe('ModelDetailSheet — import examples integration', () => {
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
   })
 
-  it('shows the example_images_path banner on Examples even when CivitAI examples exist', async () => {
+  it('shows the example_images_path banner on Examples even when Civitai examples exist', async () => {
     await mountReady(buildMetadata())
     await click(q('detail-tab-examples'))
     expect(qa('detail-example-tile')).toHaveLength(3)

@@ -126,7 +126,7 @@ export function delegateReimport(
 }
 
 /**
- * Extract CivitAI image page info from a recipe `source_path`.
+ * Extract Civitai image page info from a recipe `source_path`.
  * Returns `{ imageId, imageUrl }` for `/images/<id>` URLs on civitai.com/.red/.green, else null.
  */
 export function getCivitaiImageInfo(sourcePath: string | null | undefined): { imageId: number; imageUrl: string } | null {

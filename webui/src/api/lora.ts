@@ -181,7 +181,7 @@ export async function fetchLoraDetails(
   return client.get<LoraDetailsResponse>(modelApiUrl(prefix, 'details'), { query, signal })
 }
 
-/** Full CivitAI metadata for one file; used when the cache entry needs a refresh. */
+/** Full Civitai metadata for one file; used when the cache entry needs a refresh. */
 export async function fetchLoraMetadata(
   filePath: string,
   client: HttpClient = defaultHttp,
@@ -192,7 +192,7 @@ export async function fetchLoraMetadata(
   return client.get<LoraMetadataResponse>(modelApiUrl(prefix, 'metadata'), { query, signal })
 }
 
-/** CivitAI versions for a model. The legacy endpoint returns a bare array. */
+/** Civitai versions for a model. The legacy endpoint returns a bare array. */
 export async function fetchCivitaiVersions(
   modelId: number | string,
   client: HttpClient = defaultHttp,
@@ -204,7 +204,7 @@ export async function fetchCivitaiVersions(
     { signal },
   )
   if (!Array.isArray(data)) {
-    throw new Error((data && typeof data === 'object' && data.error) || 'Could not load CivitAI versions')
+    throw new Error((data && typeof data === 'object' && data.error) || 'Could not load Civitai versions')
   }
   return data
 }
@@ -452,7 +452,7 @@ export async function saveModelMetadata(
   })
 }
 
-/** Refresh one model's CivitAI metadata by hash/path (`fetch-civitai`). */
+/** Refresh one model's Civitai metadata by hash/path (`fetch-civitai`). */
 export async function fetchModelMetadataRefresh(
   filePath: string,
   client: HttpClient = defaultHttp,
@@ -935,7 +935,7 @@ export async function stopExampleImagesSync(client: HttpClient = defaultHttp): P
   await client.post('/api/lm/stop-example-images', { body: {} })
 }
 
-/** Start CivitAI example-images download for model hashes (progress via WS / task dock). */
+/** Start Civitai example-images download for model hashes (progress via WS / task dock). */
 export async function startExampleImagesDownload(
   modelHashes: string[],
   force = false,
@@ -1030,7 +1030,7 @@ export async function relinkModelCivitai(
   if (input.source === 'civarchive') body.source = 'civarchive'
   return assertOk(
     await client.post<Record<string, unknown>>(modelApiUrl(prefix, 'relink-civitai'), { body }),
-    'Could not relink model to CivitAI',
+    'Could not relink model to Civitai',
   )
 }
 

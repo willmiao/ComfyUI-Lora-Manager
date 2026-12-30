@@ -31,7 +31,7 @@ export interface RecipeReimportDeps {
 let extensionTaskSeq = 0
 
 /**
- * Re-import recipes via the companion browser extension for CivitAI image-page
+ * Re-import recipes via the companion browser extension for Civitai image-page
  * sources (when installed & licensed), falling back to the native re-import
  * endpoint for everything else or when delegation fails. Mirrors legacy
  * `BulkManager.reimportSelectedRecipes`.

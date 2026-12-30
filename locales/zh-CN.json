@@ -99,11 +99,11 @@
         "steps": {
             "fetch": {
                 "title": "获取模型元数据",
-                "content": "点击 <strong>获取</strong> 按钮，从 CivitAI 下载模型元数据和预览图片。"
+                "content": "点击 <strong>获取</strong> 按钮，从 Civitai 下载模型元数据和预览图片。"
             },
             "download": {
                 "title": "下载新模型",
-                "content": "使用 <strong>下载</strong> 按钮，可直接通过 CivitAI URL 下载模型。"
+                "content": "使用 <strong>下载</strong> 按钮，可直接通过 Civitai URL 下载模型。"
             },
             "bulk": {
                 "title": "批量操作",
@@ -148,8 +148,8 @@
             "addToFavorites": "添加到收藏",
             "moreActions": "更多操作",
             "removeFromFavorites": "从收藏移除",
-            "viewOnCivitai": "在 CivitAI 查看",
-            "notAvailableFromCivitai": "CivitAI 上不可用",
+            "viewOnCivitai": "在 Civitai 查看",
+            "notAvailableFromCivitai": "Civitai 上不可用",
             "viewOnHuggingFace": "在 Hugging Face 查看",
             "viewOnSource": "在 {source} 查看",
             "sendToWorkflow": "发送到 ComfyUI（点击：追加，Shift+点击：替换）",
@@ -186,7 +186,7 @@
         "exampleImages": {
             "checkError": "检查示例图片时出错",
             "missingHash": "缺少模型哈希信息。",
-            "noRemoteImagesAvailable": "此模型在 CivitAI 上没有远程示例图片"
+            "noRemoteImagesAvailable": "此模型在 Civitai 上没有远程示例图片"
         },
         "badges": {
             "update": "更新",
@@ -310,7 +310,7 @@
             "sellModel": "出售模型",
             "sellModelTooltip": "允许出售模型本身或其合并版本",
             "generationServices": "生成服务",
-            "generationServicesTooltip": "允许通过 CivitAI 或其他生成服务提供模型",
+            "generationServicesTooltip": "允许通过 Civitai 或其他生成服务提供模型",
             "createMerges": "创建合并",
             "createMergesTooltip": "允许分享将此模型与其他模型合并后创建的作品",
             "mergeRelicense": "合并权限可变",
@@ -379,9 +379,9 @@
         "webuiUiMode": {
             "help": "在新界面（Beta）和经典界面之间选择。切换后会重新加载 LoRA 页面。"
         },
-        "civitaiApiKey": "CivitAI API 密钥",
-        "civitaiApiKeyPlaceholder": "请输入你的 CivitAI API 密钥",
-        "civitaiApiKeyHelp": "用于从 CivitAI 下载模型时的身份验证",
+        "civitaiApiKey": "Civitai API 密钥",
+        "civitaiApiKeyPlaceholder": "请输入你的 Civitai API 密钥",
+        "civitaiApiKeyHelp": "用于从 Civitai 下载模型时的身份验证",
         "civitaiApiKeyConfigured": "已配置",
         "civitaiApiKeyNotConfigured": "未配置",
         "civitaiApiKeySet": "设置",
@@ -392,8 +392,8 @@
         "huggingfaceApiKeyNotConfigured": "未配置",
         "huggingfaceApiKeySet": "设置",
         "civitaiHost": {
-            "label": "CivitAI 站点",
-            "help": "选择使用“在 CivitAI 中查看”时默认打开的 CivitAI 站点。",
+            "label": "Civitai 站点",
+            "help": "选择使用“在 Civitai 中查看”时默认打开的 Civitai 站点。",
             "options": {
                 "com": "civitai.com（仅 SFW）",
                 "red": "civitai.red（无限制）"
@@ -415,15 +415,15 @@
         "aria2HelpLink": "了解如何配置 aria2 下载后端",
         "unknownBaseModelRouting": {
             "label": "未知基础模型路由",
-            "help": "当 CivitAI 报告的基础模型既不是已知的 Checkpoint（SD 1.x/2.x/3.x、SDXL、Pony、Illustrious、NoobAI），也不是已知的扩散模型时，决定 Checkpoint 下载的保存位置。新的扩散架构频繁出现，因此将其路由到扩散模型通常是正确的。",
+            "help": "当 Civitai 报告的基础模型既不是已知的 Checkpoint（SD 1.x/2.x/3.x、SDXL、Pony、Illustrious、NoobAI），也不是已知的扩散模型时，决定 Checkpoint 下载的保存位置。新的扩散架构频繁出现，因此将其路由到扩散模型通常是正确的。",
             "options": {
                 "diffusionModel": "扩散模型",
                 "checkpoint": "Checkpoint"
             }
         },
         "civitaiHostBanner": {
-            "title": "已提供 CivitAI 站点偏好设置",
-            "content": "CivitAI 现在使用 civitai.com 提供 SFW 内容，使用 civitai.red 提供无限制内容。你可以在设置中更改默认打开的站点。",
+            "title": "已提供 Civitai 站点偏好设置",
+            "content": "Civitai 现在使用 civitai.com 提供 SFW 内容，使用 civitai.red 提供无限制内容。你可以在设置中更改默认打开的站点。",
             "openSettings": "打开设置"
         },
         "openSettingsFileLocation": {
@@ -646,7 +646,7 @@
         },
         "layoutSettings": {
             "groupByModel": "按模型分组",
-            "groupByModelHelp": "开启后，每个 CivitAI 模型仅显示最新版本的单张卡片，旧版本将被隐藏。",
+            "groupByModelHelp": "开启后，每个 Civitai 模型仅显示最新版本的单张卡片，旧版本将被隐藏。",
             "stickyControls": "保持操作栏可见",
             "stickyControlsHelp": "开启后，操作栏（刷新、下载等）会在滚动时与路径导航一起固定在页面顶部。",
             "displayDensity": "显示密度",
@@ -723,7 +723,7 @@
             "enableOtherModels": "其他模型管理",
             "enableOtherModelsHelp": "关闭后，不会扫描 VAE / Upscaler / Text Encoder / CLIP Vision / ControlNet 文件夹，其他模型页面保持禁用，且无法下载这些模型类型。",
             "enableWorkflows": "工作流管理",
-            "enableWorkflowsHelp": "关闭后，不会扫描工作流库文件夹，工作流页面保持禁用，且无法关联或下载 CivitAI 的 Workflow 资源。",
+            "enableWorkflowsHelp": "关闭后，不会扫描工作流库文件夹，工作流页面保持禁用，且无法关联或下载 Civitai 的 Workflow 资源。",
             "enableWildcards": "通配符资源管理",
             "enableWildcardsHelp": "关闭后，不会扫描通配符库文件夹，通配符页面会保持禁用。已有的手动通配符和已启用的资源仍可正常使用。",
             "wildcardFolder": "通配符库文件夹",
@@ -847,7 +847,7 @@
         },
         "downloadPathTemplates": {
             "title": "下载路径模板",
-            "help": "配置从 CivitAI 下载不同模型类型的文件夹结构。",
+            "help": "配置从 Civitai 下载不同模型类型的文件夹结构。",
             "availablePlaceholders": "可用占位符：",
             "templateOptions": {
                 "flatStructure": "扁平结构",
@@ -902,7 +902,7 @@
         "exampleImages": {
             "downloadLocation": "下载位置",
             "downloadLocationPlaceholder": "输入示例图片文件夹路径",
-            "downloadLocationHelp": "输入保存从 CivitAI 下载的示例图片的文件夹路径",
+            "downloadLocationHelp": "输入保存从 Civitai 下载的示例图片的文件夹路径",
             "autoDownload": "自动下载示例图片",
             "autoDownloadHelp": "自动为没有示例图片的模型下载示例图片（需设置下载位置）",
             "openMode": "打开示例图片操作",
@@ -942,7 +942,7 @@
             "help": "启用后，仅有付费更新的模型将不显示“有可用更新”徽标"
         },
         "priceTracking": {
-            "help": "CivitAI 的公开 API 不提供下载价格，因此价格从模型页面读取 —— 每个付费模型多一次请求，按下面的间隔刷新。价格只显示在你尚未拥有的版本上。",
+            "help": "Civitai 的公开 API 不提供下载价格，因此价格从模型页面读取 —— 每个付费模型多一次请求，按下面的间隔刷新。价格只显示在你尚未拥有的版本上。",
             "enabled": "显示付费版本的下载价格",
             "enabledHelp": "从模型页面读取下载价格，让付费与抢先体验版本显示所需费用，以及抢先体验的结束时间",
             "refreshHours": "价格刷新间隔（小时）",
@@ -950,7 +950,7 @@
         },
         "licenseIcons": {
             "useNewStyle": "使用新版许可协议图标",
-            "useNewStyleHelp": "以彩色指示器显示许可权限（新样式），或仅显示限制图标（经典样式）。与当前 CivitAI 设计保持一致。"
+            "useNewStyleHelp": "以彩色指示器显示许可权限（新样式），或仅显示限制图标（经典样式）。与当前 Civitai 设计保持一致。"
         },
         "misc": {
             "includeTriggerWords": "复制 LoRA 语法时包含触发词",
@@ -964,7 +964,7 @@
         },
         "metadataArchive": {
             "enableArchiveDb": "启用元数据归档数据库",
-            "enableArchiveDbHelp": "使用本地数据库访问已从 CivitAI 删除的模型元数据。",
+            "enableArchiveDbHelp": "使用本地数据库访问已从 Civitai 删除的模型元数据。",
             "status": "状态",
             "statusAvailable": "可用",
             "statusUnavailable": "不可用",
@@ -986,13 +986,13 @@
             "completed": "已完成",
             "downloadComplete": "下载成功完成",
             "enableCivarchiveApi": "启用 CivArchive API 作为元数据提供者",
-            "enableCivarchiveApiHelp": "开启后，CivArchive API 将作为模型元数据的备用来源（例如用于已从 CivitAI 删除的模型）。关闭可完全避免 CivArchive 的速率限制。",
+            "enableCivarchiveApiHelp": "开启后，CivArchive API 将作为模型元数据的备用来源（例如用于已从 Civitai 删除的模型）。关闭可完全避免 CivArchive 的速率限制。",
             "enableOpenmodeldbApi": "启用 OpenModelDB 作为元数据提供者",
-            "enableOpenmodeldbApiHelp": "开启后，当 CivitAI 没有记录时，也会在 OpenModelDB 目录（openmodeldb.info）中查询 Upscaler 元数据。目录会缓存在本地并每天刷新。",
+            "enableOpenmodeldbApiHelp": "开启后，当 Civitai 没有记录时，也会在 OpenModelDB 目录（openmodeldb.info）中查询 Upscaler 元数据。目录会缓存在本地并每天刷新。",
             "providerOrder": "元数据提供者回退顺序",
-            "providerOrderHelp": "CivitAI API 始终优先尝试。选择查找元数据时其余提供者的顺序。",
-            "providerOrderCivitaiArchiveSqlite": "CivitAI → CivArchive → Archive DB",
-            "providerOrderCivitaiSqliteArchive": "CivitAI → Archive DB → CivArchive"
+            "providerOrderHelp": "Civitai API 始终优先尝试。选择查找元数据时其余提供者的顺序。",
+            "providerOrderCivitaiArchiveSqlite": "Civitai → CivArchive → Archive DB",
+            "providerOrderCivitaiSqliteArchive": "Civitai → Archive DB → CivArchive"
         },
         "sidecarStorage": {
             "mode": "附属文件存储模式",
@@ -1114,7 +1114,7 @@
                 "rootModels": "{count} 个模型"
             },
             "fetch": {
-                "title": "从 CivitAI 获取元数据",
+                "title": "从 Civitai 获取元数据",
                 "action": "获取"
             },
             "download": {
@@ -1187,11 +1187,11 @@
             "enrichHfAgent": "AI 元数据增强"
         },
         "contextMenu": {
-            "refreshMetadata": "刷新 CivitAI 数据",
+            "refreshMetadata": "刷新 Civitai 数据",
             "checkUpdates": "检查更新",
             "editPrecision": "编辑精度",
             "linkModel": "链接模型",
-            "linkCivitai": "链接到 CivitAI",
+            "linkCivitai": "链接到 Civitai",
             "linkModelSource": "链接到模型来源",
             "copySyntax": "复制 LoRA 语法",
             "copyFilename": "复制模型文件名",
@@ -1296,7 +1296,7 @@
             "inLibraryTooltip": "该模型已存在于本地库中",
             "notInLibraryTooltip": "该模型不在你的本地库中",
             "deletedTooltip": "该 LoRA 已从来源站删除，无法下载",
-            "hashInvalidTooltip": "此 LoRA 哈希无法在 CivitAI 上解析——模型可能已更新",
+            "hashInvalidTooltip": "此 LoRA 哈希无法在 Civitai 上解析——模型可能已更新",
             "noLorasAssociated": "此配方没有关联任何 LoRA",
             "noLorasWhyToggle": "为什么没有 LoRA？",
             "noLorasImportMethod": "导入方式",
@@ -1313,7 +1313,7 @@
             },
             "noLorasReasons": {
                 "no_loras_used": "生成元数据完整，且未引用任何 LoRA。",
-                "api_meta_no_lora_resources": "来源 API 未返回此图片的 LoRA 资源数据。CivitAI 页面上显示的 LoRA 可能来自公开 API 未开放的内部数据。",
+                "api_meta_no_lora_resources": "来源 API 未返回此图片的 LoRA 资源数据。Civitai 页面上显示的 LoRA 可能来自公开 API 未开放的内部数据。",
                 "api_meta_missing": "来源 API 未返回此图片的生成元数据。",
                 "no_embedded_metadata": "图片没有内嵌生成元数据，因此无法恢复 LoRA 信息。",
                 "workflow_metadata_limited": "图片内嵌的元数据是 ComfyUI 工作流；从工作流中提取 LoRA 信息的能力有限。",
@@ -1347,11 +1347,11 @@
             "undoReconnect": "撤销",
             "undoReconnectTooltip": "恢复此条目在重新关联前的关联",
             "undoReconnectTooltipNamed": "恢复为 {name}（重新关联前的关联）",
-            "viewOnCivitai": "在 CivitAI 上查看",
+            "viewOnCivitai": "在 Civitai 上查看",
             "openLoraDetails": "在 LoRA 库中查看 {name}",
             "openCheckpointDetails": "在模型库中查看 {name}",
             "checkpointDeletedTooltip": "此 Checkpoint 已从来源删除，无法再下载 - 请使用本地模型重新关联",
-            "checkpointHashInvalidTooltip": "此 Checkpoint 的哈希无法在 CivitAI 上解析 - 模型可能已更新",
+            "checkpointHashInvalidTooltip": "此 Checkpoint 的哈希无法在 Civitai 上解析 - 模型可能已更新",
             "reconnectCheckpoint": "重新关联",
             "reconnectCheckpointTooltip": "与本地 Checkpoint 重新关联",
             "checkpointReconnectInstructions": "输入 Checkpoint 名称以重新关联：",
@@ -1395,7 +1395,7 @@
                 "downloadingLoras": "下载 LoRA...",
                 "savingRecipe": "保存配方...",
                 "startingDownload": "开始下载 LoRA {current}/{total}",
-                "deletedFromCivitai": "从 CivitAI 中删除",
+                "deletedFromCivitai": "从 Civitai 中删除",
                 "inLibrary": "在库中",
                 "notInLibrary": "不在库中",
                 "earlyAccessRequired": "此 LoRA 需要提前访问权限才能下载。",
@@ -1569,7 +1569,7 @@
         "title": "其他模型",
         "disabled": {
             "title": "其他模型管理已关闭",
-            "description": "启用后可扫描和管理 VAE、Upscaler、Text Encoder、CLIP Vision 和 ControlNet 文件，并从 CivitAI 下载。",
+            "description": "启用后可扫描和管理 VAE、Upscaler、Text Encoder、CLIP Vision 和 ControlNet 文件，并从 Civitai 下载。",
             "enableButton": "启用其他模型",
             "hint": "你可以稍后在“设置 > 库”中更改管理的模型类型。",
             "enableFailed": "启用其他模型失败",
@@ -1711,7 +1711,7 @@
             }
         },
         "relink": {
-            "success": "工作流已成功重新关联到 CivitAI",
+            "success": "工作流已成功重新关联到 Civitai",
             "civArchiveSuccess": "工作流已成功通过 CivitArchive 重新关联"
         },
         "sendToComfy": {
@@ -1737,7 +1737,7 @@
         },
         "disabled": {
             "title": "工作流管理已关闭",
-            "description": "启用后可扫描和管理 ComfyUI 工作流文件，保留其 CivitAI 元数据和预览，并将它们发送到正在运行的 ComfyUI 中。",
+            "description": "启用后可扫描和管理 ComfyUI 工作流文件，保留其 Civitai 元数据和预览，并将它们发送到正在运行的 ComfyUI 中。",
             "enableButton": "启用工作流",
             "hint": "你可以稍后在“设置 > 库”中再次关闭此功能。",
             "enableFailed": "启用工作流失败"
@@ -2067,7 +2067,7 @@
             "titleWithType": "从 URL 下载 {type}",
             "civitaiUrl": "模型 URL：",
             "placeholder": "https://civitai.com/models/...",
-            "urlHint": "每行输入一个 CivitAI、CivArchive、Hugging Face 或 ModelScope URL。支持批量下载多个 URL。",
+            "urlHint": "每行输入一个 Civitai、CivArchive、Hugging Face 或 ModelScope URL。支持批量下载多个 URL。",
             "selectHfFiles": "选择从此仓库下载的文件：",
             "selectAll": "全选",
             "fetchingRepoFiles": "正在获取仓库文件...",
@@ -2112,7 +2112,7 @@
                 "noVersions": "此模型没有可用版本",
                 "linkedFileNotFound": "未在所请求的模型版本中找到文件 {fileId}。",
                 "linkedFileNotWeightFile": "文件 {fileId} 不是可下载的模型文件。",
-                "mixedSources": "无法在同一批次中混合使用 CivitAI 和 Hugging Face / ModelScope URL。",
+                "mixedSources": "无法在同一批次中混合使用 Civitai 和 Hugging Face / ModelScope URL。",
                 "noModelFiles": "在此仓库中未找到模型文件。"
             },
             "status": {
@@ -2300,7 +2300,7 @@
             "title": "本地示例图片",
             "message": "未找到此模型的本地示例图片。可选操作：",
             "downloadOption": {
-                "title": "从 CivitAI 下载",
+                "title": "从 Civitai 下载",
                 "description": "将远程示例保存到本地，便于离线使用和更快加载"
             },
             "importOption": {
@@ -2332,7 +2332,7 @@
             "confirmAction": "保存并链接"
         },
         "relinkCivitai": {
-            "title": "重新关联到 CivitAI",
+            "title": "重新关联到 Civitai",
             "warning": "警告：",
             "warningText": "这是一个有潜在风险的操作。重新关联将：",
             "warningList": {
@@ -2341,10 +2341,10 @@
                 "unintendedConsequences": "可能有其他不可预期的后果"
             },
             "proceedText": "仅在你确定需要此操作时继续。",
-            "urlLabel": "CivitAI 模型 URL：",
+            "urlLabel": "Civitai 模型 URL：",
             "urlPlaceholder": "https://civitai.com/models/12345/model-name?modelVersionId=67890 或 https://civitai.red/models/12345/model-name?modelVersionId=67890",
             "helpText": {
-                "title": "粘贴任意 CivitAI 或 CivitArchive 模型 URL。支持格式：",
+                "title": "粘贴任意 Civitai 或 CivitArchive 模型 URL。支持格式：",
                 "format1": "https://civitai.com/models/12345",
                 "format2": "https://civitai.com/models/12345?modelVersionId=67890",
                 "format3": "https://civitai.com/models/12345/model-name?modelVersionId=67890",
@@ -2360,8 +2360,8 @@
                 "editBaseModel": "编辑基础模型",
                 "editVersionName": "编辑版本名称",
                 "editPrecision": "编辑精度",
-                "viewOnCivitai": "在 CivitAI 查看",
-                "viewOnCivitaiText": "在 CivitAI 查看",
+                "viewOnCivitai": "在 Civitai 查看",
+                "viewOnCivitaiText": "在 Civitai 查看",
                 "viewOnHuggingFace": "在 Hugging Face 查看",
                 "viewOnHuggingFaceText": "在 Hugging Face 查看",
                 "viewCreatorProfile": "查看创作者主页",
@@ -2548,7 +2548,7 @@
             },
             "license": {
                 "noImageSell": "禁止出售生成的图片",
-                "noRentCivit": "禁止在 CivitAI 上生成",
+                "noRentCivit": "禁止在 Civitai 上生成",
                 "noRent": "禁止生成服务",
                 "noSell": "禁止出售模型",
                 "creditRequired": "需要创作者署名",
@@ -2620,7 +2620,7 @@
                     "newer": "较新的版本",
                     "newerTooltip": "此版本比你本地的最新版本更新",
                     "earlyAccess": "抢先体验",
-                    "earlyAccessTooltip": "此版本当前需要 CivitAI 抢先体验权限",
+                    "earlyAccessTooltip": "此版本当前需要 Civitai 抢先体验权限",
                     "paid": "付费",
                     "paidTooltip": "此版本需要付费后才能下载",
                     "priceSaleTooltip": "促销中，原价 {list} Buzz",
@@ -2630,23 +2630,23 @@
                     "ignored": "已忽略",
                     "ignoredTooltip": "此版本已关闭更新通知",
                     "onSiteOnly": "仅站内生成",
-                    "onSiteOnlyTooltip": "此版本仅在 CivitAI 站内可用，无法下载",
+                    "onSiteOnlyTooltip": "此版本仅在 Civitai 站内可用，无法下载",
                     "earlyAccessTooltipUntil": "抢先体验至 {date}，之后可免费下载"
                 },
                 "actions": {
                     "download": "下载",
                     "downloadTooltip": "下载此版本",
                     "downloadChooseFilesTooltip": "选择要下载的文件",
-                    "downloadEarlyAccessTooltip": "从 CivitAI 下载此抢先体验版本",
-                    "downloadPaidTooltip": "从 CivitAI 下载此付费版本",
-                    "downloadNotAllowedTooltip": "此版本仅在 CivitAI 站内可用，无法下载",
+                    "downloadEarlyAccessTooltip": "从 Civitai 下载此抢先体验版本",
+                    "downloadPaidTooltip": "从 Civitai 下载此付费版本",
+                    "downloadNotAllowedTooltip": "此版本仅在 Civitai 站内可用，无法下载",
                     "delete": "删除",
                     "deleteTooltip": "删除此本地版本",
                     "ignore": "忽略",
                     "unignore": "取消忽略",
                     "ignoreTooltip": "忽略此版本的更新通知",
                     "unignoreTooltip": "恢复此版本的更新通知",
-                    "viewVersionOnCivitai": "在 CivitAI 上查看版本",
+                    "viewVersionOnCivitai": "在 Civitai 上查看版本",
                     "earlyAccessTooltip": "需要购买抢先体验",
                     "resumeModelUpdates": "继续跟踪该模型的更新",
                     "ignoreModelUpdates": "忽略该模型的更新",
@@ -2667,7 +2667,7 @@
                 },
                 "empty": "该模型还没有版本历史。",
                 "error": "加载版本失败。",
-                "missingModelId": "该模型缺少 CivitAI 模型 ID。",
+                "missingModelId": "该模型缺少 Civitai 模型 ID。",
                 "sourceGroupInfo": "这是一个 {source} 模型组。打开库页面即可在网格中查看所有版本。",
                 "confirm": {
                     "delete": "从库中删除此版本？"
@@ -2697,7 +2697,7 @@
             "downloadCsv": "下载 CSV",
             "columnModelName": "模型名称",
             "columnError": "错误",
-            "rateLimitedNotice": "获取已中止：已达到元数据提供方的速率限制。请稍后重新执行“从 CivitAI 获取元数据”，以重试剩余的模型。",
+            "rateLimitedNotice": "获取已中止：已达到元数据提供方的速率限制。请稍后重新执行“从 Civitai 获取元数据”，以重试剩余的模型。",
             "providerCooldownNotice": "因 CivArchive 暂时受到速率限制，已跳过 {count} 个模型。它们仍会保留，下次获取时会重试。"
         },
         "downloadBatchSummary": {
@@ -2763,14 +2763,14 @@
         "tips": {
             "title": "技巧与提示",
             "civitai": {
-                "title": "CivitAI 集成",
-                "description": "连接你的 CivitAI 账号：访问头像 → 设置 → API 密钥 → 添加密钥，然后粘贴到 LoRA 管理器设置中。",
-                "alt": "CivitAI API 设置"
+                "title": "Civitai 集成",
+                "description": "连接你的 Civitai 账号：访问头像 → 设置 → API 密钥 → 添加密钥，然后粘贴到 LoRA 管理器设置中。",
+                "alt": "Civitai API 设置"
             },
             "download": {
                 "title": "便捷下载",
-                "description": "使用 CivitAI URL 快速下载和安装新模型。",
-                "alt": "CivitAI 下载"
+                "description": "使用 Civitai URL 快速下载和安装新模型。",
+                "alt": "Civitai 下载"
             },
             "recipes": {
                 "title": "保存配方",
@@ -2938,7 +2938,7 @@
             "title": "LoRA 管理器新手入门",
             "stepsTitle": "第一步",
             "steps": {
-                "configure": "配置你的模型文件夹；如果计划下载模型，请添加 CivitAI API 密钥。",
+                "configure": "配置你的模型文件夹；如果计划下载模型，请添加 Civitai API 密钥。",
                 "find": "通过浏览文件夹或搜索名称、标签和触发词来查找模型。",
                 "send": "使用“发送到 ComfyUI”，或将 LoRA 语法复制到兼容的 LoRA Manager 节点。",
                 "refresh": "在 LoRA Manager 之外更改文件后使用“刷新”；仅在缓存不一致时重建缓存。"
@@ -3077,13 +3077,13 @@
     },
     "extension": {
         "title": "LM Civitai Extension",
-        "headline": "在 CivitAI 上直接使用 LoRA Manager",
-        "description": "将你的本地模型库和下载工作流带到 CivitAI 与 CivArchive。",
-        "shortDescription": "查看本地模型库状态，并从 CivitAI 一键下载模型、配方和工作流。",
+        "headline": "在 Civitai 上直接使用 LoRA Manager",
+        "description": "将你的本地模型库和下载工作流带到 Civitai 与 CivArchive。",
+        "shortDescription": "查看本地模型库状态，并从 Civitai 一键下载模型、配方和工作流。",
         "features": {
             "libraryStatus": "一目了然地查看本地模型库中已有哪些模型和版本。",
             "oneClickDownloads": "一键下载模型、配方、工作流和必需组件。",
-            "downloadQueue": "无需离开 CivitAI 即可管理并行下载和下载队列。"
+            "downloadQueue": "无需离开 Civitai 即可管理并行下载和下载队列。"
         },
         "status": {
             "optional": "可选扩展",
@@ -3119,7 +3119,7 @@
             "submitGithubIssue": "提交 GitHub 问题",
             "joinDiscord": "加入 Discord",
             "youtubeChannel": "YouTube 频道",
-            "civitaiProfile": "CivitAI 个人资料",
+            "civitaiProfile": "Civitai 个人资料",
             "supportKofi": "支持 Ko-fi",
             "supportPatreon": "支持 Patreon"
         },
@@ -3228,9 +3228,9 @@
             "checkpointReconnectFailed": "Checkpoint 重新连接出错：{message}",
             "checkpointRestored": "Checkpoint 已恢复为重新关联前的关联",
             "checkpointRestoreFailed": "Checkpoint 恢复出错：{message}",
-            "checkpointDownloadUnavailable": "缺少 CivitAI 标识，无法下载此 Checkpoint - 请尝试使用本地 Checkpoint 重新关联",
+            "checkpointDownloadUnavailable": "缺少 Civitai 标识，无法下载此 Checkpoint - 请尝试使用本地 Checkpoint 重新关联",
             "missingLoraDownloadInfo": "缺少此 LoRA 的下载信息",
-            "hashNotFoundOnCivitai": "此 LoRA 哈希无法在 CivitAI 上解析——模型可能已更新或哈希无效",
+            "hashNotFoundOnCivitai": "此 LoRA 哈希无法在 Civitai 上解析——模型可能已更新或哈希无效",
             "downloadLoraFailed": "下载 LoRA 失败：{message}",
             "cannotDelete": "无法删除配方：缺少配方 ID",
             "deleteConfirmationError": "显示删除确认出错",
@@ -3312,8 +3312,8 @@
             "bulkUpdatesChecking": "正在检查所选 {type} 的更新...",
             "bulkUpdatesSuccess": "{count} 个所选 {type} 有可用更新",
             "bulkUpdatesNone": "所选 {type} 未发现更新",
-            "bulkUpdatesMissing": "所选 {type} 未关联 CivitAI 更新",
-            "bulkUpdatesPartialMissing": "已跳过 {missing} 个未关联 CivitAI 的所选 {type}",
+            "bulkUpdatesMissing": "所选 {type} 未关联 Civitai 更新",
+            "bulkUpdatesPartialMissing": "已跳过 {missing} 个未关联 Civitai 的所选 {type}",
             "bulkUpdatesFailed": "检查所选 {type} 的更新失败：{message}",
             "invalidCharactersRemoved": "文件名中的无效字符已移除",
             "filenameCannotBeEmpty": "文件名不能为空",
@@ -3449,13 +3449,13 @@
         "contextMenu": {
             "contentRatingSet": "内容评级已设置为 {level}",
             "contentRatingFailed": "设置内容评级失败：{message}",
-            "relinkSuccess": "模型已成功重新关联到 CivitAI",
+            "relinkSuccess": "模型已成功重新关联到 Civitai",
             "relinkFailed": "错误：{message}",
             "linkHfSuccess": "模型已成功关联到其模型来源",
             "linkHfFailed": "错误：{message}",
             "linkCivArchSuccess": "模型已成功通过 CivitArchive 重新关联",
-            "fetchMetadataFirst": "请先从 CivitAI 获取元数据",
-            "noCivitaiInfo": "无 CivitAI 信息",
+            "fetchMetadataFirst": "请先从 Civitai 获取元数据",
+            "noCivitaiInfo": "无 Civitai 信息",
             "missingHash": "模型哈希不可用",
             "enrichNeedsSource": "请先将此模型链接到模型来源（链接模型 → 链接到模型来源）",
             "enrichUnsupportedSource": "{source} 模型不支持 AI 增强"
@@ -3500,7 +3500,7 @@
             "metadataUpdateComplete": "元数据更新完成",
             "operationCancelled": "操作已由用户取消",
             "operationCancelledPartial": "操作已取消。已处理 {success} 个项目。",
-            "metadataFetchRateLimited": "因速率限制，元数据获取已中止——已更新 {total} 个中的 {success} 个，失败 {failed} 个，跳过 {skipped} 个。请稍后重新从 CivitAI 获取元数据，以重试其余模型。",
+            "metadataFetchRateLimited": "因速率限制，元数据获取已中止——已更新 {total} 个中的 {success} 个，失败 {failed} 个，跳过 {skipped} 个。请稍后重新从 Civitai 获取元数据，以重试其余模型。",
             "metadataFetchFailed": "获取元数据失败：{message}",
             "bulkMetadataCompleteAll": "全部 {count} 个 {type} 元数据刷新成功",
             "bulkMetadataCompletePartial": "已刷新 {success}/{total} 个 {type} 元数据",
@@ -3551,7 +3551,7 @@
         },
         "issues": {
             "civitai_api_key": {
-                "title": "CivitAI API 密钥"
+                "title": "Civitai API 密钥"
             },
             "cache_health": {
                 "title": "模型缓存健康状态"
@@ -3607,7 +3607,7 @@
             "seconds": "秒后刷新"
         },
         "civitaiExtension": {
-            "title": "在 CivitAI 上使用 LoRA Manager",
+            "title": "在 Civitai 上使用 LoRA Manager",
             "content": "使用 LM Civitai Extension 查看你已拥有的模型，并一键下载模型、配方和工作流。"
         },
         "communitySupport": {
@@ -3632,13 +3632,13 @@
         },
         "otherModels": {
             "title": "其他模型管理现已可用",
-            "content": "在一个专属页面中扫描和管理 VAE、Upscaler、Text Encoder、CLIP Vision 和 ControlNet 文件，并从 CivitAI 下载。",
+            "content": "在一个专属页面中扫描和管理 VAE、Upscaler、Text Encoder、CLIP Vision 和 ControlNet 文件，并从 Civitai 下载。",
             "enable": "启用其他模型",
             "openSettings": "打开设置"
         },
         "bulkFetchPrompt": {
             "title": "让你的模型库焕发生机",
-            "content": "首次扫描发现 {count} 个模型缺少元数据。从 CivitAI 获取这些模型的信息，即可获得预览图片、描述和触发词。",
+            "content": "首次扫描发现 {count} 个模型缺少元数据。从 Civitai 获取这些模型的信息，即可获得预览图片、描述和触发词。",
             "fetch": "获取元数据",
             "later": "以后再说"
         },
@@ -3940,7 +3940,7 @@
                 "stepReview": "查看",
                 "stepMissing": "缺失的 LoRA",
                 "sourceLabel": "图片 URL 或本地路径",
-                "sourceTip": "CivitAI 图片 URL、直接图片 URL 或本地图片路径。每行一个。",
+                "sourceTip": "Civitai 图片 URL、直接图片 URL 或本地图片路径。每行一个。",
                 "sourceInfoAria": "支持的来源",
                 "sourcePlaceholder": "https://civitai.com/images/1048293\n/path/to/recipe.png",
                 "uploadImages": "上传图片",
@@ -3952,7 +3952,7 @@
                 "downloadMissingNoneTip": "没有可下载的缺失 LoRA",
                 "selectedToDownload": "已选择 {count} 个待下载",
                 "loraRootLabel": "LoRA 根目录",
-                "deletedLoraTip": "已从 CivitAI 删除，无法下载",
+                "deletedLoraTip": "已从 Civitai 删除，无法下载",
                 "importOne": "导入配方",
                 "importMany": "导入 {count} 个配方",
                 "importAndDownload": "导入并下载（{count}）",
@@ -4017,6 +4017,7 @@
             "dirRelocate": "重定位集中存储文件夹",
             "helpTitle": "帮助与快捷键",
             "keyboardShortcuts": "键盘快捷键",
+            "sectionsAria": "[TODO: Translate] Settings sections",
             "docsLinks": "文档与支持",
             "shortcutSearch": "聚焦搜索框",
             "shortcutBulk": "切换批量选择",
@@ -4095,7 +4096,7 @@
             "saved": "元数据已保存",
             "saveFailed": "无法保存元数据",
             "renameFailed": "无法重命名模型文件",
-            "relinked": "模型已重新关联到 CivitAI",
+            "relinked": "模型已重新关联到 Civitai",
             "sourceLinked": "模型来源 URL 已链接",
             "linkFailed": "无法链接模型来源"
         },
@@ -4172,6 +4173,7 @@
             "baseModelChip": "基础模型",
             "directFilesOnly": "仅直接文件",
             "rootFilesOnly": "仅根目录文件",
+            "excludedBadge": "[TODO: Translate] Excluded",
             "listScopeEmptyTitleNoun": "[TODO: Translate] No {type} directly here",
             "listScopeEmptyBody": "[TODO: Translate] Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
             "sortShuffleGroup": "随机",
@@ -4233,7 +4235,7 @@
             "movedNoun": "已移动 {count} 个{type}",
             "deletedNounToast": "已删除 {count} 个{type}",
             "copyEmbeddingSyntaxLabel": "复制 Embedding 语法",
-            "noCivitaiModelId": "此模型没有 CivitAI 模型 ID。",
+            "noCivitaiModelId": "此模型没有 Civitai 模型 ID。",
             "typeChip": "类型",
             "autoOrganize": {
                 "scopeAll": "模型库中的所有模型",
@@ -4275,7 +4277,7 @@
             "movedOne": "模型已移动",
             "movedMany": "已移动 {count} 个模型",
             "movePartial": "已移动 {ok} 个，失败 {fail} 个（{name}）",
-            "noCivitaiIds": "所选模型没有 CivitAI 模型 ID。",
+            "noCivitaiIds": "所选模型没有 Civitai 模型 ID。",
             "partialResult": "已更新 {ok} 个，失败 {fail} 个",
             "partialResultFail": "已更新 {ok} 个，失败 {fail} 个{name}",
             "cancelledSummary": "已更新 {ok} 个后取消",
@@ -4303,7 +4305,7 @@
         "menu": {
             "title": "模型操作",
             "metadataRefreshFailed": "无法刷新元数据",
-            "metadataRefreshed": "已从 CivitAI 刷新元数据",
+            "metadataRefreshed": "已从 Civitai 刷新元数据",
             "standaloneShort": "独立模式"
         },
         "detail": {
@@ -4381,14 +4383,14 @@
             "negativePromptCopied": "负面提示词已复制到剪贴板。",
             "nextExample": "下一个示例",
             "nextModel": "下一个模型",
-            "noCivitaiExamples": "还没有 CivitAI 示例。",
+            "noCivitaiExamples": "还没有 Civitai 示例。",
             "noCustomExamples": "还没有自定义示例。",
             "noExamplePathHint": "未设置示例图片文件夹。请在设置中设置一个，以使用本地示例图片。",
             "noExamplesTitle": "还没有示例",
             "noGenerationMeta": "此示例没有找到生成元数据。",
             "noSelection": "未选择模型。",
             "notes": "备注",
-            "openOnCivitai": "在 CivitAI 中打开",
+            "openOnCivitai": "在 Civitai 中打开",
             "openOriginal": "打开原图",
             "openViewer": "打开全屏查看器",
             "paramClipSkip": "Clip Skip",
@@ -4410,7 +4412,7 @@
             "setAsPreview": "设为预览",
             "setPreviewFailed": "设置预览失败：{message}",
             "showAllExamples": "显示所有示例",
-            "sourceCivitai": "CivitAI",
+            "sourceCivitai": "Civitai",
             "sourceCustom": "自定义",
             "tabsLabel": "模型信息",
             "title": "模型详情",
@@ -4421,20 +4423,20 @@
             "editMetadataModelName": "模型名称",
             "editMetadataVersion": "版本名称",
             "triggerRemove": "移除触发词",
-            "linkCivitaiTitle": "链接到 CivitAI / CivArchive",
+            "linkCivitaiTitle": "链接到 Civitai / CivArchive",
             "relinkModelSubmit": "重新关联模型",
             "linkSourceSubmit": "链接来源",
             "linkSourceClose": "关闭链接对话框",
-            "relinkWarning": "会覆盖 CivitAI 元数据，并可能更改哈希",
+            "relinkWarning": "会覆盖 Civitai 元数据，并可能更改哈希",
             "linkUrlCivitaiLabel": "模型页面 URL",
             "linkUrlSourceLabel": "来源 URL",
             "versions": {
                 "ignoreModelFailed": "无法更新模型忽略设置",
                 "ignoreVersionFailed": "无法更新版本忽略设置",
                 "restored": "已恢复本地文件",
-                "refreshTooltip": "从 CivitAI 刷新版本",
+                "refreshTooltip": "从 Civitai 刷新版本",
                 "empty": "没有符合此筛选的版本。",
-                "onsiteOnly": "仅在 CivitAI 上生成",
+                "onsiteOnly": "仅在 Civitai 上生成",
                 "downloading": "正在下载...",
                 "exitSelection": "退出选择",
                 "selectVersions": "选择版本",
@@ -4561,7 +4563,7 @@
             "titleRefreshMetadata": "正在刷新元数据",
             "titleUnfavoriting": "正在取消收藏",
             "titleFavoriting": "正在添加到收藏",
-            "detailCheckingUpdates": "正在向 CivitAI 检查更新...",
+            "detailCheckingUpdates": "正在向 Civitai 检查更新...",
             "titleCheckUpdates": "检查模型更新",
             "titleExampleImagesSync": "示例图片同步",
             "titleMetadataFetch": "元数据获取",
@@ -4593,17 +4595,17 @@
         "fetchAll": {
             "allUpdatedShort": "元数据已更新",
             "allUpToDate": "所有元数据均为最新",
-            "reportScope": "CivitAI 元数据刷新",
+            "reportScope": "Civitai 元数据刷新",
             "viewReport": "查看报告",
             "continuesInTasks": "元数据获取将在服务器上继续",
-            "failed": "无法从 CivitAI 获取元数据",
-            "menuItem": "获取所有 CivitAI 元数据",
+            "failed": "无法从 Civitai 获取元数据",
+            "menuItem": "获取所有 Civitai 元数据",
             "cancelledInfo": "元数据获取已取消 —— 报告中包含部分结果",
             "alreadyRunning": "批量元数据获取已在运行",
             "rateLimitedTitle": "元数据获取已暂停 —— 触发速率限制",
             "cancelledTitle": "元数据获取已取消",
             "reportTitle": "元数据获取报告",
-            "rateLimitedHint": "已达到 CivitAI 速率限制。剩余条目已延后处理 —— 请稍后重试。",
+            "rateLimitedHint": "已达到 Civitai 速率限制。剩余条目已延后处理 —— 请稍后重试。",
             "cancelledHint": "操作在所有条目完成前已停止。",
             "reportCopied": "报告已复制到剪贴板",
             "csvDownloadStarted": "CSV 下载已开始",
@@ -4650,7 +4652,7 @@
                 "omittedFilesNote": "已省略非权重文件：{count} 个",
                 "stepReviewVersion": "查看与版本",
                 "stepFiles": "文件",
-                "sourceSubtitle": "CivitAI、CivArchive、Hugging Face、ModelScope、OpenModelDB",
+                "sourceSubtitle": "Civitai、CivArchive、Hugging Face、ModelScope、OpenModelDB",
                 "fileCountOne": "1 个文件",
                 "fileCountMany": "{count} 个文件",
                 "weightFileOne": "已选择 1 个文件",
@@ -4664,13 +4666,13 @@
                 "succeededCount": "成功 {count} 个",
                 "failedCount": "失败 {count} 个",
                 "cancelledCount": "已取消 {count} 个",
-                "buyOrUnlock": "在 CivitAI 上购买或解锁",
+                "buyOrUnlock": "在 Civitai 上购买或解锁",
                 "retryUnfinished": "重试未完成项（{count}）",
                 "skippedCount": "跳过 {count} 个",
                 "totalCount": "共 {count} 个",
                 "openSource": "打开来源"
             },
-            "unlockOnCivitai": "在 CivitAI 上解锁",
+            "unlockOnCivitai": "在 Civitai 上解锁",
             "openWizard": "下载模型...",
             "batchAlreadyRunning": "已有下载批次正在运行 —— 请等待其完成后重试。",
             "batchStoppedSummary": "下载已停止：已完成 {succeeded} 个，已取消 {cancelled} 个",
@@ -4698,7 +4700,7 @@
             "onlyShow": "仅显示更新",
             "checkAllShort": "检查更新...",
             "confirmTitle": "检查所有模型的更新？",
-            "confirmBody": "首次检查会查询 CivitAI 上所有已跟踪的模型（可能会发起大量 API 请求）。"
+            "confirmBody": "首次检查会查询 Civitai 上所有已跟踪的模型（可能会发起大量 API 请求）。"
         },
         "autoOrganize": {
             "title": "自动整理...",

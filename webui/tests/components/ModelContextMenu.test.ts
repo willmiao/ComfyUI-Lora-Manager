@@ -75,7 +75,7 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     byTestId('card-menu-link-model')!.click()
     await w.vm.$nextTick()
     await w.vm.$nextTick()
-    expect(byTestId('card-menu-open-source')?.textContent).toContain('View on CivitAI')
+    expect(byTestId('card-menu-open-source')?.textContent).toContain('View on Civitai')
   })
 
   it('reflects favorite state and omits copy file info when hash is missing', async () => {

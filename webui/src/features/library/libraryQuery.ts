@@ -25,7 +25,7 @@ export interface LibraryFilters {
   /** Recipe library: LoRA availability facets and embedded-workflow flag. */
   loraAvail?: string[]
   hasWorkflow?: boolean
-  /** View Local Versions (VLM) mode: CivitAI modelId to list all local versions of. */
+  /** View Local Versions (VLM) mode: Civitai modelId to list all local versions of. */
   vlmModelId: string
   vlmBaseModel: string
   vlmLabel: string

@@ -41,7 +41,7 @@ describe('downloadPlan fan-out jobs', () => {
     expect(jobs[1]!.earlyAccessUrl).toContain('modelVersionId=102')
   })
 
-  it('builds CivitAI page and early-access links on the configured host', () => {
+  it('builds Civitai page and early-access links on the configured host', () => {
     const jobs = buildReviewDownloadJobs([item({ selectedVersionId: 101, selectedFileIds: [1] })], dest, 'civitai.red')
     expect(jobs).toHaveLength(1)
     expect(jobs[0]!.sourceUrl).toBe('https://civitai.red/models/42?modelVersionId=101')

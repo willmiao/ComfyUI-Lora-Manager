@@ -374,7 +374,7 @@ describe('DownloadWizard', () => {
     })
   })
 
-  it('resolves direct CivitAI download URLs via version endpoint', async () => {
+  it('resolves direct Civitai download URLs via version endpoint', async () => {
     vi.mocked(fetchCivitaiVersionById).mockResolvedValue({
       ...singleFileVersion,
       id: 777,
@@ -431,12 +431,12 @@ describe('DownloadWizard', () => {
   })
 
   it('closes on Escape while open and shows error state when version loading fails', async () => {
-    vi.mocked(fetchCivitaiVersionsWithSource).mockRejectedValue(new Error('CivitAI unavailable'))
+    vi.mocked(fetchCivitaiVersionsWithSource).mockRejectedValue(new Error('Civitai unavailable'))
     await mountOpenWizard('https://civitai.com/models/42')
     clickTestId('dl-next')
     await settle()
 
-    expect(q('dl-review-error').textContent).toContain('CivitAI unavailable')
+    expect(q('dl-review-error').textContent).toContain('Civitai unavailable')
     expect(q<HTMLButtonElement>('dl-next').disabled).toBe(true)
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

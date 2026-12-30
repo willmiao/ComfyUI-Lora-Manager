@@ -137,7 +137,7 @@ describe('Batch 0 + Batch 1A native Settings fields', () => {
     expect(q<HTMLButtonElement>('app-settings-apply').disabled).toBe(true)
   })
 
-  it('edits CivitAI host and aria2 download backend fields and saves only real keys', async () => {
+  it('edits Civitai host and aria2 download backend fields and saves only real keys', async () => {
     await mountDialog({ civitai_host: 'civitai.com', download_backend: 'python' })
     expect(exists('settings-field-aria2c_path')).toBe(false)
 

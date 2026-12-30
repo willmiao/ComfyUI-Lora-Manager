@@ -91,13 +91,13 @@ describe('LinkSourceDialog', () => {
     const dialog = q('link-source-dialog')
     expect(dialog.getAttribute('role')).toBe('dialog')
     expect(dialog.getAttribute('aria-modal')).toBe('true')
-    expect(dialog.textContent).toContain('Link to CivitAI / CivArchive')
+    expect(dialog.textContent).toContain('Link to Civitai / CivArchive')
     expect(dialog.textContent).not.toContain('CIVITAI / CIVARCHIVE')
     // Target model name appears once as a single subtitle line.
     expect(dialog.textContent?.split('Test Model')).toHaveLength(2)
     expect(exists('link-relink-warning')).toBe(true)
     const warning = q('link-relink-warning')
-    expect(warning.textContent).toContain('Overwrites CivitAI metadata')
+    expect(warning.textContent).toContain('Overwrites Civitai metadata')
     expect(warning.textContent).toContain('trigger words and tags')
     expect(warning.textContent).not.toContain('potentially destructive')
     expect(warning.textContent).not.toContain('unintended consequences')
@@ -156,7 +156,7 @@ describe('LinkSourceDialog', () => {
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('emits parsed CivitAI result (with modelVersionId) and does not self-close', async () => {
+  it('emits parsed Civitai result (with modelVersionId) and does not self-close', async () => {
     const wrapper = mountDialog()
     await settle()
     await typeUrl('https://civitai.com/models/12345?modelVersionId=678')
@@ -206,7 +206,7 @@ describe('LinkSourceDialog', () => {
     expect(q('link-source-parsed').textContent?.trim()).toBe('Parsed · model_id 99')
     expect(q('link-source-parsed').querySelector('svg.lucide-check')).not.toBeNull()
     expect(exists('link-source-error')).toBe(false)
-    expect(q('link-source-detected-platform').textContent?.trim()).toBe('CivitAI')
+    expect(q('link-source-detected-platform').textContent?.trim()).toBe('Civitai')
 
     await wrapper.setProps({ mode: 'source' })
     await settle()

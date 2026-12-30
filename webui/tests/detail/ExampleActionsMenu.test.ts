@@ -191,7 +191,7 @@ describe('ExampleActionsMenu — actions view', () => {
     expect(q('example-menu-delete').querySelector('svg')).not.toBeNull()
     expect(wrapper.emitted('close')).toBeUndefined()
 
-    // CivitAI examples never offer deletion.
+    // Civitai examples never offer deletion.
     await wrapper.setProps({ example: makeCivitaiExample() })
     await settle()
     expect(qExists('example-menu-delete')).toBe(false)

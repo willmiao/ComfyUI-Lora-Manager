@@ -4,7 +4,7 @@ import { civitaiThumbnailUrl } from '@/lib/media'
 const base = 'https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/2af1b2a9-2b70-4cbf-8a92-d31178d15aff'
 
 describe('civitaiThumbnailUrl', () => {
-  it('swaps original=true for a width derivative on the CivitAI CDN', () => {
+  it('swaps original=true for a width derivative on the Civitai CDN', () => {
     expect(civitaiThumbnailUrl(`${base}/original=true/135097163.jpeg`)).toBe(
       `${base}/width=450/135097163.jpeg`,
     )
@@ -13,7 +13,7 @@ describe('civitaiThumbnailUrl', () => {
     )
   })
 
-  it('leaves transformed CivitAI URLs, other hosts and empty input unchanged', () => {
+  it('leaves transformed Civitai URLs, other hosts and empty input unchanged', () => {
     expect(civitaiThumbnailUrl(`${base}/width=450/135097163.jpeg`)).toBe(
       `${base}/width=450/135097163.jpeg`,
     )

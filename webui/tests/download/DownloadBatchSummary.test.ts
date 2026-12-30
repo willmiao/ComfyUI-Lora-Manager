@@ -199,7 +199,7 @@ describe('DownloadBatchSummaryDialog', () => {
     }
   })
 
-  it('falls back to the configured CivitAI host when building missing links', async () => {
+  it('falls back to the configured Civitai host when building missing links', async () => {
     const summary: BatchDownloadSummary = {
       total: 2,
       succeeded: 0,

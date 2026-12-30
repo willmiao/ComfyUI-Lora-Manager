@@ -116,7 +116,7 @@ export function getCivitaiTarget(
         ? hostOrSettings
         : civitaiHostFromSettings(hostOrSettings)
     const url = buildCivitaiModelUrl(modelId, info?.id, host)
-    if (url) return { url, label: 'CivitAI' }
+    if (url) return { url, label: 'Civitai' }
   }
   if (model.source_url) return { url: model.source_url, label: model.source_platform || 'Source' }
   if (model.hf_url) return { url: model.hf_url, label: 'Hugging Face' }

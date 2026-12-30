@@ -113,4 +113,28 @@ describe('i18n guardrails (P1 rule 8)', () => {
       expect(withFallback, rel).toEqual([])
     }
   })
+
+  it('uses the Civitai brand spelling throughout New UI source and English copy', () => {
+    const files = [resolve(process.cwd(), '../locales/en.json'), ...walkSourceFiles(SRC_DIR)]
+    const offenders = files
+      .filter((file) => readFileSync(file, 'utf-8').includes('CivitAI'))
+      .map((file) => file.replace(process.cwd(), ''))
+    expect(offenders).toEqual([])
+  })
+
+  it('keeps previously hardcoded accessible and visible strings behind t()', () => {
+    const expectations: Array<[string, string, string]> = [
+      ['src/components/AppSettingsDialog.vue', 'aria-label="Settings sections"', "t('webui.settings.sectionsAria', {})"],
+      ['src/components/AppSettingsDialog.vue', 'placeholder="Folder name"', "t('settings.directoryPicker.newFolderPlaceholder', {})"],
+      ['src/features/library/components/ModelCard.vue', '>EXCLUDED<', "t('webui.library.excludedBadge', {})"],
+      ['src/features/library/components/ModelCard.vue', 'aria-label="More actions"', "t('webui.library.moreActions', {})"],
+      ['src/features/duplicates/components/DuplicatesWorkspace.vue', 'aria-label="Close"', "t('common.actions.close', {})"],
+      ['src/features/startup/components/StartupMetadataPrompt.vue', 'aria-label="Fetch metadata"', "t('banners.bulkFetchPrompt.fetch', {})"],
+    ]
+    for (const [rel, hardcoded, keyed] of expectations) {
+      const text = readFileSync(resolve(process.cwd(), rel), 'utf-8')
+      expect(text, rel).not.toContain(hardcoded)
+      expect(text, rel).toContain(keyed)
+    }
+  })
 })

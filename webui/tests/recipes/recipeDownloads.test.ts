@@ -29,7 +29,7 @@ describe('recipeDownloads', () => {
   })
 
   it('classifies unresolvable download and hash lookup errors without catching transient failures', () => {
-    expect(isUnresolvableDownloadError('Model not found on CivitAI')).toBe(true)
+    expect(isUnresolvableDownloadError('Model not found on Civitai')).toBe(true)
     expect(isUnresolvableDownloadError('Request failed with 410 Gone')).toBe(true)
     expect(isUnresolvableDownloadError('socket timeout')).toBe(false)
     expect(isUnresolvableDownloadError('Early Access: purchase or unlock')).toBe(false)

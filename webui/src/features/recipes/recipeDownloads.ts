@@ -55,7 +55,7 @@ export function extractHashVersionTarget(info: Record<string, unknown> | null | 
 }
 
 /**
- * Resolve identifiers needed for a direct CivitAI download. A bare version id is enough
+ * Resolve identifiers needed for a direct Civitai download. A bare version id is enough
  * (backend resolves model id & type from version metadata); hash-only entries are looked up via API.
  */
 export async function resolveResourceDownloadTarget(entry: {
@@ -73,7 +73,7 @@ export async function resolveResourceDownloadTarget(entry: {
   const info = await fetchCivitaiModelByHash(hash)
   const target = extractHashVersionTarget(info)
   if (!target) {
-    throw new ApiError('Model version not found on CivitAI (404)', 404)
+    throw new ApiError('Model version not found on Civitai (404)', 404)
   }
   return target
 }
@@ -112,7 +112,7 @@ export function collectRecipeMissingLoraStats(
 }
 
 /**
- * Build default-path CivitAI DownloadJobSpecs for downloadable, non-excluded missing LoRAs.
+ * Build default-path Civitai DownloadJobSpecs for downloadable, non-excluded missing LoRAs.
  * Deduplicates by version id (or hash while resolving). Hash-only entries are resolved on demand.
  */
 export async function buildRecipeMissingLoraJobs(

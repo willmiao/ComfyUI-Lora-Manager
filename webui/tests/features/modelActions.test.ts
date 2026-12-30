@@ -115,7 +115,7 @@ describe('card context menu model', () => {
     })
     expect(flat.get('refresh-metadata')).toEqual({
       labelKey: 'loras.contextMenu.refreshMetadata',
-      label: 'Refresh CivitAI data',
+      label: 'Refresh Civitai data',
     })
     expect(flat.get('replace-preview')).toEqual({
       labelKey: 'loras.contextMenu.replacePreview',

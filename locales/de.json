@@ -99,11 +99,11 @@
         "steps": {
             "fetch": {
                 "title": "Metadaten abrufen",
-                "content": "Klicken Sie auf die Schaltfläche <strong>Abrufen</strong>, um Metadaten und Vorschaubilder von CivitAI herunterzuladen."
+                "content": "Klicken Sie auf die Schaltfläche <strong>Abrufen</strong>, um Metadaten und Vorschaubilder von Civitai herunterzuladen."
             },
             "download": {
                 "title": "Neue Modelle herunterladen",
-                "content": "Verwenden Sie die Schaltfläche <strong>Herunterladen</strong>, um Modelle direkt über CivitAI-URLs herunterzuladen."
+                "content": "Verwenden Sie die Schaltfläche <strong>Herunterladen</strong>, um Modelle direkt über Civitai-URLs herunterzuladen."
             },
             "bulk": {
                 "title": "Massenoperationen",
@@ -148,8 +148,8 @@
             "addToFavorites": "Zu Favoriten hinzufügen",
             "moreActions": "Weitere Aktionen",
             "removeFromFavorites": "Aus Favoriten entfernen",
-            "viewOnCivitai": "Auf CivitAI anzeigen",
-            "notAvailableFromCivitai": "Nicht auf CivitAI verfügbar",
+            "viewOnCivitai": "Auf Civitai anzeigen",
+            "notAvailableFromCivitai": "Nicht auf Civitai verfügbar",
             "viewOnHuggingFace": "Auf Hugging Face ansehen",
             "viewOnSource": "Auf {source} ansehen",
             "sendToWorkflow": "An ComfyUI senden (Klick: Anhängen, Shift+Klick: Ersetzen)",
@@ -186,7 +186,7 @@
         "exampleImages": {
             "checkError": "Fehler beim Überprüfen der Beispielbilder",
             "missingHash": "Fehlende Modell-Hash-Informationen.",
-            "noRemoteImagesAvailable": "Keine Remote-Beispielbilder für dieses Modell auf CivitAI verfügbar"
+            "noRemoteImagesAvailable": "Keine Remote-Beispielbilder für dieses Modell auf Civitai verfügbar"
         },
         "badges": {
             "update": "Update",
@@ -310,7 +310,7 @@
             "sellModel": "Modellverkauf",
             "sellModelTooltip": "Verkauf des Modells selbst oder daraus erstellter Zusammenführungen erlauben",
             "generationServices": "Generierungsdienste",
-            "generationServicesTooltip": "Modell über CivitAI oder andere Generierungsdienste anbieten",
+            "generationServicesTooltip": "Modell über Civitai oder andere Generierungsdienste anbieten",
             "createMerges": "Zusammenführungen erstellen",
             "createMergesTooltip": "Modelle teilen, die durch Zusammenführen dieses Modells mit anderen entstanden sind",
             "mergeRelicense": "Abweichende Berechtigungen für Zusammenführungen",
@@ -379,9 +379,9 @@
         "webuiUiMode": {
             "help": "Wählen Sie zwischen der neuen Oberfläche (Beta) und der klassischen Oberfläche. Beim Wechsel wird die LoRA-Seite neu geladen."
         },
-        "civitaiApiKey": "CivitAI API Key",
-        "civitaiApiKeyPlaceholder": "Geben Sie Ihren CivitAI API Key ein",
-        "civitaiApiKeyHelp": "Wird für die Authentifizierung beim Herunterladen von Modellen von CivitAI verwendet",
+        "civitaiApiKey": "Civitai API Key",
+        "civitaiApiKeyPlaceholder": "Geben Sie Ihren Civitai API Key ein",
+        "civitaiApiKeyHelp": "Wird für die Authentifizierung beim Herunterladen von Modellen von Civitai verwendet",
         "civitaiApiKeyConfigured": "Konfiguriert",
         "civitaiApiKeyNotConfigured": "Nicht konfiguriert",
         "civitaiApiKeySet": "Einrichten",
@@ -392,8 +392,8 @@
         "huggingfaceApiKeyNotConfigured": "Nicht konfiguriert",
         "huggingfaceApiKeySet": "Einrichten",
         "civitaiHost": {
-            "label": "CivitAI-Host",
-            "help": "Wählen Sie aus, welche CivitAI-Seite geöffnet wird, wenn Sie „View on CivitAI“-Links verwenden.",
+            "label": "Civitai-Host",
+            "help": "Wählen Sie aus, welche Civitai-Seite geöffnet wird, wenn Sie „View on Civitai“-Links verwenden.",
             "options": {
                 "com": "civitai.com (nur SFW)",
                 "red": "civitai.red (uneingeschränkt)"
@@ -415,15 +415,15 @@
         "aria2HelpLink": "Erfahren Sie, wie Sie das aria2-Download-Backend einrichten",
         "unknownBaseModelRouting": {
             "label": "Routing unbekannter Basismodelle",
-            "help": "Legt fest, wohin Checkpoint-Downloads gehen, wenn CivitAI ein Basismodell meldet, das weder ein bekanntes Checkpoint (SD 1.x/2.x/3.x, SDXL, Pony, Illustrious, NoobAI) noch ein bekanntes Diffusionsmodell ist. Neue Diffusionsarchitekturen erscheinen häufig, daher ist das Routing zu Diffusionsmodellen meist korrekt.",
+            "help": "Legt fest, wohin Checkpoint-Downloads gehen, wenn Civitai ein Basismodell meldet, das weder ein bekanntes Checkpoint (SD 1.x/2.x/3.x, SDXL, Pony, Illustrious, NoobAI) noch ein bekanntes Diffusionsmodell ist. Neue Diffusionsarchitekturen erscheinen häufig, daher ist das Routing zu Diffusionsmodellen meist korrekt.",
             "options": {
                 "diffusionModel": "Diffusionsmodelle",
                 "checkpoint": "Checkpoints"
             }
         },
         "civitaiHostBanner": {
-            "title": "CivitAI-Host-Einstellung verfügbar",
-            "content": "CivitAI verwendet jetzt civitai.com für SFW-Inhalte und civitai.red für uneingeschränkte Inhalte. In den Einstellungen können Sie ändern, welche Seite standardmäßig geöffnet wird.",
+            "title": "Civitai-Host-Einstellung verfügbar",
+            "content": "Civitai verwendet jetzt civitai.com für SFW-Inhalte und civitai.red für uneingeschränkte Inhalte. In den Einstellungen können Sie ändern, welche Seite standardmäßig geöffnet wird.",
             "openSettings": "Einstellungen öffnen"
         },
         "openSettingsFileLocation": {
@@ -646,7 +646,7 @@
         },
         "layoutSettings": {
             "groupByModel": "Nach Modell gruppieren",
-            "groupByModelHelp": "Wenn aktiviert, wird nur die neueste Version jedes CivitAI-Modells als einzelne Karte angezeigt. Ältere Versionen werden ausgeblendet.",
+            "groupByModelHelp": "Wenn aktiviert, wird nur die neueste Version jedes Civitai-Modells als einzelne Karte angezeigt. Ältere Versionen werden ausgeblendet.",
             "stickyControls": "Aktionsleiste sichtbar halten",
             "stickyControlsHelp": "Wenn aktiviert, bleibt die Aktionsleiste (Aktualisieren, Herunterladen usw.) beim Scrollen zusammen mit der Breadcrumb-Navigation oben angeheftet.",
             "displayDensity": "Anzeige-Dichte",
@@ -723,7 +723,7 @@
             "enableOtherModels": "Verwaltung weiterer Modelle",
             "enableOtherModelsHelp": "Wenn deaktiviert, werden VAE-, Upscaler-, Text-Encoder-, CLIP-Vision- und ControlNet-Ordner nicht gescannt, die Seite für weitere Modelle bleibt deaktiviert und diese Modelltypen können nicht heruntergeladen werden.",
             "enableWorkflows": "Workflow-Verwaltung",
-            "enableWorkflowsHelp": "Wenn deaktiviert, wird der Workflow-Bibliotheksordner nicht gescannt, die Workflows-Seite bleibt deaktiviert und CivitAI-Workflow-Ressourcen können weder verknüpft noch heruntergeladen werden.",
+            "enableWorkflowsHelp": "Wenn deaktiviert, wird der Workflow-Bibliotheksordner nicht gescannt, die Workflows-Seite bleibt deaktiviert und Civitai-Workflow-Ressourcen können weder verknüpft noch heruntergeladen werden.",
             "enableWildcards": "Wildcard-Ressourcenverwaltung",
             "enableWildcardsHelp": "Wenn deaktiviert, wird der Wildcard-Bibliotheksordner nicht gescannt und die Wildcards-Seite bleibt deaktiviert. Vorhandene manuelle Wildcards und aktivierte Ressourcen funktionieren weiterhin.",
             "wildcardFolder": "Wildcard-Bibliotheksordner",
@@ -847,7 +847,7 @@
         },
         "downloadPathTemplates": {
             "title": "Download-Pfad-Vorlagen",
-            "help": "Konfigurieren Sie Ordnerstrukturen für verschiedene Modelltypen beim Herunterladen von CivitAI.",
+            "help": "Konfigurieren Sie Ordnerstrukturen für verschiedene Modelltypen beim Herunterladen von Civitai.",
             "availablePlaceholders": "Verfügbare Platzhalter:",
             "templateOptions": {
                 "flatStructure": "Flache Struktur",
@@ -902,7 +902,7 @@
         "exampleImages": {
             "downloadLocation": "Download-Speicherort",
             "downloadLocationPlaceholder": "Ordnerpfad für Beispielbilder eingeben",
-            "downloadLocationHelp": "Geben Sie den Ordnerpfad ein, wo Beispielbilder von CivitAI gespeichert werden",
+            "downloadLocationHelp": "Geben Sie den Ordnerpfad ein, wo Beispielbilder von Civitai gespeichert werden",
             "autoDownload": "Beispielbilder automatisch herunterladen",
             "autoDownloadHelp": "Beispielbilder automatisch für Modelle herunterladen, die keine haben (erfordert gesetzten Download-Speicherort)",
             "openMode": "Aktion für Beispielbilder öffnen",
@@ -942,7 +942,7 @@
             "help": "Wenn aktiviert, zeigen Modelle mit nur bezahlten Updates kein 'Update verfügbar'-Badge an"
         },
         "priceTracking": {
-            "help": "Die öffentliche API von CivitAI veröffentlicht keine Downloadpreise, daher werden sie von der Modellseite gelesen - eine zusätzliche Anfrage pro bezahltem Modell, aktualisiert im unten stehenden Intervall. Preise werden nur bei Versionen angezeigt, die Sie noch nicht haben.",
+            "help": "Die öffentliche API von Civitai veröffentlicht keine Downloadpreise, daher werden sie von der Modellseite gelesen - eine zusätzliche Anfrage pro bezahltem Modell, aktualisiert im unten stehenden Intervall. Preise werden nur bei Versionen angezeigt, die Sie noch nicht haben.",
             "enabled": "Downloadpreise für bezahlte Versionen anzeigen",
             "enabledHelp": "Liest den Downloadpreis von der Modellseite, damit bezahlte Versionen und Versionen mit frühem Zugriff ihren Preis und das Ende des frühen Zugriffs zeigen",
             "refreshHours": "Aktualisierungsintervall für Preise (Stunden)",
@@ -950,7 +950,7 @@
         },
         "licenseIcons": {
             "useNewStyle": "Aktualisierte Lizenzsymbole verwenden",
-            "useNewStyleHelp": "Lizenzberechtigungen mit farbigen Indikatoren (neuer Stil) oder nur Einschränkungssymbolen (klassischer Stil) anzeigen. Orientiert sich am aktuellen CivitAI-Design."
+            "useNewStyleHelp": "Lizenzberechtigungen mit farbigen Indikatoren (neuer Stil) oder nur Einschränkungssymbolen (klassischer Stil) anzeigen. Orientiert sich am aktuellen Civitai-Design."
         },
         "misc": {
             "includeTriggerWords": "Trigger Words in LoRA-Syntax einschließen",
@@ -964,7 +964,7 @@
         },
         "metadataArchive": {
             "enableArchiveDb": "Metadaten-Archiv-Datenbank aktivieren",
-            "enableArchiveDbHelp": "Verwenden Sie eine lokale Datenbank, um auf Metadaten von Modellen zuzugreifen, die von CivitAI gelöscht wurden.",
+            "enableArchiveDbHelp": "Verwenden Sie eine lokale Datenbank, um auf Metadaten von Modellen zuzugreifen, die von Civitai gelöscht wurden.",
             "status": "Status",
             "statusAvailable": "Verfügbar",
             "statusUnavailable": "Nicht verfügbar",
@@ -986,13 +986,13 @@
             "completed": "Abgeschlossen",
             "downloadComplete": "Download erfolgreich abgeschlossen",
             "enableCivarchiveApi": "CivArchive API als Metadaten-Anbieter aktivieren",
-            "enableCivarchiveApiHelp": "Wenn aktiviert, wird die CivArchive API als alternative Quelle für Modell-Metadaten verwendet (z. B. für von CivitAI gelöschte Modelle). Deaktivieren, um die Ratenbegrenzungen von CivArchive vollständig zu vermeiden.",
+            "enableCivarchiveApiHelp": "Wenn aktiviert, wird die CivArchive API als alternative Quelle für Modell-Metadaten verwendet (z. B. für von Civitai gelöschte Modelle). Deaktivieren, um die Ratenbegrenzungen von CivArchive vollständig zu vermeiden.",
             "enableOpenmodeldbApi": "OpenModelDB als Metadaten-Anbieter aktivieren",
-            "enableOpenmodeldbApiHelp": "Wenn aktiviert, werden Upscaler-Metadaten zusätzlich im OpenModelDB-Katalog (openmodeldb.info) nachgeschlagen, wenn CivitAI keinen Eintrag hat. Der Katalog wird lokal zwischengespeichert und täglich aktualisiert.",
+            "enableOpenmodeldbApiHelp": "Wenn aktiviert, werden Upscaler-Metadaten zusätzlich im OpenModelDB-Katalog (openmodeldb.info) nachgeschlagen, wenn Civitai keinen Eintrag hat. Der Katalog wird lokal zwischengespeichert und täglich aktualisiert.",
             "providerOrder": "Reihenfolge der Metadaten-Anbieter",
-            "providerOrderHelp": "Die CivitAI API wird immer zuerst versucht. Wählen Sie die Reihenfolge der übrigen Anbieter bei der Metadatensuche.",
-            "providerOrderCivitaiArchiveSqlite": "CivitAI → CivArchive → Archive DB",
-            "providerOrderCivitaiSqliteArchive": "CivitAI → Archive DB → CivArchive"
+            "providerOrderHelp": "Die Civitai API wird immer zuerst versucht. Wählen Sie die Reihenfolge der übrigen Anbieter bei der Metadatensuche.",
+            "providerOrderCivitaiArchiveSqlite": "Civitai → CivArchive → Archive DB",
+            "providerOrderCivitaiSqliteArchive": "Civitai → Archive DB → CivArchive"
         },
         "sidecarStorage": {
             "mode": "Sidecar-Speichermodus",
@@ -1114,7 +1114,7 @@
                 "rootModels": "{count} Modelle"
             },
             "fetch": {
-                "title": "Metadaten von CivitAI abrufen",
+                "title": "Metadaten von Civitai abrufen",
                 "action": "Abrufen"
             },
             "download": {
@@ -1187,11 +1187,11 @@
             "enrichHfAgent": "Metadaten mit KI anreichern"
         },
         "contextMenu": {
-            "refreshMetadata": "CivitAI-Daten aktualisieren",
+            "refreshMetadata": "Civitai-Daten aktualisieren",
             "checkUpdates": "Updates prüfen",
             "editPrecision": "Präzision bearbeiten",
             "linkModel": "Modell verknüpfen",
-            "linkCivitai": "Mit CivitAI neu verknüpfen",
+            "linkCivitai": "Mit Civitai neu verknüpfen",
             "linkModelSource": "Mit Modellquelle verknüpfen",
             "copySyntax": "LoRA-Syntax kopieren",
             "copyFilename": "Modell-Dateiname kopieren",
@@ -1296,7 +1296,7 @@
             "inLibraryTooltip": "Dieses Modell ist in Ihrer lokalen Bibliothek vorhanden",
             "notInLibraryTooltip": "Dieses Modell ist nicht in Ihrer Bibliothek",
             "deletedTooltip": "Dieses LoRA wurde an der Quelle gelöscht und kann nicht mehr heruntergeladen werden",
-            "hashInvalidTooltip": "Dieser LoRA-Hash kann auf CivitAI nicht aufgelöst werden - das Modell wurde möglicherweise aktualisiert",
+            "hashInvalidTooltip": "Dieser LoRA-Hash kann auf Civitai nicht aufgelöst werden - das Modell wurde möglicherweise aktualisiert",
             "noLorasAssociated": "Keine LoRAs mit diesem Rezept verknüpft",
             "noLorasWhyToggle": "Warum keine LoRAs?",
             "noLorasImportMethod": "Importmethode",
@@ -1313,7 +1313,7 @@
             },
             "noLorasReasons": {
                 "no_loras_used": "Die Generierungsmetadaten sind vollständig und verweisen auf keine LoRAs.",
-                "api_meta_no_lora_resources": "Die Quell-API hat für dieses Bild keine LoRA-Ressourcendaten zurückgegeben. Auf der CivitAI-Seite angezeigte LoRAs stammen möglicherweise aus internen Daten, die die öffentliche API nicht bereitstellt.",
+                "api_meta_no_lora_resources": "Die Quell-API hat für dieses Bild keine LoRA-Ressourcendaten zurückgegeben. Auf der Civitai-Seite angezeigte LoRAs stammen möglicherweise aus internen Daten, die die öffentliche API nicht bereitstellt.",
                 "api_meta_missing": "Die Quell-API hat für dieses Bild keine Generierungsmetadaten zurückgegeben.",
                 "no_embedded_metadata": "Das Bild enthält keine eingebetteten Generierungsmetadaten, sodass LoRA-Informationen nicht wiederhergestellt werden konnten.",
                 "workflow_metadata_limited": "Die eingebetteten Metadaten des Bildes sind ein ComfyUI-Workflow; das Extrahieren von LoRA-Informationen aus Workflows ist eingeschränkt.",
@@ -1347,11 +1347,11 @@
             "undoReconnect": "Rückgängig",
             "undoReconnectTooltip": "Stellt die Verknüpfung wieder her, die dieser Eintrag vor dem Neuverknüpfen hatte",
             "undoReconnectTooltipNamed": "Stellt {name} wieder her (die Verknüpfung vor dem Neuverknüpfen)",
-            "viewOnCivitai": "Auf CivitAI anzeigen",
+            "viewOnCivitai": "Auf Civitai anzeigen",
             "openLoraDetails": "{name} in der LoRA-Bibliothek anzeigen",
             "openCheckpointDetails": "{name} in der Modellbibliothek anzeigen",
             "checkpointDeletedTooltip": "Dieser Checkpoint wurde aus der Quelle gelöscht und kann nicht mehr heruntergeladen werden - verknüpfen Sie ihn mit einem lokalen Modell neu",
-            "checkpointHashInvalidTooltip": "Dieser Checkpoint-Hash kann auf CivitAI nicht aufgelöst werden - das Modell wurde möglicherweise aktualisiert",
+            "checkpointHashInvalidTooltip": "Dieser Checkpoint-Hash kann auf Civitai nicht aufgelöst werden - das Modell wurde möglicherweise aktualisiert",
             "reconnectCheckpoint": "Neu verknüpfen",
             "reconnectCheckpointTooltip": "Mit einem lokalen Checkpoint neu verknüpfen",
             "checkpointReconnectInstructions": "Geben Sie den Namen des Checkpoints zum Neuverknüpfen ein:",
@@ -1395,7 +1395,7 @@
                 "downloadingLoras": "LoRAs werden heruntergeladen...",
                 "savingRecipe": "Rezept wird gespeichert...",
                 "startingDownload": "Download für LoRA {current}/{total} wird gestartet",
-                "deletedFromCivitai": "Von CivitAI gelöscht",
+                "deletedFromCivitai": "Von Civitai gelöscht",
                 "inLibrary": "In Bibliothek",
                 "notInLibrary": "Nicht in Bibliothek",
                 "earlyAccessRequired": "Dieses LoRA erfordert eine Early Access-Zahlung zum Herunterladen.",
@@ -1569,7 +1569,7 @@
         "title": "Weitere Modelle",
         "disabled": {
             "title": "Die Verwaltung weiterer Modelle ist deaktiviert",
-            "description": "Aktivieren Sie die Option, um VAE-, Upscaler-, Text-Encoder-, CLIP-Vision- und ControlNet-Dateien zu scannen und zu verwalten und sie von CivitAI herunterzuladen.",
+            "description": "Aktivieren Sie die Option, um VAE-, Upscaler-, Text-Encoder-, CLIP-Vision- und ControlNet-Dateien zu scannen und zu verwalten und sie von Civitai herunterzuladen.",
             "enableButton": "Weitere Modelle aktivieren",
             "hint": "Sie können die verwalteten Modelltypen später unter Einstellungen > Bibliothek ändern.",
             "enableFailed": "Aktivierung weiterer Modelle fehlgeschlagen",
@@ -1711,7 +1711,7 @@
             }
         },
         "relink": {
-            "success": "Workflow erfolgreich mit CivitAI neu verknüpft",
+            "success": "Workflow erfolgreich mit Civitai neu verknüpft",
             "civArchiveSuccess": "Workflow erfolgreich über CivitArchive neu verknüpft"
         },
         "sendToComfy": {
@@ -1737,7 +1737,7 @@
         },
         "disabled": {
             "title": "Die Workflow-Verwaltung ist deaktiviert",
-            "description": "Aktivieren Sie die Option, um ComfyUI-Workflow-Dateien zu scannen und zu verwalten, ihre CivitAI-Metadaten und Vorschaubilder zu behalten und sie in den laufenden ComfyUI-Graph zu senden.",
+            "description": "Aktivieren Sie die Option, um ComfyUI-Workflow-Dateien zu scannen und zu verwalten, ihre Civitai-Metadaten und Vorschaubilder zu behalten und sie in den laufenden ComfyUI-Graph zu senden.",
             "enableButton": "Workflows aktivieren",
             "hint": "Sie können die Funktion später unter Einstellungen > Bibliothek wieder deaktivieren.",
             "enableFailed": "Aktivierung der Workflows fehlgeschlagen"
@@ -2067,7 +2067,7 @@
             "titleWithType": "{type} von URL herunterladen",
             "civitaiUrl": "Modell-URL:",
             "placeholder": "https://civitai.com/models/...",
-            "urlHint": "Geben Sie eine CivitAI-, CivArchive-, Hugging Face- oder ModelScope-URL pro Zeile ein. Unterstützt mehrere URLs für den Batch-Download.",
+            "urlHint": "Geben Sie eine Civitai-, CivArchive-, Hugging Face- oder ModelScope-URL pro Zeile ein. Unterstützt mehrere URLs für den Batch-Download.",
             "selectHfFiles": "Datei(en) zum Herunterladen aus diesem Repository auswählen:",
             "selectAll": "Alle auswählen",
             "fetchingRepoFiles": "Repository-Dateien werden abgerufen...",
@@ -2112,7 +2112,7 @@
                 "noVersions": "Keine Versionen für dieses Modell verfügbar",
                 "linkedFileNotFound": "Die Datei {fileId} wurde in der angeforderten Modellversion nicht gefunden.",
                 "linkedFileNotWeightFile": "Die Datei {fileId} ist keine herunterladbare Modelldatei.",
-                "mixedSources": "CivitAI- und Hugging Face-/ModelScope-URLs können nicht in derselben Charge gemischt werden.",
+                "mixedSources": "Civitai- und Hugging Face-/ModelScope-URLs können nicht in derselben Charge gemischt werden.",
                 "noModelFiles": "In diesem Repository wurden keine Modelldateien gefunden."
             },
             "status": {
@@ -2300,7 +2300,7 @@
             "title": "Lokale Beispielbilder",
             "message": "Keine lokalen Beispielbilder für dieses Modell gefunden. Ansichtsoptionen:",
             "downloadOption": {
-                "title": "Von CivitAI herunterladen",
+                "title": "Von Civitai herunterladen",
                 "description": "Remote-Beispiele lokal speichern für Offline-Nutzung und schnelleres Laden"
             },
             "importOption": {
@@ -2332,7 +2332,7 @@
             "confirmAction": "Speichern & Verknüpfen"
         },
         "relinkCivitai": {
-            "title": "Mit CivitAI neu verknüpfen",
+            "title": "Mit Civitai neu verknüpfen",
             "warning": "Warnung:",
             "warningText": "Dies ist eine potentiell destruktive Operation. Das Neu-Verknüpfen wird:",
             "warningList": {
@@ -2341,10 +2341,10 @@
                 "unintendedConsequences": "Möglicherweise andere unbeabsichtigte Folgen haben"
             },
             "proceedText": "Fahren Sie nur fort, wenn Sie sicher sind, dass Sie das wollen.",
-            "urlLabel": "CivitAI-Modell-URL:",
+            "urlLabel": "Civitai-Modell-URL:",
             "urlPlaceholder": "https://civitai.com/models/12345/model-name?modelVersionId=67890 oder https://civitai.red/models/12345/model-name?modelVersionId=67890",
             "helpText": {
-                "title": "Fügen Sie eine beliebige CivitAI- oder CivitArchive-Modell-URL ein. Unterstützte Formate:",
+                "title": "Fügen Sie eine beliebige Civitai- oder CivitArchive-Modell-URL ein. Unterstützte Formate:",
                 "format1": "https://civitai.com/models/12345",
                 "format2": "https://civitai.com/models/12345?modelVersionId=67890",
                 "format3": "https://civitai.com/models/12345/model-name?modelVersionId=67890",
@@ -2360,8 +2360,8 @@
                 "editBaseModel": "Basismodell bearbeiten",
                 "editVersionName": "Versionsname bearbeiten",
                 "editPrecision": "Präzision bearbeiten",
-                "viewOnCivitai": "Auf CivitAI anzeigen",
-                "viewOnCivitaiText": "Auf CivitAI anzeigen",
+                "viewOnCivitai": "Auf Civitai anzeigen",
+                "viewOnCivitaiText": "Auf Civitai anzeigen",
                 "viewOnHuggingFace": "Auf Hugging Face ansehen",
                 "viewOnHuggingFaceText": "Auf Hugging Face ansehen",
                 "viewCreatorProfile": "Ersteller-Profil anzeigen",
@@ -2548,7 +2548,7 @@
             },
             "license": {
                 "noImageSell": "Kein Verkauf generierter Bilder",
-                "noRentCivit": "Keine CivitAI-Generierung",
+                "noRentCivit": "Keine Civitai-Generierung",
                 "noRent": "Keine Generierungsdienste",
                 "noSell": "Kein Verkauf von Modellen",
                 "creditRequired": "Ersteller-Angabe erforderlich",
@@ -2620,7 +2620,7 @@
                     "newer": "Neuere Version",
                     "newerTooltip": "Diese Version ist neuer als Ihre neueste lokale Version",
                     "earlyAccess": "Früher Zugriff",
-                    "earlyAccessTooltip": "Für diese Version ist derzeit CivitAI Early Access erforderlich",
+                    "earlyAccessTooltip": "Für diese Version ist derzeit Civitai Early Access erforderlich",
                     "paid": "Bezahlt",
                     "paidTooltip": "Diese Version erfordert eine Zahlung zum Herunterladen",
                     "priceSaleTooltip": "Im Angebot, normalerweise {list} Buzz",
@@ -2630,23 +2630,23 @@
                     "ignored": "Ignoriert",
                     "ignoredTooltip": "Für diese Version sind Update-Benachrichtigungen deaktiviert",
                     "onSiteOnly": "Nur On-Site",
-                    "onSiteOnlyTooltip": "Diese Version ist nur für die On-Site-Generierung auf CivitAI verfügbar",
+                    "onSiteOnlyTooltip": "Diese Version ist nur für die On-Site-Generierung auf Civitai verfügbar",
                     "earlyAccessTooltipUntil": "Früher Zugriff bis {date}, danach kostenlos zum Herunterladen"
                 },
                 "actions": {
                     "download": "Herunterladen",
                     "downloadTooltip": "Diese Version herunterladen",
                     "downloadChooseFilesTooltip": "Auswählen, welche Dateien heruntergeladen werden sollen",
-                    "downloadEarlyAccessTooltip": "Diese Early-Access-Version von CivitAI herunterladen",
-                    "downloadPaidTooltip": "Diese bezahlte Version von CivitAI herunterladen",
-                    "downloadNotAllowedTooltip": "Diese Version ist nur für die On-Site-Generierung auf CivitAI verfügbar",
+                    "downloadEarlyAccessTooltip": "Diese Early-Access-Version von Civitai herunterladen",
+                    "downloadPaidTooltip": "Diese bezahlte Version von Civitai herunterladen",
+                    "downloadNotAllowedTooltip": "Diese Version ist nur für die On-Site-Generierung auf Civitai verfügbar",
                     "delete": "Löschen",
                     "deleteTooltip": "Diese lokale Version löschen",
                     "ignore": "Ignorieren",
                     "unignore": "Ignorierung aufheben",
                     "ignoreTooltip": "Update-Benachrichtigungen für diese Version ignorieren",
                     "unignoreTooltip": "Update-Benachrichtigungen für diese Version fortsetzen",
-                    "viewVersionOnCivitai": "Version auf CivitAI anzeigen",
+                    "viewVersionOnCivitai": "Version auf Civitai anzeigen",
                     "earlyAccessTooltip": "Erfordert Early-Access-Kauf",
                     "resumeModelUpdates": "Aktualisierungen für dieses Modell fortsetzen",
                     "ignoreModelUpdates": "Aktualisierungen für dieses Modell ignorieren",
@@ -2667,7 +2667,7 @@
                 },
                 "empty": "Noch keine Versionshistorie für dieses Modell vorhanden.",
                 "error": "Versionen konnten nicht geladen werden.",
-                "missingModelId": "Für dieses Modell ist keine CivitAI-Model-ID vorhanden.",
+                "missingModelId": "Für dieses Modell ist keine Civitai-Model-ID vorhanden.",
                 "sourceGroupInfo": "Dies ist eine {source}-Modellgruppe. Öffnen Sie die Bibliothek, um alle Versionen im Raster zu sehen.",
                 "confirm": {
                     "delete": "Diese Version aus Ihrer Bibliothek löschen?"
@@ -2697,7 +2697,7 @@
             "downloadCsv": "CSV herunterladen",
             "columnModelName": "Modellname",
             "columnError": "Fehler",
-            "rateLimitedNotice": "Abruf abgebrochen: Das Ratenlimit des Metadaten-Anbieters wurde erreicht. Führen Sie „Metadaten von CivitAI abrufen“ später erneut aus, um die verbleibenden Modelle zu wiederholen.",
+            "rateLimitedNotice": "Abruf abgebrochen: Das Ratenlimit des Metadaten-Anbieters wurde erreicht. Führen Sie „Metadaten von Civitai abrufen“ später erneut aus, um die verbleibenden Modelle zu wiederholen.",
             "providerCooldownNotice": "{count} Modelle übersprungen, weil das Ratenlimit für CivArchive gerade aktiv ist. Diese bleiben vorgemerkt und werden beim nächsten Abruf erneut versucht."
         },
         "downloadBatchSummary": {
@@ -2763,14 +2763,14 @@
         "tips": {
             "title": "Tipps & Tricks",
             "civitai": {
-                "title": "CivitAI-Integration",
-                "description": "Verbinden Sie Ihr CivitAI-Konto: Besuchen Sie Profil-Avatar → Einstellungen → API-Schlüssel → API-Schlüssel hinzufügen, dann fügen Sie ihn in die LoRA Manager-Einstellungen ein.",
-                "alt": "CivitAI API-Setup"
+                "title": "Civitai-Integration",
+                "description": "Verbinden Sie Ihr Civitai-Konto: Besuchen Sie Profil-Avatar → Einstellungen → API-Schlüssel → API-Schlüssel hinzufügen, dann fügen Sie ihn in die LoRA Manager-Einstellungen ein.",
+                "alt": "Civitai API-Setup"
             },
             "download": {
                 "title": "Einfacher Download",
-                "description": "Verwenden Sie CivitAI-URLs, um schnell neue Modelle herunterzuladen und zu installieren.",
-                "alt": "CivitAI-Download"
+                "description": "Verwenden Sie Civitai-URLs, um schnell neue Modelle herunterzuladen und zu installieren.",
+                "alt": "Civitai-Download"
             },
             "recipes": {
                 "title": "Rezepte speichern",
@@ -2938,7 +2938,7 @@
             "title": "Erste Schritte mit LoRA Manager",
             "stepsTitle": "Erste Schritte",
             "steps": {
-                "configure": "Konfigurieren Sie Ihre Modellordner und fügen Sie einen CivitAI API Key hinzu, wenn Sie Modelle herunterladen möchten.",
+                "configure": "Konfigurieren Sie Ihre Modellordner und fügen Sie einen Civitai API Key hinzu, wenn Sie Modelle herunterladen möchten.",
                 "find": "Finden Sie ein Modell, indem Sie Ordner durchsuchen oder nach Namen, Tags und Triggerwörtern suchen.",
                 "send": "Verwenden Sie „An ComfyUI senden“ oder kopieren Sie die LoRA-Syntax in einen kompatiblen LoRA Manager-Knoten.",
                 "refresh": "Verwenden Sie „Aktualisieren“, nachdem Sie Dateien außerhalb von LoRA Manager geändert haben; bauen Sie den Cache nur bei Inkonsistenzen neu auf."
@@ -3077,13 +3077,13 @@
     },
     "extension": {
         "title": "LM Civitai Extension",
-        "headline": "LoRA Manager direkt auf CivitAI nutzen",
-        "description": "Nutzen Sie Ihre lokale Bibliothek und Ihren Download-Workflow auf CivitAI und CivArchive.",
-        "shortDescription": "Sehen Sie den Status Ihrer lokalen Bibliothek und laden Sie Modelle, Rezepte und Workflows mit einem Klick von CivitAI herunter.",
+        "headline": "LoRA Manager direkt auf Civitai nutzen",
+        "description": "Nutzen Sie Ihre lokale Bibliothek und Ihren Download-Workflow auf Civitai und CivArchive.",
+        "shortDescription": "Sehen Sie den Status Ihrer lokalen Bibliothek und laden Sie Modelle, Rezepte und Workflows mit einem Klick von Civitai herunter.",
         "features": {
             "libraryStatus": "Sehen Sie auf einen Blick, welche Modelle und Versionen bereits in Ihrer lokalen Bibliothek vorhanden sind.",
             "oneClickDownloads": "Laden Sie Modelle, Rezepte, Workflows und erforderliche Komponenten mit einem Klick herunter.",
-            "downloadQueue": "Verwalten Sie parallele Downloads und Ihre Download-Warteschlange, ohne CivitAI zu verlassen."
+            "downloadQueue": "Verwalten Sie parallele Downloads und Ihre Download-Warteschlange, ohne Civitai zu verlassen."
         },
         "status": {
             "optional": "Optionale Erweiterung",
@@ -3119,7 +3119,7 @@
             "submitGithubIssue": "GitHub Issue einreichen",
             "joinDiscord": "Discord beitreten",
             "youtubeChannel": "YouTube-Kanal",
-            "civitaiProfile": "CivitAI-Profil",
+            "civitaiProfile": "Civitai-Profil",
             "supportKofi": "Auf Ko-fi unterstützen",
             "supportPatreon": "Auf Patreon unterstützen"
         },
@@ -3228,9 +3228,9 @@
             "checkpointReconnectFailed": "Fehler beim Neuverbinden des Checkpoints: {message}",
             "checkpointRestored": "Checkpoint auf die vorherige Verknüpfung zurückgesetzt",
             "checkpointRestoreFailed": "Fehler beim Wiederherstellen des Checkpoints: {message}",
-            "checkpointDownloadUnavailable": "Dieser Checkpoint kann ohne CivitAI-Kennungen nicht heruntergeladen werden - versuchen Sie, ihn mit einem lokalen Checkpoint neu zu verknüpfen",
+            "checkpointDownloadUnavailable": "Dieser Checkpoint kann ohne Civitai-Kennungen nicht heruntergeladen werden - versuchen Sie, ihn mit einem lokalen Checkpoint neu zu verknüpfen",
             "missingLoraDownloadInfo": "Download-Informationen für dieses LoRA fehlen",
-            "hashNotFoundOnCivitai": "Dieser LoRA-Hash kann auf CivitAI nicht aufgelöst werden - das Modell wurde möglicherweise aktualisiert oder der Hash ist ungültig",
+            "hashNotFoundOnCivitai": "Dieser LoRA-Hash kann auf Civitai nicht aufgelöst werden - das Modell wurde möglicherweise aktualisiert oder der Hash ist ungültig",
             "downloadLoraFailed": "LoRA-Download fehlgeschlagen: {message}",
             "cannotDelete": "Kann Rezept nicht löschen: Fehlende Rezept-ID",
             "deleteConfirmationError": "Fehler beim Anzeigen der Löschbestätigung",
@@ -3312,8 +3312,8 @@
             "bulkUpdatesChecking": "Ausgewählte {type}-Modelle werden auf Updates geprüft...",
             "bulkUpdatesSuccess": "Updates für {count} ausgewählte {type}-Modelle verfügbar",
             "bulkUpdatesNone": "Keine Updates für ausgewählte {type}-Modelle gefunden",
-            "bulkUpdatesMissing": "Ausgewählte {type}-Modelle sind nicht mit CivitAI-Updates verknüpft",
-            "bulkUpdatesPartialMissing": "{missing} ausgewählte {type}-Modelle ohne CivitAI-Verknüpfung übersprungen",
+            "bulkUpdatesMissing": "Ausgewählte {type}-Modelle sind nicht mit Civitai-Updates verknüpft",
+            "bulkUpdatesPartialMissing": "{missing} ausgewählte {type}-Modelle ohne Civitai-Verknüpfung übersprungen",
             "bulkUpdatesFailed": "Updates für ausgewählte {type}-Modelle konnten nicht geprüft werden: {message}",
             "invalidCharactersRemoved": "Ungültige Zeichen aus Dateiname entfernt",
             "filenameCannotBeEmpty": "Dateiname darf nicht leer sein",
@@ -3449,13 +3449,13 @@
         "contextMenu": {
             "contentRatingSet": "Inhaltsbewertung auf {level} gesetzt",
             "contentRatingFailed": "Fehler beim Setzen der Inhaltsbewertung: {message}",
-            "relinkSuccess": "Modell erfolgreich mit CivitAI neu verknüpft",
+            "relinkSuccess": "Modell erfolgreich mit Civitai neu verknüpft",
             "relinkFailed": "Fehler: {message}",
             "linkHfSuccess": "Modell erfolgreich mit seiner Modellquelle verknüpft",
             "linkHfFailed": "Fehler: {message}",
             "linkCivArchSuccess": "Modell erfolgreich über CivitArchive neu verknüpft",
-            "fetchMetadataFirst": "Bitte rufen Sie zuerst Metadaten von CivitAI ab",
-            "noCivitaiInfo": "Keine CivitAI-Informationen verfügbar",
+            "fetchMetadataFirst": "Bitte rufen Sie zuerst Metadaten von Civitai ab",
+            "noCivitaiInfo": "Keine Civitai-Informationen verfügbar",
             "missingHash": "Modell-Hash nicht verfügbar",
             "enrichNeedsSource": "Verknüpfen Sie dieses Modell zuerst mit einer Modellquelle (Modell verknüpfen → Mit Modellquelle verknüpfen)",
             "enrichUnsupportedSource": "Die KI-Anreicherung ist für {source}-Modelle nicht verfügbar"
@@ -3500,7 +3500,7 @@
             "metadataUpdateComplete": "Metadaten-Update abgeschlossen",
             "operationCancelled": "Vorgang vom Benutzer abgebrochen",
             "operationCancelledPartial": "Vorgang abgebrochen. {success} Elemente verarbeitet.",
-            "metadataFetchRateLimited": "Metadaten-Abruf wegen Ratenlimit abgebrochen — {success} von {total} aktualisiert, {failed} fehlgeschlagen, {skipped} übersprungen. Führen Sie den Abruf von CivitAI später erneut aus, um den Rest zu wiederholen.",
+            "metadataFetchRateLimited": "Metadaten-Abruf wegen Ratenlimit abgebrochen — {success} von {total} aktualisiert, {failed} fehlgeschlagen, {skipped} übersprungen. Führen Sie den Abruf von Civitai später erneut aus, um den Rest zu wiederholen.",
             "metadataFetchFailed": "Fehler beim Abrufen der Metadaten: {message}",
             "bulkMetadataCompleteAll": "Alle {count} {type}s erfolgreich aktualisiert",
             "bulkMetadataCompletePartial": "{success} von {total} {type}s aktualisiert",
@@ -3551,7 +3551,7 @@
         },
         "issues": {
             "civitai_api_key": {
-                "title": "CivitAI-API-Schlüssel"
+                "title": "Civitai-API-Schlüssel"
             },
             "cache_health": {
                 "title": "Zustand des Modell-Caches"
@@ -3607,14 +3607,14 @@
             "seconds": "Sekunden"
         },
         "civitaiExtension": {
-            "title": "Nutzen Sie LoRA Manager auf CivitAI",
+            "title": "Nutzen Sie LoRA Manager auf Civitai",
             "content": "Sehen Sie, welche Modelle Sie bereits besitzen, und laden Sie Modelle, Rezepte und Workflows mit einem Klick über LM Civitai Extension herunter."
         },
         "communitySupport": {
             "title": "Halten Sie LoRA Manager mit Ihrer Unterstützung am Leben ❤️",
-            "content": "LoRA Manager ist ein Herzensprojekt, das in Vollzeit von einem einzelnen Entwickler gepflegt wird. Ihre Unterstützung auf Ko-fi deckt Entwicklungskosten, ermöglicht neue Updates und gibt Ihnen als Dankeschön einen Lizenzschlüssel für die LM CivitAI-Erweiterung. Jeder Beitrag macht einen echten Unterschied.",
+            "content": "LoRA Manager ist ein Herzensprojekt, das in Vollzeit von einem einzelnen Entwickler gepflegt wird. Ihre Unterstützung auf Ko-fi deckt Entwicklungskosten, ermöglicht neue Updates und gibt Ihnen als Dankeschön einen Lizenzschlüssel für die LM Civitai-Erweiterung. Jeder Beitrag macht einen echten Unterschied.",
             "supportCta": "Auf Ko-fi unterstützen",
-            "learnMore": "Tutorial zur LM CivitAI-Erweiterung"
+            "learnMore": "Tutorial zur LM Civitai-Erweiterung"
         },
         "cacheHealth": {
             "corrupted": {
@@ -3632,13 +3632,13 @@
         },
         "otherModels": {
             "title": "Die Verwaltung weiterer Modelle ist verfügbar",
-            "content": "Scannen und verwalten Sie VAE-, Upscaler-, Text-Encoder-, CLIP-Vision- und ControlNet-Dateien und laden Sie sie von CivitAI herunter, alles auf einer eigenen Seite.",
+            "content": "Scannen und verwalten Sie VAE-, Upscaler-, Text-Encoder-, CLIP-Vision- und ControlNet-Dateien und laden Sie sie von Civitai herunter, alles auf einer eigenen Seite.",
             "enable": "Weitere Modelle aktivieren",
             "openSettings": "Einstellungen öffnen"
         },
         "bulkFetchPrompt": {
             "title": "Erwecken Sie Ihre Bibliothek zum Leben",
-            "content": "Ihr erster Scan hat {count} Modelle ohne Metadaten gefunden. Rufen Sie ihre Informationen von CivitAI ab, um Vorschaubilder, Beschreibungen und Trigger Words zu erhalten.",
+            "content": "Ihr erster Scan hat {count} Modelle ohne Metadaten gefunden. Rufen Sie ihre Informationen von Civitai ab, um Vorschaubilder, Beschreibungen und Trigger Words zu erhalten.",
             "fetch": "Metadaten abrufen",
             "later": "Vielleicht später"
         },
@@ -3940,7 +3940,7 @@
                 "stepReview": "Prüfen",
                 "stepMissing": "Fehlende LoRAs",
                 "sourceLabel": "Bild-URLs oder lokale Pfade",
-                "sourceTip": "CivitAI-Bild-URLs, direkte Bild-URLs oder lokale Bildpfade. Pro Zeile ein Eintrag.",
+                "sourceTip": "Civitai-Bild-URLs, direkte Bild-URLs oder lokale Bildpfade. Pro Zeile ein Eintrag.",
                 "sourceInfoAria": "Unterstützte Quellen",
                 "sourcePlaceholder": "https://civitai.com/images/1048293\n/path/to/recipe.png",
                 "uploadImages": "Bilder hochladen",
@@ -3952,7 +3952,7 @@
                 "downloadMissingNoneTip": "Keine herunterladbaren fehlenden LoRAs",
                 "selectedToDownload": "{count} zum Herunterladen ausgewählt",
                 "loraRootLabel": "LoRA-Stammordner",
-                "deletedLoraTip": "Auf CivitAI gelöscht und kann nicht heruntergeladen werden",
+                "deletedLoraTip": "Auf Civitai gelöscht und kann nicht heruntergeladen werden",
                 "importOne": "Rezept importieren",
                 "importMany": "{count} Rezepte importieren",
                 "importAndDownload": "Importieren & Herunterladen ({count})",
@@ -4017,6 +4017,7 @@
             "dirRelocate": "Zentralen Speicherordner verschieben",
             "helpTitle": "Hilfe & Tastenkürzel",
             "keyboardShortcuts": "Tastenkürzel",
+            "sectionsAria": "[TODO: Translate] Settings sections",
             "docsLinks": "Dokumentation & Support",
             "shortcutSearch": "Suche fokussieren",
             "shortcutBulk": "Massenauswahl umschalten",
@@ -4095,7 +4096,7 @@
             "saved": "Metadaten gespeichert",
             "saveFailed": "Metadaten konnten nicht gespeichert werden",
             "renameFailed": "Modelldatei konnte nicht umbenannt werden",
-            "relinked": "Modell mit CivitAI neu verknüpft",
+            "relinked": "Modell mit Civitai neu verknüpft",
             "sourceLinked": "Modellquellen-URL verknüpft",
             "linkFailed": "Modellquelle konnte nicht verknüpft werden"
         },
@@ -4172,6 +4173,7 @@
             "baseModelChip": "Basis",
             "directFilesOnly": "Nur direkte Dateien",
             "rootFilesOnly": "Nur Dateien im Stammordner",
+            "excludedBadge": "[TODO: Translate] Excluded",
             "listScopeEmptyTitleNoun": "[TODO: Translate] No {type} directly here",
             "listScopeEmptyBody": "[TODO: Translate] Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
             "sortShuffleGroup": "Zufällig",
@@ -4233,7 +4235,7 @@
             "movedNoun": "{count} {type} verschoben",
             "deletedNounToast": "{count} {type} gelöscht",
             "copyEmbeddingSyntaxLabel": "Embedding-Syntax kopieren",
-            "noCivitaiModelId": "Dieses Modell hat keine CivitAI-Modell-ID.",
+            "noCivitaiModelId": "Dieses Modell hat keine Civitai-Modell-ID.",
             "typeChip": "Typ",
             "autoOrganize": {
                 "scopeAll": "Alle Modelle der Bibliothek",
@@ -4275,7 +4277,7 @@
             "movedOne": "Modell verschoben",
             "movedMany": "{count} Modelle verschoben",
             "movePartial": "{ok} verschoben, {fail} fehlgeschlagen ({name})",
-            "noCivitaiIds": "Ausgewählte Modelle haben keine CivitAI-Modell-IDs.",
+            "noCivitaiIds": "Ausgewählte Modelle haben keine Civitai-Modell-IDs.",
             "partialResult": "{ok} aktualisiert, {fail} fehlgeschlagen",
             "partialResultFail": "{ok} aktualisiert, {fail} fehlgeschlagen{name}",
             "cancelledSummary": "Nach {ok} Aktualisierungen abgebrochen",
@@ -4303,7 +4305,7 @@
         "menu": {
             "title": "Modellaktionen",
             "metadataRefreshFailed": "Metadaten konnten nicht aktualisiert werden",
-            "metadataRefreshed": "Metadaten von CivitAI aktualisiert",
+            "metadataRefreshed": "Metadaten von Civitai aktualisiert",
             "standaloneShort": "Standalone"
         },
         "detail": {
@@ -4381,14 +4383,14 @@
             "negativePromptCopied": "Negativer Prompt in die Zwischenablage kopiert.",
             "nextExample": "Nächstes Beispiel",
             "nextModel": "Nächstes Modell",
-            "noCivitaiExamples": "Noch keine CivitAI-Beispiele.",
+            "noCivitaiExamples": "Noch keine Civitai-Beispiele.",
             "noCustomExamples": "Noch keine eigenen Beispiele.",
             "noExamplePathHint": "Der Beispielbilder-Ordner ist nicht festgelegt. Legen Sie ihn in den Einstellungen fest, um lokale Beispielbilder zu verwenden.",
             "noExamplesTitle": "Noch keine Beispiele",
             "noGenerationMeta": "Für dieses Beispiel wurden keine Generierungsmetadaten gefunden.",
             "noSelection": "Kein Modell ausgewählt.",
             "notes": "Notizen",
-            "openOnCivitai": "Auf CivitAI öffnen",
+            "openOnCivitai": "Auf Civitai öffnen",
             "openOriginal": "Original öffnen",
             "openViewer": "Vollbild-Viewer öffnen",
             "paramClipSkip": "Clip Skip",
@@ -4410,7 +4412,7 @@
             "setAsPreview": "Als Vorschau festlegen",
             "setPreviewFailed": "Vorschau konnte nicht festgelegt werden: {message}",
             "showAllExamples": "Alle Beispiele anzeigen",
-            "sourceCivitai": "CivitAI",
+            "sourceCivitai": "Civitai",
             "sourceCustom": "EIGEN",
             "tabsLabel": "Modellinformationen",
             "title": "Modelldetails",
@@ -4421,20 +4423,20 @@
             "editMetadataModelName": "Modellname",
             "editMetadataVersion": "Versionsname",
             "triggerRemove": "Trigger Word entfernen",
-            "linkCivitaiTitle": "Mit CivitAI / CivArchive verknüpfen",
+            "linkCivitaiTitle": "Mit Civitai / CivArchive verknüpfen",
             "relinkModelSubmit": "Modell neu verknüpfen",
             "linkSourceSubmit": "Quelle verknüpfen",
             "linkSourceClose": "Verknüpfungsdialog schließen",
-            "relinkWarning": "Überschreibt CivitAI-Metadaten und kann den Hash ändern",
+            "relinkWarning": "Überschreibt Civitai-Metadaten und kann den Hash ändern",
             "linkUrlCivitaiLabel": "Modellseiten-URL",
             "linkUrlSourceLabel": "Quellen-URL",
             "versions": {
                 "ignoreModelFailed": "Ignorieren-Einstellung des Modells konnte nicht aktualisiert werden",
                 "ignoreVersionFailed": "Ignorieren-Einstellung der Version konnte nicht aktualisiert werden",
                 "restored": "Lokale Datei wiederhergestellt",
-                "refreshTooltip": "Versionen von CivitAI aktualisieren",
+                "refreshTooltip": "Versionen von Civitai aktualisieren",
                 "empty": "Keine Versionen passen zu diesem Filter.",
-                "onsiteOnly": "Nur für die Generierung auf CivitAI",
+                "onsiteOnly": "Nur für die Generierung auf Civitai",
                 "downloading": "Wird heruntergeladen...",
                 "exitSelection": "Auswahl beenden",
                 "selectVersions": "Versionen auswählen",
@@ -4561,7 +4563,7 @@
             "titleRefreshMetadata": "Metadaten werden aktualisiert",
             "titleUnfavoriting": "Modelle werden aus Favoriten entfernt",
             "titleFavoriting": "Modelle werden zu Favoriten hinzugefügt",
-            "detailCheckingUpdates": "CivitAI wird auf Updates geprüft...",
+            "detailCheckingUpdates": "Civitai wird auf Updates geprüft...",
             "titleCheckUpdates": "Modell-Updates prüfen",
             "titleExampleImagesSync": "Synchronisierung der Beispielbilder",
             "titleMetadataFetch": "Metadatenabruf",
@@ -4593,17 +4595,17 @@
         "fetchAll": {
             "allUpdatedShort": "Metadaten aktualisiert",
             "allUpToDate": "Alle Metadaten sind bereits aktuell",
-            "reportScope": "CivitAI-Metadatenaktualisierung",
+            "reportScope": "Civitai-Metadatenaktualisierung",
             "viewReport": "Bericht anzeigen",
             "continuesInTasks": "Der Metadatenabruf läuft auf dem Server weiter",
-            "failed": "Metadaten konnten nicht von CivitAI abgerufen werden",
-            "menuItem": "Alle CivitAI-Metadaten abrufen",
+            "failed": "Metadaten konnten nicht von Civitai abgerufen werden",
+            "menuItem": "Alle Civitai-Metadaten abrufen",
             "cancelledInfo": "Metadatenabruf abgebrochen — Teilergebnisse im Bericht",
             "alreadyRunning": "Der Massenabruf von Metadaten läuft bereits",
             "rateLimitedTitle": "Metadatenabruf pausiert — Ratenlimit",
             "cancelledTitle": "Metadatenabruf abgebrochen",
             "reportTitle": "Bericht zum Metadatenabruf",
-            "rateLimitedHint": "CivitAI-Ratenlimit erreicht. Verbleibende Elemente wurden zurückgestellt — versuchen Sie es später erneut.",
+            "rateLimitedHint": "Civitai-Ratenlimit erreicht. Verbleibende Elemente wurden zurückgestellt — versuchen Sie es später erneut.",
             "cancelledHint": "Der Vorgang wurde beendet, bevor alle Elemente fertig waren.",
             "reportCopied": "Bericht in die Zwischenablage kopiert",
             "csvDownloadStarted": "CSV-Download gestartet",
@@ -4650,7 +4652,7 @@
                 "omittedFilesNote": "Dateien ohne Gewichtsdaten ausgelassen: {count}",
                 "stepReviewVersion": "Prüfen & Version",
                 "stepFiles": "Dateien",
-                "sourceSubtitle": "CivitAI, CivArchive, Hugging Face, ModelScope, OpenModelDB",
+                "sourceSubtitle": "Civitai, CivArchive, Hugging Face, ModelScope, OpenModelDB",
                 "fileCountOne": "1 Datei",
                 "fileCountMany": "{count} Dateien",
                 "weightFileOne": "1 Datei ausgewählt",
@@ -4664,13 +4666,13 @@
                 "succeededCount": "{count} erfolgreich",
                 "failedCount": "{count} fehlgeschlagen",
                 "cancelledCount": "{count} abgebrochen",
-                "buyOrUnlock": "Auf CivitAI kaufen oder freischalten",
+                "buyOrUnlock": "Auf Civitai kaufen oder freischalten",
                 "retryUnfinished": "Unvollständige wiederholen ({count})",
                 "skippedCount": "{count} übersprungen",
                 "totalCount": "{count} insgesamt",
                 "openSource": "Quelle öffnen"
             },
-            "unlockOnCivitai": "Auf CivitAI freischalten",
+            "unlockOnCivitai": "Auf Civitai freischalten",
             "openWizard": "Modelle herunterladen...",
             "batchAlreadyRunning": "Ein Download-Batch läuft bereits — versuchen Sie es erneut, sobald er abgeschlossen ist.",
             "batchStoppedSummary": "Download gestoppt: {succeeded} abgeschlossen, {cancelled} abgebrochen",
@@ -4698,7 +4700,7 @@
             "onlyShow": "Nur Updates anzeigen",
             "checkAllShort": "Nach Updates suchen...",
             "confirmTitle": "Updates für alle Modelle prüfen?",
-            "confirmBody": "Die erste Prüfung fragt alle erfassten Modelle bei CivitAI ab (kann viele API-Anfragen verursachen)."
+            "confirmBody": "Die erste Prüfung fragt alle erfassten Modelle bei Civitai ab (kann viele API-Anfragen verursachen)."
         },
         "autoOrganize": {
             "title": "Automatisch organisieren...",

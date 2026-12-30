@@ -269,7 +269,7 @@ const modelHash = computed(() =>
 
 // Local example files live under `example_images_path` and are keyed by the
 // model hash; they pair `image_<index>.<ext>` / `custom_<id>.<ext>` entries
-// with CivitAI images and custom imports.
+// with Civitai images and custom imports.
 const exampleFilesQuery = useQuery({
   queryKey: computed(() => ['lora', 'example-files', modelHash.value] as const),
   queryFn: ({ signal }) => fetchExampleImageFiles(modelHash.value, undefined, signal),
@@ -332,7 +332,7 @@ function retryDetails(): void {
 }
 
 /* ---------------------------------------------------------------------------
- * Tabs and lazy CivitAI versions
+ * Tabs and lazy Civitai versions
  * ------------------------------------------------------------------------- */
 
 const activeTab = ref<DetailTab>('overview')
@@ -5632,7 +5632,7 @@ onBeforeUnmount(() => {
                   <button type="button" class="font-medium text-accent hover:underline" data-testid="detail-model-description-add" @click="startInlineEdit('modelDescription', $event.currentTarget)">{{ t('common.actions.add') }}</button>
                 </div>
 
-                <!-- Quiet pinned Overview footer: hash fingerprints on the left, CivitAI IDs on the right, group-level wrap only. -->
+                <!-- Quiet pinned Overview footer: hash fingerprints on the left, Civitai IDs on the right, group-level wrap only. -->
                 <div class="mt-auto pt-4">
                   <div v-if="detail.legacyFormat" class="mb-3 flex items-center justify-between gap-3 rounded border border-line px-3 py-2" data-testid="detail-legacy-notice">
                     <span class="lm-t-label text-ink-soft">{{ t('webui.detail.legacyNotice', {}) }}</span>
@@ -5792,7 +5792,7 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
 
-                <!-- Missing example_images_path hint banner (shown even when CivitAI examples exist) -->
+                <!-- Missing example_images_path hint banner (shown even when Civitai examples exist) -->
                 <div
                   v-if="!exampleImagesPath"
                   class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber/35 bg-amber/10 px-3 py-2"
@@ -6241,7 +6241,7 @@ onBeforeUnmount(() => {
   mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
 }
 
-/* Sanitized CivitAI descriptions rendered with v-html. */
+/* Sanitized Civitai descriptions rendered with v-html. */
 .lm-detail-description {
   --lm-read-leading: var(--lm-lh-read);
   font-family: var(--font-sans);

@@ -78,7 +78,7 @@ export function clampText(value: string, max = 120): string {
   return `${value.slice(0, max - 1).trimEnd()}…`
 }
 
-/** Format an ISO-8601 CivitAI timestamp as a short date in the active UI locale (e.g. "Nov 10, 2026"). */
+/** Format an ISO-8601 Civitai timestamp as a short date in the active UI locale (e.g. "Nov 10, 2026"). */
 export function formatIsoDate(value: string | null | undefined): string {
   if (!value || typeof value !== 'string') return ''
   const date = new Date(value)

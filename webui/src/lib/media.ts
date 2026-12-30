@@ -52,7 +52,7 @@ export function isVideoPreviewUrl(url: string | null | undefined): boolean {
 export const FALLBACK_PREVIEW_PATH = '/loras_static/images/no-preview.png'
 
 /**
- * CivitAI's image CDN exposes resized derivatives by replacing the
+ * Civitai's image CDN exposes resized derivatives by replacing the
  * `/original=true/` segment with `/width=<n>/`. Use a 450px derivative for
  * gallery tiles / showcase thumbs (100 KB instead of multiple MB) and keep
  * the original URL for the anchor target.

@@ -12,7 +12,7 @@ beforeEach(() => {
 })
 
 describe('detectLinkPreview', () => {
-  it('parses CivitAI / CivArchive relink URLs with optional modelVersionId', () => {
+  it('parses Civitai / CivArchive relink URLs with optional modelVersionId', () => {
     expect(detectLinkPreview('civitai', 'https://civitai.com/models/12345?modelVersionId=678')).toMatchObject({
       valid: true,
       kind: 'relink',

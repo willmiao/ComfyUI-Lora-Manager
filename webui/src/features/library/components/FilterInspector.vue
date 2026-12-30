@@ -102,7 +102,7 @@ const ADVANCED_LICENSE_LABELS: Record<string, LicenseItemSpec> = {
     labelKey: 'header.filter.generationServices',
     fallback: 'Generation Services',
     tooltipKey: 'header.filter.generationServicesTooltip',
-    tooltipFallback: 'Allow offering the model through CivitAI or other generation services',
+    tooltipFallback: 'Allow offering the model through Civitai or other generation services',
   },
   merges: {
     key: 'merges',

@@ -148,7 +148,7 @@ const sourceAvailable = computed(() => Boolean(sourceTarget.value?.url))
 const sourceLabel = computed(() => {
   const target = sourceTarget.value
   if (!target) return t('modelCard.actions.notAvailableFromCivitai', {})
-  if (target.label === 'CivitAI') return t('modelCard.actions.viewOnCivitai', {})
+  if (target.label === 'Civitai') return t('modelCard.actions.viewOnCivitai', {})
   if (target.label === 'Hugging Face') return t('modelCard.actions.viewOnHuggingFace', {})
   return t('modelCard.actions.viewOnSource', { source: target.label })
 })
@@ -594,7 +594,7 @@ function loadCycleFrames(model: LoraModel, settings: AppSettings): Promise<strin
 
     let civitai = model.civitai || {}
     // List cache entries are lightweight and omit civitai.images — fetch full
-    // CivitAI metadata on hover intent when needed (classic CardPreviewCycler).
+    // Civitai metadata on hover intent when needed (classic CardPreviewCycler).
     // Bind to this card's library prefix so hovering a checkpoint/other card
     // never reads it through the loras endpoint.
     if (!Array.isArray(civitai.images) || civitai.images.length === 0) {
@@ -1061,7 +1061,7 @@ onBeforeUnmount(() => {
           v-if="isExcludedCard"
           class="rounded-md border border-[#E0A354]/60 bg-[#E0A354] px-[7px] py-1 font-mono lm-t-badge font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
           data-testid="card-excluded-badge"
-        >EXCLUDED</span>
+        >{{ t('webui.library.excludedBadge', {}) }}</span>
         <span
           v-if="hasVisibleSubtype && cardTypeBadge"
           class="lm-card-badge inline-flex items-center rounded-md border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-[8px] font-mono lm-t-badge font-medium uppercase leading-none tracking-[0.06em] text-[var(--lm-on-art)] backdrop-blur-md"
@@ -1283,7 +1283,7 @@ onBeforeUnmount(() => {
           v-if="!bulkMode"
           type="button"
           class="lm-card-touch-menu"
-          aria-label="More actions"
+          :aria-label="t('webui.library.moreActions', {})"
           data-testid="card-touch-menu"
           @click.stop="onTouchMenuClick"
         >

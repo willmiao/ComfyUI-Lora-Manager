@@ -153,7 +153,7 @@ describe('normalizeModelDetail', () => {
     expect(data!.modifiedAt).toBe(1797400000)
   })
 
-  it('pairs local example files with downloaded CivitAI and custom entries', () => {
+  it('pairs local example files with downloaded Civitai and custom entries', () => {
     const data = normalizeModelDetail(listModel, rawDetails, undefined, localFiles)!
     expect(data.examples.map((example) => example.key)).toEqual([
       'civitai:0',
@@ -277,7 +277,7 @@ describe('normalizeModelDetail', () => {
     expect(data.fileSize).toBe(19256832)
   })
 
-  it('falls back to source and Hugging Face links when CivitAI ids are absent', () => {
+  it('falls back to source and Hugging Face links when Civitai ids are absent', () => {
     const source = normalizeModelDetail(
       { ...listModel, civitai: {} },
       { source_url: 'https://huggingface.co/x', source_platform: 'huggingface' },
@@ -325,7 +325,7 @@ describe('example metadata and rating helpers', () => {
     })
   })
 
-  it('extracts examples from a raw CivitAI object', () => {
+  it('extracts examples from a raw Civitai object', () => {
     const examples = extractExamples(rawDetails.civitai, [])
     expect(examples).toHaveLength(3)
     expect(examples[0]!.key).toBe('civitai:0')
