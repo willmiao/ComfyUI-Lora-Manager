@@ -3,16 +3,22 @@
 PyTorch 2.16 refuses to load the original (non-zip) ``torch.save`` format with
 ``weights_only=True``, which is how ComfyUI loads every pickle checkpoint.
 Detection only compares the file header: nothing is unpickled, and torch is
-not needed.
+not needed to inspect a file. Whether the warning applies depends on the
+runtime (ComfyUI plugin mode on PyTorch 2.16+); see
+:func:`legacy_format_warning_active`.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
 
 #: Extensions ComfyUI loads through ``torch.load``.
 PICKLE_EXTENSIONS = frozenset({".pt", ".pth", ".ckpt", ".bin", ".pt2", ".pkl"})
+
+#: First PyTorch release that refuses non-zip checkpoints with ``weights_only=True``.
+LEGACY_FORMAT_MIN_TORCH_VERSION = (2, 16)
 
 #: A legacy file starts with the pickled magic number 0x1950A86A20F9469CFC6C:
 #: the ``LONG1`` opcode, its length and the little-endian bytes. The two bytes
@@ -42,3 +48,48 @@ def is_legacy_checkpoint_cached(file_path: str, size: int) -> bool:
 
     del size
     return is_legacy_checkpoint(file_path)
+
+
+@lru_cache(maxsize=1)
+def get_torch_version() -> str | None:
+    """Return the installed PyTorch version, or ``None`` when unavailable.
+
+    ComfyUI plugin mode runs inside ComfyUI's Python process, where torch is
+    already installed. Standalone mode does not load torch models, and
+    :func:`legacy_format_warning_active` returns before calling this.
+    """
+
+    try:
+        import torch  # pyright: ignore[reportMissingImports]
+    except Exception:
+        return None
+    version = getattr(torch, "__version__", None)
+    if not isinstance(version, str) or not version:
+        version = getattr(getattr(torch, "version", None), "__version__", None)
+    return version if isinstance(version, str) and version else None
+
+
+def parse_torch_major_minor(version: str | None) -> tuple[int, int] | None:
+    """Parse the leading major/minor numbers from a PyTorch version string."""
+
+    if not isinstance(version, str):
+        return None
+    match = re.match(r"\s*(\d+)\.(\d+)", version)
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def legacy_format_warning_active() -> bool:
+    """Return whether this runtime refuses legacy non-zip torch checkpoints.
+
+    Only ComfyUI plugin mode on PyTorch 2.16+ loads models through ComfyUI's
+    ``weights_only=True`` path. Standalone mode does not load torch models, and
+    older PyTorch releases still accept the legacy format, so neither mode
+    should show the badge.
+    """
+
+    if os.environ.get("LORA_MANAGER_STANDALONE", "0") == "1":
+        return False
+    parsed = parse_torch_major_minor(get_torch_version())
+    return parsed is not None and parsed >= LEGACY_FORMAT_MIN_TORCH_VERSION

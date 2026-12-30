@@ -200,7 +200,7 @@
             "versionCount": "{count} גרסאות",
             "viewAllVersions": "הצג את כל הגרסאות המקומיות",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "quantManual": "הוגדר ידנית — קישור מחדש וסריקה חוזרת לא ישנו אותו",
             "quantResetAuto": "החזר לאוטומטי"
         }
@@ -4278,7 +4278,7 @@
             "openDetails": "[TODO: Translate] {name} — open details",
             "dropPreview": "[TODO: Translate] Drop to replace preview",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "editQuantization": "[TODO: Translate] Edit precision / quantization",
             "quantSaved": "[TODO: Translate] Precision updated",
             "reblur": "[TODO: Translate] Hide sensitive content again"

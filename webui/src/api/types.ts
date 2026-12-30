@@ -52,7 +52,7 @@ export interface LoraModel {
   version_count?: number | null
   quantization?: string | null
   quantization_source?: string | null
-  /** Pre-1.6 torch checkpoint that PyTorch 2.16+ refuses to load safely. */
+  /** True when the legacy-format badge applies: a pre-1.6 torch checkpoint in ComfyUI plugin mode on PyTorch 2.16+. */
   legacy_format?: boolean
   source_platform?: string
   source_url?: string

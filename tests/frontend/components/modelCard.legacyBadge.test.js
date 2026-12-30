@@ -111,7 +111,15 @@ describe('ModelCard legacy format badge', () => {
       const card = createModelCard(createCheckpointModel({ legacy_format }), 'checkpoints');
       const badge = card.querySelector('.legacy-badge');
       expect(Boolean(badge)).toBe(shown);
-      if (shown) expect(badge.title).toContain('weights_only=True');
+      if (shown) {
+        expect(badge.title).toContain('Legacy format:');
+        expect(badge.title).toContain('weights_only=True');
+        expect(badge.getAttribute('role')).toBe('img');
+        expect(badge.getAttribute('aria-label')).toBe('Legacy format');
+        expect(badge.querySelector('i.fa-exclamation-triangle')).toBeTruthy();
+        expect(badge.textContent).toBe('');
+        expect(badge.closest('.version-row')).toBeNull();
+      }
     }
   );
 });

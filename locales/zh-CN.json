@@ -200,7 +200,7 @@
             "versionCount": "{count} 个版本",
             "viewAllVersions": "查看所有本地版本",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "quantManual": "手动设置 — 重新关联和重新扫描不会更改此值",
             "quantResetAuto": "重置为自动"
         }
@@ -4278,7 +4278,7 @@
             "openDetails": "{name} —— 打开详情",
             "dropPreview": "拖放到此处以替换预览",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "editQuantization": "编辑精度 / 量化",
             "quantSaved": "精度已更新",
             "reblur": "再次隐藏敏感内容"

@@ -200,7 +200,7 @@
             "versionCount": "{count} Versionen",
             "viewAllVersions": "Alle lokalen Versionen anzeigen",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "quantManual": "Manuell festgelegt — erneutes Verknüpfen und Scannen ändern den Wert nicht",
             "quantResetAuto": "Auf Auto zurücksetzen"
         }
@@ -4278,7 +4278,7 @@
             "openDetails": "{name} — Details öffnen",
             "dropPreview": "Ablegen, um die Vorschau zu ersetzen",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Saved in the old non-zip PyTorch format. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "editQuantization": "Präzision / Quantisierung bearbeiten",
             "quantSaved": "Präzision aktualisiert",
             "reblur": "Sensible Inhalte wieder verbergen"

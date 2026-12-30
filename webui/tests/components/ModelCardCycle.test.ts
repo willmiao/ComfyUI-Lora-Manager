@@ -151,10 +151,23 @@ describe('ModelCard hover cycling & group versions link', () => {
     w2.unmount()
   })
 
-  it('marks legacy PyTorch checkpoints only', () => {
+  it('marks legacy PyTorch checkpoints only with an icon-only badge last in the cover top row', () => {
     for (const legacy_format of [true, false]) {
-      const w = mount(ModelCard, { props: { model: makeCardModel({ legacy_format }), settings: makeSettings() } })
-      expect(w.find('[data-testid="card-legacy-badge"]').exists()).toBe(legacy_format)
+      const w = mount(ModelCard, { props: { model: makeCardModel({ legacy_format, update_available: true }), settings: makeSettings() } })
+      const badge = w.find('[data-testid="card-legacy-badge"]')
+      expect(badge.exists()).toBe(legacy_format)
+      if (legacy_format) {
+        expect(badge.text()).toBe('')
+        expect(badge.find('svg').exists()).toBe(true)
+        expect(badge.attributes('role')).toBe('img')
+        expect(badge.attributes('aria-label')).toBe('Legacy format')
+        expect(badge.attributes('title')).toContain('Legacy format:')
+        expect(badge.attributes('title')).toContain('weights_only=True')
+        const topBadges = badge.element.closest('.lm-card-top-badges')
+        expect(topBadges).not.toBeNull()
+        expect(topBadges?.lastElementChild).toBe(badge.element)
+        expect(badge.element.closest('[data-testid="card-meta-row"]')).toBeNull()
+      }
       w.unmount()
     }
   })
