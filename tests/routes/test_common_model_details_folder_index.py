@@ -291,3 +291,24 @@ async def test_details_preview_url_is_served_once_and_not_double_wrapped(
     )
     raw_metadata = json.loads(resp_raw.text)["metadata"]
     assert raw_metadata["preview_url"] == expected_url
+
+@pytest.mark.asyncio
+async def test_details_uses_lora_casing_when_model_is_missing() -> None:
+    from py.routes.handlers.model_query_support import build_model_details_response
+
+    class Service:
+        model_type = "lora"
+        scanner = SimpleNamespace(get_cached_data=lambda: _async(SimpleNamespace(raw_data=[])))
+
+        async def get_model_info_by_name(self, name: str):
+            return None
+
+    resp = await build_model_details_response(
+        Service(),
+        _DummyRequest({"name": "missing.safetensors"}),
+        logger=logging.getLogger("test"),
+        settings_manager_factory=lambda: None,
+    )
+    payload = json.loads(resp.text)
+    assert resp.status == 404
+    assert payload["error"] == "LoRA not found in the local library"

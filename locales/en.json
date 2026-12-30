@@ -4373,6 +4373,7 @@
       "loadErrorBody": "The model details could not be loaded right now. Try again or open the classic UI.",
       "loadErrorTitle": "Could not load model details",
       "loadWarning": "Could not refresh details. Showing the saved information.",
+      "openClassicUi": "Open Classic UI",
       "loading": "Loading model details",
       "moreExampleActions": "More example actions",
       "negativePrompt": "Negative",

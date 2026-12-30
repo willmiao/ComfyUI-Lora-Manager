@@ -4373,6 +4373,7 @@
             "loadErrorBody": "Die Modelldetails konnten derzeit nicht geladen werden. Versuchen Sie es erneut oder öffnen Sie die klassische Oberfläche.",
             "loadErrorTitle": "Modelldetails konnten nicht geladen werden",
             "loadWarning": "Details konnten nicht aktualisiert werden. Gespeicherte Informationen werden angezeigt.",
+            "openClassicUi": "[TODO: Translate] Open Classic UI",
             "loading": "Modelldetails werden geladen",
             "moreExampleActions": "Weitere Beispielaktionen",
             "negativePrompt": "Negativ-Prompt",

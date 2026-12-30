@@ -155,7 +155,8 @@ async def build_model_details_response(
         if metadata is None:
             metadata = await service.get_model_info_by_name(name)
         if metadata is None:
-            label = str(getattr(service, "model_type", "") or "model").capitalize()
+            raw_type = str(getattr(service, "model_type", "") or "model").lower()
+            label = "LoRA" if raw_type in {"lora", "loras"} else raw_type.capitalize()
             return web.json_response(
                 {"success": False, "error": f"{label} not found in the local library"},
                 status=404,

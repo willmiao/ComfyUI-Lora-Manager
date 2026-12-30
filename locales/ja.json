@@ -4373,6 +4373,7 @@
             "loadErrorBody": "現在モデルの詳細を読み込めませんでした。再試行するか、クラシック UI を開いてください。",
             "loadErrorTitle": "モデルの詳細を読み込めませんでした",
             "loadWarning": "詳細を更新できませんでした。保存済みの情報を表示しています。",
+            "openClassicUi": "[TODO: Translate] Open Classic UI",
             "loading": "モデルの詳細を読み込み中",
             "moreExampleActions": "その他の例の操作",
             "negativePrompt": "ネガティブ",

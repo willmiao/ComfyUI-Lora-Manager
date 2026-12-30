@@ -4373,6 +4373,7 @@
             "loadErrorBody": "Los detalles del modelo no se pudieron cargar ahora mismo. Inténtalo de nuevo o abre la interfaz clásica.",
             "loadErrorTitle": "No se pudieron cargar los detalles del modelo",
             "loadWarning": "No se pudieron actualizar los detalles. Se muestra la información guardada.",
+            "openClassicUi": "[TODO: Translate] Open Classic UI",
             "loading": "Cargando detalles del modelo",
             "moreExampleActions": "Más acciones de ejemplo",
             "negativePrompt": "Negativo",

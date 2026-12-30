@@ -4373,6 +4373,7 @@
             "loadErrorBody": "지금은 모델 세부 정보를 불러올 수 없습니다. 다시 시도하거나 클래식 UI를 여세요.",
             "loadErrorTitle": "모델 세부 정보를 불러오지 못했습니다",
             "loadWarning": "세부 정보를 새로고침하지 못했습니다. 저장된 정보를 표시합니다.",
+            "openClassicUi": "[TODO: Translate] Open Classic UI",
             "loading": "모델 세부 정보 로딩 중",
             "moreExampleActions": "추가 예시 작업",
             "negativePrompt": "네거티브",

@@ -4373,6 +4373,7 @@
             "loadErrorBody": "Les détails du modèle n’ont pas pu être chargés pour le moment. Réessayez ou ouvrez l’interface classique.",
             "loadErrorTitle": "Impossible de charger les détails du modèle",
             "loadWarning": "Impossible d’actualiser les détails. Affichage des informations enregistrées.",
+            "openClassicUi": "[TODO: Translate] Open Classic UI",
             "loading": "Chargement des détails du modèle",
             "moreExampleActions": "Plus d’actions sur l’exemple",
             "negativePrompt": "Négatif",

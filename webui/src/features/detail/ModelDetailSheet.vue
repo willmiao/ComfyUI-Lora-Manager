@@ -97,6 +97,7 @@ import {
 } from './modelDetail'
 import { exampleToPreviewSource, resolvePreviewSourceKey } from './previewSource'
 import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
+import { switchWebuiUiMode } from '@/lib/uiModeSwitch'
 import { buildLicenseIcons } from './licenseIcons'
 import { overviewCapabilityFlags, type DetailResourceKind } from './overviewCapabilities'
 import {
@@ -321,6 +322,10 @@ const loadErrorDetail = computed(() => {
 })
 
 const targetFilePath = computed(() => props.filePath || detail.value?.filePath || '')
+
+function openClassicUi(): void {
+  void switchWebuiUiMode('legacy')
+}
 
 function retryDetails(): void {
   void detailsQuery.refetch()
@@ -4782,6 +4787,15 @@ onBeforeUnmount(() => {
                         />
                         <RefreshCw v-else :size="12" :stroke-width="2" aria-hidden="true" />
                         {{ t('common.actions.retry', {}) }}
+                      </button>
+                      <button
+                        type="button"
+                        class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                        data-testid="detail-open-classic"
+                        @click="openClassicUi"
+                      >
+                        <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
+                        {{ t('webui.detail.openClassicUi', {}) }}
                       </button>
                     </div>
                   </div>

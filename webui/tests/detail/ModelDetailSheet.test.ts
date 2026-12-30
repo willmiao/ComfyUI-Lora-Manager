@@ -15,6 +15,7 @@ import {
 import { resetI18n } from '../components/fixtures'
 import type { AppSettings, LoraDetailsResponse, LoraModel } from '@/api/types'
 import { useToastStore } from '@/stores/toasts'
+import { UI_MODE_COOKIE, uiModeNavigation } from '@/lib/uiModeSwitch'
 
 const api = vi.hoisted(() => ({
   fetchLoraDetails: vi.fn(),
@@ -1229,7 +1230,16 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     expect(textOf(q('detail-error-message'))).toContain('LoRA not found in the local library')
     expect(qExists('detail-retry')).toBe(true)
 
-    expect(qExists('detail-open-classic')).toBe(false)
+    const classicButton = q<HTMLButtonElement>('detail-open-classic')
+    expect(textOf(classicButton)).toContain('Open Classic UI')
+    const navigationSpy = vi.spyOn(uiModeNavigation, 'assign').mockImplementation(() => {})
+    document.cookie = `${UI_MODE_COOKIE}=; path=/; max-age=0`
+    await click(classicButton)
+    await settle()
+    expect(document.cookie).toContain(`${UI_MODE_COOKIE}=legacy`)
+    expect(navigationSpy).toHaveBeenCalledWith(window.location.href)
+    navigationSpy.mockRestore()
+    document.cookie = `${UI_MODE_COOKIE}=; path=/; max-age=0`
 
     await click(q('detail-retry'))
     await settle()

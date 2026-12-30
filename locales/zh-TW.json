@@ -4373,6 +4373,7 @@
             "loadErrorBody": "目前無法載入模型詳細資訊。請再試一次或開啟經典介面。",
             "loadErrorTitle": "無法載入模型詳細資訊",
             "loadWarning": "無法重新整理詳細資訊。目前顯示已儲存的資訊。",
+            "openClassicUi": "[TODO: Translate] Open Classic UI",
             "loading": "正在載入模型詳細資訊",
             "moreExampleActions": "更多範例操作",
             "negativePrompt": "負面提示詞",
