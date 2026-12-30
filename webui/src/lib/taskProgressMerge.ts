@@ -22,11 +22,6 @@ export function mergeProgressTask(options: {
 
   const merged: TaskEntry = continuingExisting && existing
     ? {
-        id: classified.taskId,
-        kind: existing.kind,
-        title: existing.title,
-        status: 'running',
-        createdAt: existing.createdAt,
         ...existing,
         ...(incomingStatus === 'running'
           ? {
@@ -39,14 +34,19 @@ export function mergeProgressTask(options: {
             }
           : {}),
         ...classified.patch,
+        id: classified.taskId,
+        kind: existing.kind,
+        title: classified.patch.title ?? existing.title,
+        status: classified.patch.status ?? existing.status,
+        createdAt: existing.createdAt,
       }
     : {
+        ...classified.patch,
         id: classified.taskId,
         kind: defaultKind,
-        title: defaultTitle,
-        status: 'running',
+        title: classified.patch.title ?? defaultTitle,
+        status: classified.patch.status ?? 'running',
         createdAt: now,
-        ...classified.patch,
       }
 
   const effectiveStatus = classified.patch.status ?? existing?.status ?? 'running'
