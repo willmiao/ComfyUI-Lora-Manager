@@ -4024,6 +4024,7 @@
             "shortcutDownload": "打开下载向导",
             "shortcutSelectAll": "选择所有已加载模型",
             "shortcutPrevNextModel": "上一个 / 下一个模型（详情中）",
+            "shortcutPrevNextMedia": "[TODO: Translate] Previous / next example or preview (in detail)",
             "shortcutClose": "关闭对话框 / 退出批量模式",
             "docRepo": "GitHub 仓库",
             "docWiki": "Wiki 与用户指南",

@@ -4024,6 +4024,7 @@
             "shortcutDownload": "다운로드 마법사 열기",
             "shortcutSelectAll": "불러온 모델 모두 선택",
             "shortcutPrevNextModel": "이전 / 다음 모델 (상세 정보에서)",
+            "shortcutPrevNextMedia": "[TODO: Translate] Previous / next example or preview (in detail)",
             "shortcutClose": "대화 상자 닫기 / 일괄 모드 종료",
             "docRepo": "GitHub 저장소",
             "docWiki": "위키 및 사용자 가이드",

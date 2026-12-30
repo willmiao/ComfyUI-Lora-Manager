@@ -4024,6 +4024,7 @@
             "shortcutDownload": "Abrir el asistente de descarga",
             "shortcutSelectAll": "Seleccionar todos los modelos cargados",
             "shortcutPrevNextModel": "Modelo anterior / siguiente (en el detalle)",
+            "shortcutPrevNextMedia": "[TODO: Translate] Previous / next example or preview (in detail)",
             "shortcutClose": "Cerrar diálogo / salir del modo por lotes",
             "docRepo": "Repositorio de GitHub",
             "docWiki": "Wiki y guía de usuario",

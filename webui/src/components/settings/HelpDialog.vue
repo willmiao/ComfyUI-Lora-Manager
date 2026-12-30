@@ -15,7 +15,8 @@ const shortcuts = [
   { keys: ['R'], labelKey: 'webui.settings.shortcutRefresh' },
   { keys: ['D'], labelKey: 'webui.settings.shortcutDownload' },
   { keys: ['Ctrl/⌘', 'A'], labelKey: 'webui.settings.shortcutSelectAll' },
-  { keys: ['[', ']'], labelKey: 'webui.settings.shortcutPrevNextModel' },
+  { keys: ['←', '→'], labelKey: 'webui.settings.shortcutPrevNextModel' },
+  { keys: ['[', ']'], labelKey: 'webui.settings.shortcutPrevNextMedia' },
   { keys: ['Esc'], labelKey: 'webui.settings.shortcutClose' },
 ]
 

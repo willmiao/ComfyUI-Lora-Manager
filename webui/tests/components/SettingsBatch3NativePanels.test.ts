@@ -229,6 +229,17 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     expect(exists('help-shortcut-shortcutSearch')).toBe(true)
     expect(exists('help-shortcut-shortcutBulk')).toBe(true)
     expect(exists('help-shortcut-shortcutRefresh')).toBe(true)
+    const selectAll = document.querySelector<HTMLElement>('[data-testid="help-shortcut-shortcutSelectAll"]')!
+    expect(selectAll.textContent).toContain('Select all matching models')
+    expect(selectAll.textContent).not.toContain('loaded models')
+    const prevNextModel = document.querySelector<HTMLElement>('[data-testid="help-shortcut-shortcutPrevNextModel"]')!
+    expect(prevNextModel.textContent).toContain('Previous / next model (in detail)')
+    expect(prevNextModel.textContent).toContain('←')
+    expect(prevNextModel.textContent).toContain('→')
+    const prevNextMedia = document.querySelector<HTMLElement>('[data-testid="help-shortcut-shortcutPrevNextMedia"]')!
+    expect(prevNextMedia.textContent).toContain('Previous / next example or preview (in detail)')
+    expect(prevNextMedia.textContent).toContain('[')
+    expect(prevNextMedia.textContent).toContain(']')
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-testid^="help-link-"]'))
     expect(links.length).toBe(4)
     for (const a of links) {

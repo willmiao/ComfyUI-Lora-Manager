@@ -4024,6 +4024,7 @@
             "shortcutDownload": "Открыть мастер загрузки",
             "shortcutSelectAll": "Выбрать все загруженные модели",
             "shortcutPrevNextModel": "Предыдущая / следующая модель (в сведениях)",
+            "shortcutPrevNextMedia": "[TODO: Translate] Previous / next example or preview (in detail)",
             "shortcutClose": "Закрыть диалог / выйти из массового режима",
             "docRepo": "Репозиторий GitHub",
             "docWiki": "Wiki и руководство пользователя",

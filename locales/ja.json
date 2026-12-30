@@ -4024,6 +4024,7 @@
             "shortcutDownload": "ダウンロードウィザードを開く",
             "shortcutSelectAll": "読み込み済みのすべてのモデルを選択",
             "shortcutPrevNextModel": "前 / 次のモデル（詳細ビュー内）",
+            "shortcutPrevNextMedia": "[TODO: Translate] Previous / next example or preview (in detail)",
             "shortcutClose": "ダイアログを閉じる / 一括モードを終了",
             "docRepo": "GitHub リポジトリ",
             "docWiki": "Wiki とユーザーガイド",
