@@ -185,6 +185,36 @@ describe('runSequentialDownloadBatch S8 skip, WS lifecycle and retry contract', 
     expect(base.taskStore.items[0]?.status).toBe('error')
   })
 
+  it('clears retry metadata when a transient WS error is followed by HTTP success', async () => {
+    const wsRef: { cb: ((message: unknown) => void) | null } = { cb: null }
+    let resolveHttp!: (value: unknown) => void
+    const base = makeDeps()
+    const run = runSequentialDownloadBatch([job('1')], {
+      ...base,
+      openProgress: (_url, cb) => {
+        wsRef.cb = cb
+        return vi.fn()
+      },
+      executeCivitai: () => new Promise((resolve) => {
+        resolveHttp = resolve
+      }),
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    wsRef.cb?.({ status: 'error', error: 'temporary socket error' })
+    expect(base.taskStore.items[0]?.retryKind).toBe('download-batch')
+    expect(base.taskStore.items[0]?.canRetry).toBe(true)
+
+    resolveHttp({ success: true })
+    await run
+    const finished = base.taskStore.items[0]!
+    expect(finished.status).toBe('completed')
+    expect(finished.canRetry).toBe(false)
+    expect(finished.retryKind).toBeUndefined()
+    expect(finished.retryData).toBeUndefined()
+    expect(base.taskStore.hasRetryHandler(finished.id)).toBe(false)
+  })
+
   it('calls onRetryable for failed and cancelled jobs, not skipped, and copies sourceUrl on queued cancels', async () => {
     const onRetryable = vi.fn()
     const base = makeDeps()
