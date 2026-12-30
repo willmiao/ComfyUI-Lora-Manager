@@ -131,6 +131,28 @@ async def test_get_opened_map_reloads_when_only_ns_mtime_changes(tmp_path, monke
 
 
 @pytest.mark.asyncio
+async def test_refresh_preserves_pending_opens_before_save(tmp_path, monkeypatch):
+    stats, tasks, settings_dir = _prepare(tmp_path, monkeypatch)
+    stats_file = settings_dir / "stats" / RecipeOpenStats.STATS_FILENAME
+    try:
+        stats.record_open("local")
+        stats.record_open("shared")
+        pending = stats.get_opened_map()
+
+        # Another process saves before the debounced writer runs.
+        stats_file.parent.mkdir(parents=True, exist_ok=True)
+        external = {"remote": 100.0, "shared": pending["shared"] + 10.0}
+        stats_file.write_text(json.dumps(external), encoding="utf-8")
+
+        expected = {**pending, **external}
+        assert stats.get_opened_map() == expected
+        assert await stats.save_stats()
+        assert json.loads(stats_file.read_text(encoding="utf-8")) == expected
+    finally:
+        await _finalize(tasks)
+
+
+@pytest.mark.asyncio
 async def test_save_merges_entries_written_by_another_process(tmp_path, monkeypatch):
     stats, tasks, settings_dir = _prepare(tmp_path, monkeypatch)
     stats_file = settings_dir / "stats" / RecipeOpenStats.STATS_FILENAME
