@@ -39,6 +39,10 @@ const activeTasks = computed(() =>
   taskStore.items.filter((task) => task.status === 'running' || task.status === 'paused'),
 )
 
+const hasCompletedHistory = computed(() =>
+  taskStore.history.some((entry) => entry.status === 'completed'),
+)
+
 function hasProgress(task: TaskEntry): boolean {
   return task.progress !== null && task.progress !== undefined
 }
@@ -266,7 +270,7 @@ function openWizardFromTaskCenter(): void {
       <button
         type="button"
         data-testid="task-center-clear-completed"
-        :disabled="!taskStore.history.length"
+        :disabled="!hasCompletedHistory"
         class="font-medium text-ink-soft transition-colors hover:text-ink disabled:opacity-50 disabled:hover:text-ink"
         @click="taskStore.clearCompleted()"
       >{{ t('webui.tasks.clearCompleted') }}</button>

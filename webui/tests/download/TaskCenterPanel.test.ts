@@ -238,6 +238,24 @@ describe('TaskCenterPanel', () => {
     expect(wrapper.find('[data-testid="task-center-history-empty"]').exists()).toBe(true)
   })
 
+  it('keeps failures after Clear finished and disables the action when only non-completed history remains', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('failed-keep', { status: 'error', errorText: 'boom' }))
+    store.upsert(task('done-remove', { status: 'completed', progress: 100 }))
+
+    const wrapper = mountPanel()
+    await nextTick()
+    const clearBtn = () => wrapper.find<HTMLButtonElement>('[data-testid="task-center-clear-completed"]')
+    expect(clearBtn().element.disabled).toBe(false)
+    await clearBtn().trigger('click')
+    await nextTick()
+
+    expect(store.history.map((entry) => entry.id)).toEqual(['failed-keep'])
+    expect(clearBtn().element.disabled).toBe(true)
+    await wrapper.find('[data-testid="task-center-tab-history"]').trigger('click')
+    expect(wrapper.find('[data-testid="task-center-history-item"]').text()).toContain('boom')
+  })
+
   it('disables Clear completed initially when history is empty', async () => {
     const wrapper = mountPanel()
     await nextTick()

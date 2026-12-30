@@ -12,6 +12,7 @@ const expandedItems = computed(() => store.items.filter((item) => !item.suppress
 const expandedActiveCount = computed(
   () => expandedItems.value.filter((item) => item.status === 'running' || item.status === 'paused').length,
 )
+const hasCompleted = computed(() => store.items.some((item) => item.status === 'completed'))
 
 // Collapse expanded cards once when detail modal opens so stacked bottom-right cards never
 // cover detail version row buttons; row-inline progress and the compact pill remain accessible.
@@ -100,7 +101,8 @@ function hasCounters(task: TaskEntry): boolean {
           <div class="ml-auto flex items-center gap-1">
             <button
               type="button"
-              class="rounded-md px-1.5 py-0.5 lm-t-label text-muted transition-colors hover:bg-hover hover:text-ink"
+              class="rounded-md px-1.5 py-0.5 lm-t-label text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
+              :disabled="!hasCompleted"
               data-testid="task-dock-clear"
               @click="store.clearCompleted()"
             >
