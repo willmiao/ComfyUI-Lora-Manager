@@ -1072,8 +1072,14 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
   .brand-name {
     display: none;
   }
+  /* Keep the brand/menu trigger and the mobile navigation button from being
+     squeezed under the search box on 320px-class viewports. */
+  .header-left {
+    flex: none;
+  }
   .header-right {
     gap: 6px;
+    min-width: 0;
   }
   .search-kbd {
     display: none;
@@ -1082,7 +1088,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
     display: flex;
     flex: 1;
     width: auto;
-    min-width: 120px;
+    min-width: 0;
     max-width: none;
     height: 34px;
     padding-left: 10px;

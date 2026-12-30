@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -278,5 +279,16 @@ describe('AppHeader measured nav label compaction', () => {
   it('keeps labels expanded whenever measured content fits', async () => {
     const { w } = await mountWithMeasuredWidths(1500)
     expect(w.find('header.app-header').classes()).not.toContain('app-header--nav-compact')
+  })
+})
+
+describe('AppHeader narrow viewport layout contract', () => {
+  it('never lets the mobile search box overlap the brand and hamburger controls at 320px', () => {
+    const src = readFileSync('src/app/AppHeader.vue', 'utf8')
+    const mobile = src.slice(src.indexOf('@media (max-width: 640px)'))
+    expect(mobile).toContain('.header-left {\n    flex: none;')
+    expect(mobile).toMatch(/\.header-right \{[^}]*min-width: 0;/)
+    expect(mobile).toMatch(/\.header-search \{[^}]*min-width: 0;/)
+    expect(mobile).not.toMatch(/\.header-search \{[^}]*min-width: 120px;/)
   })
 })
