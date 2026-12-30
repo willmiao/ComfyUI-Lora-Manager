@@ -256,6 +256,19 @@ describe('TaskCenterPanel', () => {
     expect(wrapper.find('[data-testid="task-center-history-item"]').text()).toContain('boom')
   })
 
+  it('disables Retry for a terminal entry while another task of the same kind is active', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('agent-active', { kind: 'agent', status: 'running' }))
+    store.upsert(task('agent-failed', { kind: 'agent', status: 'error', errorText: 'boom' }))
+    store.registerRetryHandler('agent-failed', () => {})
+    const wrapper = mountPanel()
+    await nextTick()
+    await wrapper.find('[data-testid="task-center-tab-history"]').trigger('click')
+    const retry = wrapper.find<HTMLButtonElement>('[data-testid="task-center-retry"]')
+    expect(retry.exists()).toBe(true)
+    expect(retry.element.disabled).toBe(true)
+  })
+
   it('disables Clear completed initially when history is empty', async () => {
     const wrapper = mountPanel()
     await nextTick()

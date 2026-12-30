@@ -43,6 +43,13 @@ const hasCompletedHistory = computed(() =>
   taskStore.history.some((entry) => entry.status === 'completed'),
 )
 
+function isRetryDisabled(entry: TaskEntry): boolean {
+  if (batchSummaryState.running) return true
+  return taskStore.items.some(
+    (task) => task.id !== entry.id && task.kind === entry.kind && (task.status === 'running' || task.status === 'paused'),
+  )
+}
+
 function hasProgress(task: TaskEntry): boolean {
   return task.progress !== null && task.progress !== undefined
 }
@@ -252,9 +259,9 @@ function openWizardFromTaskCenter(): void {
               <button
                 v-if="taskStore.hasRetryHandler(entry.id)"
                 type="button"
-                :disabled="batchSummaryState.running"
+                :disabled="isRetryDisabled(entry)"
                 data-testid="task-center-retry"
-                class="rounded border border-line px-2 py-0.5 lm-t-micro font-medium text-accent hover:bg-hover"
+                class="rounded border border-line px-2 py-0.5 lm-t-micro font-medium text-accent hover:bg-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
                 @click="void taskStore.retryTask(entry.id, entry)"
               >
                 {{ t('modals.autoOrganizePreview.retry', {}) }}

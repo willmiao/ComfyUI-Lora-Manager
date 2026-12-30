@@ -32,6 +32,12 @@ watch(
   },
 )
 
+function isRetryDisabled(task: TaskEntry): boolean {
+  return store.items.some(
+    (item) => item.id !== task.id && item.kind === task.kind && (item.status === 'running' || item.status === 'paused'),
+  )
+}
+
 function hasProgress(task: TaskEntry): boolean {
   return task.progress !== null && task.progress !== undefined
 }
@@ -144,7 +150,8 @@ function hasCounters(task: TaskEntry): boolean {
                 <button
                   v-if="task.status === 'error' && store.hasRetryHandler(task.id)"
                   type="button"
-                  class="rounded-md border border-line px-1.5 py-0.5 lm-t-label font-medium text-accent transition-colors hover:bg-hover"
+                  class="rounded-md border border-line px-1.5 py-0.5 lm-t-label font-medium text-accent transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
+                  :disabled="isRetryDisabled(task)"
                   data-testid="task-retry"
                   @click="void store.retryTask(task.id, task)"
                 >

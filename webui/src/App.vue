@@ -20,6 +20,7 @@ import { fetchSettings } from '@/api/lora'
 import {
   handleAgentProgressMessage,
   isLlmConfiguredSettings,
+  registerAgentRetryFallback,
   startAgentEnrichRun,
 } from '@/features/library/agentEnrichRunner'
 import { downloadWizardState, batchSummaryState } from '@/features/download/downloadUiState'
@@ -68,9 +69,10 @@ import StartupDeferredPrompt from '@/features/startup/components/StartupDeferred
 import { migrateLegacySidebarPrefs, useSidebarStore } from '@/stores/sidebar'
 import { useSelectionStore } from '@/stores/selection'
 import { apiPrefixForModelType } from '@/features/library/modelLibraryProfile'
-import { useTaskStore, type TaskEntry } from '@/stores/tasks'
+import { useTaskStore } from '@/stores/tasks'
 import { cancelCurrentLoraTask, pauseExampleImagesSync, resumeExampleImagesSync, stopExampleImagesSync } from '@/api/lora'
 import { FetchProgressHub, classifyFetchProgress, isModelsChangedMessage } from '@/lib/wsProgress'
+import { mergeProgressTask } from '@/lib/taskProgressMerge'
 import { installNativeSelectionGuard } from '@/lib/nativeSelection'
 import { runtime } from '@/runtime/adapter'
 
@@ -92,6 +94,8 @@ const fetchReportStore = useFetchReportStore()
 const agentSetupDialogMounted = useEverTrue(computed(() => agentStore.setupDialogOpen))
 const fetchSummaryModalMounted = useEverTrue(computed(() => fetchReportStore.modalOpen))
 const toast = useToastStore()
+const agentTaskDeps = { tasks, toasts: toast, queryClient }
+registerAgentRetryFallback(tasks, agentTaskDeps)
 
 function onOrganizerOpenSettings(): void {
   ui.filenameOrganizerOpen = false
@@ -118,7 +122,7 @@ async function onAgentSetupRecheck(): Promise<void> {
       const paths = [...agentStore.pendingPaths]
       agentStore.setupBusy = false
       agentStore.closeSetup()
-      await startAgentEnrichRun(paths, { tasks, toasts: toast, queryClient })
+      await startAgentEnrichRun(paths, agentTaskDeps)
     } else {
       agentStore.recheckFailed = true
     }
@@ -209,7 +213,7 @@ onMounted(() => {
   unsubscribeHub = hub.onMessage((msg) => {
     if (banners.handleWsMessage(msg)) return
     if (msg && typeof msg === 'object' && (msg as Record<string, unknown>).type === 'agent_progress') {
-      handleAgentProgressMessage(msg, { tasks, toasts: toast, queryClient })
+      handleAgentProgressMessage(msg, agentTaskDeps)
       return
     }
     if (isModelsChangedMessage(msg)) {
@@ -251,18 +255,12 @@ onMounted(() => {
       classified.taskId,
       apiPrefixForModelType(msgModelType) || libraryApiPrefix.value || 'loras',
     )
-    const merged: TaskEntry = {
-      id: classified.taskId,
-      kind: defaultKind,
-      title: defaultTitle,
-      status: 'running',
-      createdAt: existing?.createdAt ?? Date.now(),
-      ...existing,
-      ...classified.patch,
-      ...(classified.taskId === 'ws-examples'
-        ? { canPause: (classified.patch.status ?? existing?.status) === 'running' || (classified.patch.status ?? existing?.status) === 'paused' }
-        : {}),
-    }
+    const merged = mergeProgressTask({
+      existing,
+      classified,
+      defaultKind,
+      defaultTitle,
+    })
     tasks.upsert(merged)
     if (classified.kind === 'metadata') {
       if (merged.status === 'running') {

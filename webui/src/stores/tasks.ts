@@ -379,7 +379,7 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  const retryFallbacks = new Map<string, (entry: TaskEntry) => Promise<void>>([
+  const retryFallbacks = new Map<string, (entry: TaskEntry) => void | Promise<void>>([
     [
       'download-batch',
       async (entry) => {
@@ -389,6 +389,13 @@ export const useTaskStore = defineStore('tasks', () => {
       },
     ],
   ])
+
+  function registerRetryFallback(
+    kind: string,
+    handler: (entry: TaskEntry) => void | Promise<void>,
+  ): void {
+    retryFallbacks.set(kind, handler)
+  }
 
   const actionHandlers = new Map<string, () => void>()
 
@@ -449,6 +456,7 @@ export const useTaskStore = defineStore('tasks', () => {
     hasPauseHandler,
     togglePauseTask,
     registerRetryHandler,
+    registerRetryFallback,
     hasRetryHandler,
     retryTask,
     registerActionHandler,
