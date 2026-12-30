@@ -4170,6 +4170,8 @@
             "baseModelChip": "基础模型",
             "directFilesOnly": "仅直接文件",
             "rootFilesOnly": "仅根目录文件",
+            "listScopeEmptyTitleNoun": "[TODO: Translate] No {type} directly here",
+            "listScopeEmptyBody": "[TODO: Translate] Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
             "sortShuffleGroup": "随机",
             "baseModelNoMatch": "没有匹配的基础模型",
             "baseModelSearchPlaceholder": "搜索或输入基础模型...",

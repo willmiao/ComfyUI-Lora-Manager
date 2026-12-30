@@ -215,6 +215,40 @@ describe('LibraryView S1 integration', () => {
     expect(document.body.querySelector<HTMLElement>('[data-chip-key="recursive-off"]')?.textContent).toContain('Root files only')
   })
 
+  it('explains the direct-files List scope instead of showing an empty library when subfolders hold items', async () => {
+    writeStorage('loras_displayMode', 'list')
+    api.fetchLoras.mockImplementation((params: { recursive?: boolean }) =>
+      Promise.resolve(
+        params.recursive === false
+          ? { items: [], total: 0, page: 1, page_size: 60, total_pages: 0 }
+          : { items: [MODEL_A, MODEL_B], total: 2, page: 1, page_size: 60, total_pages: 1 },
+      ),
+    )
+    api.fetchFolderIndex.mockResolvedValue({
+      success: true,
+      root: { count: 5, folders: { SDXL: { count: 5, folders: {} } } },
+    })
+    await mountLibrary('/loras?rec=0')
+
+    const empty = byTestId('library-empty')!
+    expect(empty.textContent).toContain('No LoRAs directly here')
+    expect(empty.textContent).toContain('Subfolders contain LoRAs')
+    expect(empty.textContent).not.toContain('No LoRAs here yet')
+    expect(empty.textContent).not.toContain('Download a model')
+
+    const button = byTestId('library-empty-include-subfolders')!
+    expect(button.textContent).toContain('Include subfolders')
+    button.click()
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await flushPromises()
+
+    const { useSidebarStore } = await import('@/stores/sidebar')
+    expect(useSidebarStore().viewMode).toBe('tree')
+    expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(true)
+    expect(api.fetchLoras.mock.calls.some((call) => call[0]?.recursive === true)).toBe(true)
+  })
+
   it('merges location, filters and actions into one compact bar without trailing count/size text', async () => {
     api.fetchCollectionOverview.mockResolvedValue({
       success: true,

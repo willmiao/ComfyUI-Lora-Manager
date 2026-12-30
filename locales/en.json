@@ -4170,6 +4170,8 @@
       "baseModelChip": "Base",
       "directFilesOnly": "Direct files only",
       "rootFilesOnly": "Root files only",
+      "listScopeEmptyTitleNoun": "No {type} directly here",
+      "listScopeEmptyBody": "Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
       "sortShuffleGroup": "Shuffle",
       "baseModelNoMatch": "No matching base models",
       "baseModelSearchPlaceholder": "Search or enter base model…",

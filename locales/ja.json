@@ -4170,6 +4170,8 @@
             "baseModelChip": "ベース",
             "directFilesOnly": "直下のファイルのみ",
             "rootFilesOnly": "ルートのファイルのみ",
+            "listScopeEmptyTitleNoun": "[TODO: Translate] No {type} directly here",
+            "listScopeEmptyBody": "[TODO: Translate] Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
             "sortShuffleGroup": "シャッフル",
             "baseModelNoMatch": "該当するベースモデルがありません",
             "baseModelSearchPlaceholder": "ベースモデルを検索または入力...",

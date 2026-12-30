@@ -4170,6 +4170,8 @@
             "baseModelChip": "베이스",
             "directFilesOnly": "직접 파일만",
             "rootFilesOnly": "루트 파일만",
+            "listScopeEmptyTitleNoun": "[TODO: Translate] No {type} directly here",
+            "listScopeEmptyBody": "[TODO: Translate] Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
             "sortShuffleGroup": "섞기",
             "baseModelNoMatch": "일치하는 베이스 모델 없음",
             "baseModelSearchPlaceholder": "베이스 모델 검색 또는 입력...",

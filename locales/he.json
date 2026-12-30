@@ -4170,6 +4170,8 @@
             "baseModelChip": "[TODO: Translate] Base",
             "directFilesOnly": "[TODO: Translate] Direct files only",
             "rootFilesOnly": "[TODO: Translate] Root files only",
+            "listScopeEmptyTitleNoun": "[TODO: Translate] No {type} directly here",
+            "listScopeEmptyBody": "[TODO: Translate] Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
             "sortShuffleGroup": "[TODO: Translate] Shuffle",
             "baseModelNoMatch": "[TODO: Translate] No matching base models",
             "baseModelSearchPlaceholder": "[TODO: Translate] Search or enter base model…",

@@ -127,7 +127,7 @@ export interface LibraryEmptyStateCopy {
  */
 export function libraryEmptyStateCopy(
   apiPrefix: string | undefined,
-  state: { narrowed: boolean; inFolder: boolean; rootLabel: string },
+  state: { narrowed: boolean; inFolder: boolean; rootLabel: string; listViewScope?: boolean },
 ): LibraryEmptyStateCopy {
   const kind = apiPrefix || 'loras'
   const clearFiltersLabel =
@@ -136,6 +136,18 @@ export function libraryEmptyStateCopy(
     kind === 'loras'
       ? t('webui.library.backToRoot', {})
       : t('webui.library.backToRootNoun', { root: state.rootLabel })
+
+  // List view browses one folder level at a time. When only subfolders hold
+  // items, say so instead of claiming the whole library is empty.
+  if (state.listViewScope) {
+    const type = libraryPluralNoun(apiPrefix)
+    return {
+      title: t('webui.library.listScopeEmptyTitleNoun', { type }),
+      body: t('webui.library.listScopeEmptyBody', { type }),
+      clearFiltersLabel,
+      backToRootLabel,
+    }
+  }
 
   if (kind === 'recipes') {
     return {

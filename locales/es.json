@@ -4170,6 +4170,8 @@
             "baseModelChip": "Base",
             "directFilesOnly": "Solo archivos directos",
             "rootFilesOnly": "Solo archivos de la raíz",
+            "listScopeEmptyTitleNoun": "[TODO: Translate] No {type} directly here",
+            "listScopeEmptyBody": "[TODO: Translate] Subfolders contain {type}. List view shows only files directly in the selected location; include subfolders to see the rest.",
             "sortShuffleGroup": "Aleatorio",
             "baseModelNoMatch": "No hay modelos base que coincidan",
             "baseModelSearchPlaceholder": "Buscar o escribir modelo base...",

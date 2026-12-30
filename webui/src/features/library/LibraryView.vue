@@ -2346,6 +2346,7 @@ const emptyStateCopy = computed(() =>
     narrowed: hasNarrowingFilter.value,
     inFolder: Boolean(filters.value.folder),
     rootLabel,
+    listViewScope: listViewScopedEmpty.value,
   }),
 )
 
@@ -2374,6 +2375,29 @@ const crumbRootNodes = computed<FolderNode[]>(() =>
 function crumbSiblings(path: string): FolderNode[] {
   return siblingLevelFolders(crumbRootNodes.value, path)
 }
+
+/** Count of items in the selected folder and all its subfolders (unfiltered). */
+function folderIndexCountAt(path: string): number {
+  type FolderIndexNode = { count?: number; folders?: Record<string, FolderIndexNode> }
+  let node = crumbFolderIndexQuery.data.value?.root as FolderIndexNode | undefined
+  for (const part of path.split('/').filter(Boolean)) {
+    node = node?.folders?.[part]
+    if (!node) return 0
+  }
+  return Number(node?.count) || 0
+}
+
+// List view forces direct-files-only browsing. If the current folder holds no
+// direct items but subfolders do, the empty state explains the scope instead
+// of presenting an empty-library onboarding message.
+const listViewScopedEmpty = computed(
+  () =>
+    sidebar.viewMode === 'list' &&
+    filters.value.recursive === false &&
+    total.value === 0 &&
+    !hasNarrowingFilter.value &&
+    folderIndexCountAt(filters.value.folder) > 0,
+)
 
 function formatCountLocalized(value: number): string {
   return formatCount(value, i18nState.locale === 'en' ? 'en-US' : i18nState.locale)
@@ -4228,6 +4252,12 @@ function clearFilters(): void {
     { push: false },
   )
 }
+
+/** Leave the direct-files-only List scope so models in subfolders become visible. */
+function includeSubfoldersFromListView(): void {
+  sidebar.setViewMode('tree')
+  if (filters.value.recursive === false) void setRecursive(true)
+}
 </script>
 
 <template>
@@ -4977,6 +5007,16 @@ function clearFilters(): void {
             {{ emptyStateCopy.body }}
           </p>
           <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button
+              v-if="listViewScopedEmpty"
+              type="button"
+              class="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+              data-testid="library-empty-include-subfolders"
+              @click="includeSubfoldersFromListView"
+            >
+              <FolderOpen :size="12" :stroke-width="2" aria-hidden="true" />
+              {{ t('sidebar.recursiveOn', {}) }}
+            </button>
             <button
               v-if="hasNarrowingFilter"
               type="button"
