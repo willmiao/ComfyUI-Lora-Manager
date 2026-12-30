@@ -25,6 +25,7 @@ export class CheckpointContextMenu extends BaseContextMenu {
     prepareMenu(card) {
         this.updateExcludeMenuItem();
         this.updateEnrichMenuItem(card);
+        this.updateConvertLegacyMenuItem(card);
 
         // Update the "Move to other root" label based on current model type
         const moveOtherItem = this.menu.querySelector('[data-action="move-other"]');

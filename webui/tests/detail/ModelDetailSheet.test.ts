@@ -29,6 +29,7 @@ const api = vi.hoisted(() => ({
   openModelFileLocation: vi.fn().mockResolvedValue({ success: true }),
   openModelSidecarLocation: vi.fn().mockResolvedValue({ success: true }),
   calculateModelHash: vi.fn().mockResolvedValue({ success: true, sha256: 'c660c4c5530123456789abcdef8024f9', hash_status: 'completed' }),
+  convertLegacyModel: vi.fn().mockResolvedValue({ success: true, new_file_path: '/models/up.safetensors' }),
   fetchBaseModels: vi.fn().mockResolvedValue([]),
   saveModelMetadata: vi.fn().mockResolvedValue({ success: true }),
   fetchCreators: vi.fn().mockResolvedValue({ creators: [], total: 0, libraryTotal: 0 }),
@@ -733,6 +734,22 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(q('detail-copy-hash').getAttribute('title')).toBe('c660c4c5530123456789abcdef8024f9')
     expect(qExists('detail-calc-hash')).toBe(false)
     expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('converts a legacy checkpoint and follows it to the new path', async () => {
+    const { wrapper } = mountSheet({
+      filePath: DETAIL_PATH,
+      initialModel: makeListModel({ legacy_format: true }),
+    })
+    await settle()
+    await click(q('detail-convert-legacy'))
+    expect(api.convertLegacyModel).toHaveBeenCalledWith(DETAIL_PATH, 'loras')
+    expect(wrapper.emitted('path-changed')).toEqual([['/models/up.safetensors']])
+  })
+
+  it('offers no conversion for current formats', async () => {
+    await mountReady()
+    expect(qExists('detail-legacy-notice')).toBe(false)
   })
 
   it('emits close from the close button, focuses it on open and honors prev/next availability', async () => {

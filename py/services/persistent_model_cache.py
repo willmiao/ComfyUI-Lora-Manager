@@ -116,6 +116,7 @@ class PersistentModelCache:
         "hf_url",
         "source_model_id",
         "source_version_id",
+        "source_sha256",
         "workflow_format",
         "node_count",
         "node_classes",
@@ -309,6 +310,8 @@ class PersistentModelCache:
                 item["quantization"] = row["quantization"] or ""
             if row["quantization_source"] is not None:
                 item["quantization_source"] = row["quantization_source"] or None
+            if row["source_sha256"]:
+                item["source_sha256"] = row["source_sha256"]
             raw_data.append(item)
 
         hash_pairs = [(entry["sha256"].lower(), entry["file_path"]) for entry in hash_rows if entry["sha256"]]
@@ -800,6 +803,7 @@ class PersistentModelCache:
                             hf_url TEXT DEFAULT '',
                             source_model_id TEXT DEFAULT '',
                             source_version_id TEXT DEFAULT '',
+                            source_sha256 TEXT,
                             workflow_format TEXT DEFAULT '',
                             node_count INTEGER DEFAULT 0,
                             node_classes TEXT,
@@ -896,6 +900,7 @@ class PersistentModelCache:
             "hf_url": "TEXT DEFAULT ''",
             "source_model_id": "TEXT DEFAULT ''",
             "source_version_id": "TEXT DEFAULT ''",
+            "source_sha256": "TEXT",
             "autov3": "TEXT",
             "quantization": "TEXT",
             "quantization_source": "TEXT",
@@ -1018,6 +1023,7 @@ class PersistentModelCache:
             item.get("hf_url") or "",
             item.get("source_model_id") or "",
             item.get("source_version_id") or "",
+            item.get("source_sha256") or None,
             item.get("workflow_format") or "",
             int(item.get("node_count") or 0),
             _json_list_or_none(item.get("node_classes")),

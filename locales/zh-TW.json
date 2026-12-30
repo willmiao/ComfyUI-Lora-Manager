@@ -200,7 +200,7 @@
             "versionCount": "{count} 個版本",
             "viewAllVersions": "檢視所有本地版本",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses. Right-click to convert.",
             "quantManual": "手動設定 — 重新連結和重新掃描不會變更此值",
             "quantResetAuto": "重設為自動"
         }
@@ -1205,6 +1205,7 @@
             "reprocessExamples": "重新處理全部",
             "replacePreview": "更換預覽圖",
             "setContentRating": "設定內容分級",
+            "convertLegacy": "[TODO: Translate] Convert to safetensors",
             "moveToFolder": "移動到資料夾",
             "rematchMetadata": "重新匹配到本地模型",
             "reimportMetadata": "從來源重新匯入",
@@ -3272,6 +3273,9 @@
             "workflowNoWorkflow": "此配方中未找到內嵌工作流"
         },
         "models": {
+            "legacyConverting": "[TODO: Translate] Converting to safetensors...",
+            "legacyConverted": "[TODO: Translate] Converted. Original kept as .legacy. Select the new file in your workflows.",
+            "legacyConvertFailed": "[TODO: Translate] Conversion failed: {message}",
             "noModelsSelected": "未選擇模型",
             "deletedSuccessfully": "成功刪除 {count} 個 {type}",
             "deleteFailed": "錯誤：{error}",
@@ -4288,7 +4292,7 @@
             "openDetails": "{name} —— 開啟詳細資訊",
             "dropPreview": "拖放以取代預覽",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses. Open details to convert.",
             "editQuantization": "編輯精度 / 量化",
             "quantSaved": "精度已更新",
             "reblur": "再次隱藏敏感內容"
@@ -4453,6 +4457,11 @@
             "versionNameInvalid": "版本名稱必須為 1–100 個字元。",
             "locationOpened": "已開啟模型資料夾",
             "locationOpenFailed": "無法開啟資料夾位置",
+            "legacyNotice": "[TODO: Translate] Legacy format: PyTorch 2.16+ refuses to load it.",
+            "legacyConvert": "[TODO: Translate] Convert to safetensors",
+            "legacyConverting": "[TODO: Translate] Converting…",
+            "legacyConverted": "[TODO: Translate] Converted. Original kept as .legacy. Select the new file in your workflows.",
+            "legacyConvertFailed": "[TODO: Translate] Could not convert this model",
             "hashCalculated": "已計算 SHA256 雜湊",
             "renameFile": "重新命名檔案",
             "changeBaseModel": "變更基礎模型",

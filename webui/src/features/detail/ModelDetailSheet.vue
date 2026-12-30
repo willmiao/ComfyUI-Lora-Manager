@@ -53,6 +53,7 @@ import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
 import { http as defaultHttp } from '@/api/http'
 import {
   calculateModelHash,
+  convertLegacyModel,
   deleteExampleImage,
   fetchExampleImageFiles,
   fetchPriorityTags,
@@ -2812,6 +2813,23 @@ async function onCalculateHash(): Promise<void> {
     toast.error(hashError.value)
   } finally {
     hashBusy.value = false
+  }
+}
+
+const convertBusy = ref(false)
+
+async function onConvertLegacy(): Promise<void> {
+  if (convertBusy.value || !targetFilePath.value) return
+  convertBusy.value = true
+  try {
+    const res = await convertLegacyModel(targetFilePath.value, props.resourceKind)
+    toast.success(t('webui.detail.legacyConverted', {}))
+    emit('path-changed', res.new_file_path)
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix.value] })
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.detail.legacyConvertFailed', {}))
+  } finally {
+    convertBusy.value = false
   }
 }
 
@@ -5601,6 +5619,10 @@ onBeforeUnmount(() => {
 
                 <!-- Quiet pinned Overview footer: hash fingerprints on the left, CivitAI IDs on the right, group-level wrap only. -->
                 <div class="mt-auto pt-4">
+                  <div v-if="detail.legacyFormat" class="mb-3 flex items-center justify-between gap-3 rounded border border-line px-3 py-2" data-testid="detail-legacy-notice">
+                    <span class="lm-t-label text-ink-soft">{{ t('webui.detail.legacyNotice', {}) }}</span>
+                    <button type="button" class="lm-hash-calc shrink-0" :disabled="convertBusy" data-testid="detail-convert-legacy" @click="onConvertLegacy">{{ convertBusy ? t('webui.detail.legacyConverting', {}) : t('webui.detail.legacyConvert', {}) }}</button>
+                  </div>
                   <div class="lm-hash-footnote" role="group" :aria-label="t('webui.detail.hashesAndIds', {})" data-testid="detail-hash-footer">
                     <div class="lm-hash-group">
                       <span class="lm-hash-entry">

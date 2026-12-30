@@ -880,6 +880,28 @@ export class BaseModelApiClient {
         return data;
     }
 
+    /**
+     * Convert a legacy PyTorch checkpoint to safetensors. The original stays
+     * on disk with a ".legacy" suffix.
+     *
+     * @param {string} filePath - The model file path.
+     * @returns {Promise<{new_file_path: string, backup_path: string}>}
+     */
+    async convertLegacyModel(filePath) {
+        const response = await fetch(this.apiConfig.endpoints.convertLegacy, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ file_path: filePath })
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || 'Failed to convert model');
+        }
+
+        return data;
+    }
+
     async fetchCivitaiMetadata() {
         let ws = null;
 

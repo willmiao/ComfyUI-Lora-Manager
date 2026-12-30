@@ -200,7 +200,7 @@
             "versionCount": "{count} versions",
             "viewAllVersions": "Voir toutes les versions locales",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses. Right-click to convert.",
             "quantManual": "Défini manuellement — relier à nouveau ou analyser à nouveau ne le modifiera pas",
             "quantResetAuto": "Réinitialiser sur Auto"
         }
@@ -1205,6 +1205,7 @@
             "reprocessExamples": "Tout retraiter",
             "replacePreview": "Remplacer l'aperçu",
             "setContentRating": "Définir la classification du contenu",
+            "convertLegacy": "[TODO: Translate] Convert to safetensors",
             "moveToFolder": "Déplacer vers un dossier",
             "rematchMetadata": "Réassocier aux modèles locaux",
             "reimportMetadata": "Ré-importer depuis la source",
@@ -3272,6 +3273,9 @@
             "workflowNoWorkflow": "Aucun workflow intégré trouvé dans cette Recipe"
         },
         "models": {
+            "legacyConverting": "[TODO: Translate] Converting to safetensors...",
+            "legacyConverted": "[TODO: Translate] Converted. Original kept as .legacy. Select the new file in your workflows.",
+            "legacyConvertFailed": "[TODO: Translate] Conversion failed: {message}",
             "noModelsSelected": "Aucun modèle sélectionné",
             "deletedSuccessfully": "{count} {type}(s) supprimé(s) avec succès",
             "deleteFailed": "Erreur : {error}",
@@ -4288,7 +4292,7 @@
             "openDetails": "{name} — ouvrir les détails",
             "dropPreview": "Déposer pour remplacer l’aperçu",
             "legacyFormat": "[TODO: Translate] Legacy format",
-            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses. Open details to convert.",
             "editQuantization": "Modifier la précision / quantification",
             "quantSaved": "Précision mise à jour",
             "reblur": "Masquer à nouveau le contenu sensible"
@@ -4453,6 +4457,11 @@
             "versionNameInvalid": "Le nom de la version doit comporter entre 1 et 100 caractères.",
             "locationOpened": "Dossier du modèle ouvert",
             "locationOpenFailed": "Impossible d’ouvrir l’emplacement du dossier",
+            "legacyNotice": "[TODO: Translate] Legacy format: PyTorch 2.16+ refuses to load it.",
+            "legacyConvert": "[TODO: Translate] Convert to safetensors",
+            "legacyConverting": "[TODO: Translate] Converting…",
+            "legacyConverted": "[TODO: Translate] Converted. Original kept as .legacy. Select the new file in your workflows.",
+            "legacyConvertFailed": "[TODO: Translate] Could not convert this model",
             "hashCalculated": "Hash SHA256 calculé",
             "renameFile": "Renommer le fichier",
             "changeBaseModel": "Changer le modèle de base",

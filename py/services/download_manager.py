@@ -55,6 +55,7 @@ from ..utils.utils import (
     sanitize_priority_tag_path,
 )
 from ..utils.exif_utils import ExifUtils
+from ..utils.legacy_checkpoint import get_source_sha256
 from ..utils.metadata_manager import MetadataManager
 from ..utils.sidecar_paths import get_metadata_path, get_preview_dir, get_preview_path
 from .service_registry import ServiceRegistry
@@ -815,6 +816,10 @@ class DownloadManager:
             local_hash = str(item.get("sha256") or "").strip().lower()
             if target_hash and local_hash:
                 if local_hash == target_hash:
+                    return item
+                # A converted legacy checkpoint keeps the hash of the file it
+                # was downloaded as.
+                if get_source_sha256(item) == target_hash:
                     return item
                 # Both sides carry hashes that differ: this is a different
                 # file of the same version — do not fall back to name match.

@@ -1823,6 +1823,60 @@ async def test_known_civitai_miss_skips_civitai_lookup(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_converted_model_is_looked_up_by_its_original_hash(tmp_path):
+    helpers = build_service()
+    provider = SimpleNamespace(
+        get_model_by_hash=AsyncMock(return_value=(None, "Model not found"))
+    )
+    helpers.default_provider_factory.return_value = provider
+    helpers.provider_selector.return_value = provider
+    model_path = str(tmp_path / "model.safetensors")
+    model_data = {
+        "model_name": "Local",
+        "file_path": model_path,
+        "sha256": "b" * 64,
+        "source_sha256": "A" * 64,
+    }
+
+    await helpers.service.fetch_and_update_model(
+        sha256="b" * 64,
+        file_path=model_path,
+        model_data=model_data,
+        update_cache_func=AsyncMock(return_value=True),
+    )
+
+    assert {call.args[0] for call in provider.get_model_by_hash.await_args_list} == {"a" * 64}
+    assert model_data["sha256"] == "b" * 64
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("recorded", ["../../users", "a" * 63, 7, EMPTY_HASH_SHA256])
+async def test_recorded_original_hash_must_be_a_hash(tmp_path, recorded):
+    helpers = build_service()
+    provider = SimpleNamespace(
+        get_model_by_hash=AsyncMock(return_value=(None, "Model not found"))
+    )
+    helpers.default_provider_factory.return_value = provider
+    helpers.provider_selector.return_value = provider
+    model_path = str(tmp_path / "model.safetensors")
+    model_data = {
+        "model_name": "Local",
+        "file_path": model_path,
+        "sha256": "b" * 64,
+        "source_sha256": recorded,
+    }
+
+    await helpers.service.fetch_and_update_model(
+        sha256="b" * 64,
+        file_path=model_path,
+        model_data=model_data,
+        update_cache_func=AsyncMock(return_value=True),
+    )
+
+    assert {call.args[0] for call in provider.get_model_by_hash.await_args_list} == {"b" * 64}
+
+
+@pytest.mark.asyncio
 async def test_civitai_rate_limit_error_keeps_the_provider_label(tmp_path):
     helpers = build_service()
     provider, _excluded = _build_excluding_provider("Rate limited by civitai_api")

@@ -544,6 +544,29 @@ export async function calculateModelHash(
   return data
 }
 
+export interface ConvertLegacyModelResponse {
+  success?: boolean
+  new_file_path?: string
+  backup_path?: string
+  error?: string
+}
+
+/** Convert a legacy torch checkpoint to safetensors; the original is kept as a backup. */
+export async function convertLegacyModel(
+  filePath: string,
+  prefix = 'loras',
+  client: HttpClient = defaultHttp,
+): Promise<ConvertLegacyModelResponse & { new_file_path: string }> {
+  const data = await client.post<ConvertLegacyModelResponse>(
+    modelApiUrl(prefix, 'convert-legacy'),
+    { body: { file_path: filePath } },
+  )
+  if (!data || data.success === false || !data.new_file_path) {
+    throw new Error(data?.error || 'Failed to convert model')
+  }
+  return { ...data, new_file_path: data.new_file_path }
+}
+
 export interface ActiveFiltersMirror {
   activeFolder: string | null
   recursiveSearch: boolean

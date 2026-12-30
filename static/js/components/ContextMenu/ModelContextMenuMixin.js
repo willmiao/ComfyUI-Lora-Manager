@@ -34,6 +34,28 @@ export const ModelContextMenuMixin = {
             : `<i class="fas fa-eye-slash"></i> <span>${translate('loras.contextMenu.excludeModel', {}, 'Exclude model')}</span>`;
     },
 
+    updateConvertLegacyMenuItem(card) {
+        const item = this.menu?.querySelector('[data-action="convert-legacy"]');
+        if (item) {
+            item.style.display = card?.dataset.legacy_format === 'true' ? '' : 'none';
+        }
+    },
+
+    async convertLegacyModel(filePath) {
+        state.loadingManager.showSimpleLoading(
+            translate('toast.models.legacyConverting', {}, 'Converting to safetensors...')
+        );
+        try {
+            await getModelApiClient().convertLegacyModel(filePath);
+            showToast('toast.models.legacyConverted', {}, 'success');
+            await (this.resetAndReload || resetAndReload)(false);
+        } catch (error) {
+            showToast('toast.models.legacyConvertFailed', { message: error.message }, 'error');
+        } finally {
+            state.loadingManager.hide();
+        }
+    },
+
     async restoreExcludedModel(filePath) {
         const restored = await getModelApiClient().unexcludeModel(filePath);
         if (!restored) {
@@ -551,6 +573,9 @@ export const ModelContextMenuMixin = {
     // Common action handlers
     handleCommonMenuActions(action) {
         switch(action) {
+            case 'convert-legacy':
+                this.convertLegacyModel(this.currentCard.dataset.filepath);
+                return true;
             case 'preview':
                 openExampleImagesFolder(this.currentCard.dataset.sha256);
                 return true;

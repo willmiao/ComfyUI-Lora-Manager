@@ -18,6 +18,7 @@ from ..utils.example_local_files import (
     merge_images_with_retention,
 )
 from ..utils.file_utils import calculate_sha256, find_preview_file, normalize_path
+from ..utils.legacy_checkpoint import get_source_sha256
 from ..utils.metadata_manager import MetadataManager
 from ..utils.model_utils import determine_base_model
 from ..utils.models import (
@@ -665,8 +666,9 @@ class MetadataSyncService:
         metadata fields.
 
         ``known_civitai_miss`` says the batch prefetch already confirmed CivitAI
-        has no record for this hash, so the per-model by-hash request can be
-        skipped (it would only spend another gated request on the same 404).
+        has no record for this model's ``get_lookup_sha256`` hash, so the
+        per-model by-hash request can be skipped (it would only spend another
+        gated request on the same 404).
         """
 
         if not isinstance(model_data, dict):
@@ -699,6 +701,10 @@ class MetadataSyncService:
                 )
                 return False, error_msg
             sha256 = repaired
+
+        # A model converted from the legacy torch format is published under the
+        # hash of the original file, so that is the one to look up.
+        sha256 = get_source_sha256(model_data) or sha256
 
         try:
             provider_attempts: list[tuple[Optional[str], MetadataProviderProtocol]] = []

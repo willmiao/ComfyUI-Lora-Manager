@@ -28,6 +28,7 @@ from ..metadata_sync_service import (
 from ..model_scanner import _normalized_root_prefix, _path_matches_prefix
 from ..model_sources import has_external_source
 from ...utils.constants import is_empty_placeholder_hash
+from ...utils.legacy_checkpoint import get_lookup_sha256
 from ...utils.metadata_manager import MetadataManager
 
 
@@ -291,10 +292,9 @@ class BulkMetadataRefreshUseCase:
                 return result
 
         def prefetch_eligible(model: Dict[str, Any]) -> bool:
-            sha = model.get("sha256") or ""
+            sha = get_lookup_sha256(model)
             return bool(
-                isinstance(sha, str)
-                and len(sha) == 64
+                len(sha) == 64
                 and all(char in "0123456789abcdefABCDEF" for char in sha)
                 and not is_empty_placeholder_hash(sha)
                 and model.get("civitai_deleted") is not True
@@ -304,7 +304,7 @@ class BulkMetadataRefreshUseCase:
         async def prefetch_window(window: Sequence[Dict[str, Any]]) -> PrefetchWindow:
             if not use_prefetch:
                 return PrefetchWindow({}, frozenset(), False)
-            hashes = [m["sha256"] for m in window if prefetch_eligible(m)]
+            hashes = [get_lookup_sha256(m) for m in window if prefetch_eligible(m)]
             if not hashes:
                 return PrefetchWindow({}, frozenset(), False)
             try:
@@ -385,7 +385,7 @@ class BulkMetadataRefreshUseCase:
                     data_to_save.pop("folder", None)
                     await MetadataManager.save_metadata(file_path, data_to_save)
 
-                model_hash = str(model["sha256"]).lower()
+                model_hash = get_lookup_sha256(model).lower()
                 # Deep copy: two local files can resolve to the same CivitAI
                 # version, and the merge below must not alias nested objects
                 # between their records.

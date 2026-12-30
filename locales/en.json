@@ -200,7 +200,7 @@
       "versionCount": "{count} versions",
       "viewAllVersions": "View all local versions",
       "legacyFormat": "Legacy format",
-      "legacyFormatHint": "Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+      "legacyFormatHint": "Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses. Right-click to convert.",
       "quantManual": "Manually set — relinks and rescans will not change it",
       "quantResetAuto": "Reset to Auto"
     }
@@ -1205,6 +1205,7 @@
       "reprocessExamples": "Re-process all",
       "replacePreview": "Replace preview",
       "setContentRating": "Set content rating",
+      "convertLegacy": "Convert to safetensors",
       "moveToFolder": "Move to folder",
       "rematchMetadata": "Rematch to local models",
       "reimportMetadata": "Re-import from source",
@@ -3272,6 +3273,9 @@
       "workflowNoWorkflow": "No embedded workflow found in this recipe"
     },
     "models": {
+      "legacyConverting": "Converting to safetensors...",
+      "legacyConverted": "Converted. Original kept as .legacy. Select the new file in your workflows.",
+      "legacyConvertFailed": "Conversion failed: {message}",
       "noModelsSelected": "No models selected",
       "deletedSuccessfully": "Successfully deleted {count} {type}(s)",
       "deleteFailed": "Error: {error}",
@@ -4288,7 +4292,7 @@
       "openDetails": "{name} — open details",
       "dropPreview": "Drop to replace preview",
       "legacyFormat": "Legacy format",
-      "legacyFormatHint": "Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
+      "legacyFormatHint": "Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses. Open details to convert.",
       "editQuantization": "Edit precision / quantization",
       "quantSaved": "Precision updated",
       "reblur": "Hide sensitive content again"
@@ -4453,6 +4457,11 @@
       "versionNameInvalid": "Version name must be 1–100 characters.",
       "locationOpened": "Opened model folder",
       "locationOpenFailed": "Could not open folder location",
+      "legacyNotice": "Legacy format: PyTorch 2.16+ refuses to load it.",
+      "legacyConvert": "Convert to safetensors",
+      "legacyConverting": "Converting…",
+      "legacyConverted": "Converted. Original kept as .legacy. Select the new file in your workflows.",
+      "legacyConvertFailed": "Could not convert this model",
       "hashCalculated": "SHA256 hash calculated",
       "renameFile": "Rename file",
       "changeBaseModel": "Change base model",

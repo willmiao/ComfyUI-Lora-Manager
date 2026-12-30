@@ -2852,3 +2852,29 @@ async def test_download_root_rule_tag_match_routes_to_rule_root(
     assert result["success"] is True
     assert captured["model_type"] == "lora"
     assert str(captured["save_dir"]).startswith(str(archive_root))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source_sha256, found", [("a" * 64, True), ("c" * 64, False)])
+async def test_converted_model_counts_as_the_downloaded_file(
+    monkeypatch, source_sha256, found
+):
+    entry = {
+        "file_path": "/models/up.safetensors",
+        "file_name": "up",
+        "sha256": "b" * 64,
+        "source_sha256": source_sha256,
+        "civitai": {"id": 42},
+    }
+    scanner = SimpleNamespace(
+        get_cached_data=AsyncMock(return_value=SimpleNamespace(raw_data=[entry]))
+    )
+    manager = DownloadManager()
+    monkeypatch.setattr(
+        manager, "_get_scanner_for_model_type", AsyncMock(return_value=scanner)
+    )
+
+    result = await manager._find_local_file_entry(
+        "other", 42, {"name": "up.pth", "hashes": {"SHA256": "A" * 64}}
+    )
+    assert (result is entry) is found
