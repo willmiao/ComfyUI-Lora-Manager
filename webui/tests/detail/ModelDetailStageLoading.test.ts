@@ -67,7 +67,110 @@ afterEach(() => {
 })
 
 describe('Detail showcase stage loading feedback', () => {
-  it('shows non-blocking loading indicator and dims previous image when switching media, clears on load', async () => {
+  it('shows the target thumbnail immediately while the full image loads, then reveals the full image', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const baseDetail = makeDetailMetadata()
+    const remoteDetail = makeDetailMetadata({
+      civitai: {
+        ...(baseDetail.civitai ?? {}),
+        images: [
+          {
+            url: 'https://image.civitai.com/x/1/original=true/1.jpeg',
+            nsfwLevel: 1,
+            width: 800,
+            height: 1200,
+            type: 'image',
+            hash: 'a',
+          },
+          {
+            url: 'https://image.civitai.com/x/2/original=true/2.jpeg',
+            nsfwLevel: 1,
+            width: 800,
+            height: 1200,
+            type: 'image',
+            hash: 'b',
+          },
+          {
+            url: 'https://image.civitai.com/x/3/original=true/3.jpeg',
+            nsfwLevel: 8,
+            width: 800,
+            height: 1200,
+            type: 'image',
+            hash: 'c',
+          },
+        ],
+      },
+    })
+    api.fetchLoraDetails.mockResolvedValue({ success: true, metadata: remoteDetail })
+    w = mount(ModelDetailSheet, {
+      props: { open: true, filePath: FILE, initialModel: makeListModel(), settings: makeSettings() },
+      global: { plugins: [pinia, [VueQueryPlugin, { queryClient: qc }]] },
+      attachTo: document.body,
+    })
+    await settle()
+
+    // Simulate initial cover image load completed.
+    q<HTMLImageElement>('detail-hero-image').dispatchEvent(new Event('load'))
+    await settle()
+    expect(qOptional('detail-stage-loading')).toBeNull()
+
+    // Selecting a remote image immediately shows its already-loaded filmstrip thumbnail.
+    const firstThumb = document.body.querySelector<HTMLElement>(
+      '[data-testid="detail-showcase-thumb"][data-example-key="civitai:1"]',
+    )
+    expect(firstThumb).not.toBeNull()
+    firstThumb!.click()
+    await settle()
+
+    const placeholder = q<HTMLImageElement>('detail-hero-placeholder')
+    expect(placeholder.getAttribute('src')).toBe('https://image.civitai.com/x/2/width=240/2.jpeg')
+    expect(placeholder.classList.contains('is-fill')).toBe(true)
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    const overlay = qOptional('detail-stage-loading')
+    expect(overlay).not.toBeNull()
+    expect(overlay!.className).toContain('pointer-events-none')
+    expect(qOptional('detail-stage-loading-compact')).not.toBeNull()
+
+    const fullImage = q<HTMLImageElement>('detail-hero-image')
+    expect(fullImage.getAttribute('src')).toBe('https://image.civitai.com/x/2/original=true/2.jpeg')
+    expect(fullImage.className).toContain('opacity-0')
+    expect(fullImage.className).not.toContain('opacity-60')
+
+    // Full image finishes -> compact loading clears and the high-res layer fades in over the thumb.
+    fullImage.dispatchEvent(new Event('load'))
+    await settle()
+    expect(qOptional('detail-stage-loading')).toBeNull()
+    expect(fullImage.className).not.toContain('opacity-0')
+
+    // Switching to an NSFW image swaps in its target thumbnail immediately and keeps mature blur on both layers.
+    const secondThumb = document.body.querySelector<HTMLElement>(
+      '[data-testid="detail-showcase-thumb"][data-example-key="civitai:2"]',
+    )
+    expect(secondThumb).not.toBeNull()
+    secondThumb!.click()
+    await settle()
+
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:2')
+    const nsfwPlaceholder = q<HTMLImageElement>('detail-hero-placeholder')
+    expect(nsfwPlaceholder.getAttribute('src')).toBe('https://image.civitai.com/x/3/width=240/3.jpeg')
+    expect(nsfwPlaceholder.classList.contains('is-blurred')).toBe(true)
+    expect(nsfwPlaceholder.getAttribute('data-blurred')).toBe('true')
+    const nsfwFull = q<HTMLImageElement>('detail-hero-image')
+    expect(nsfwFull.getAttribute('src')).toBe('https://image.civitai.com/x/3/original=true/3.jpeg')
+    expect(nsfwFull.className).toContain('opacity-0')
+    expect(nsfwFull.className).toContain('is-blurred')
+    expect(qOptional('detail-stage-loading')).not.toBeNull()
+
+    nsfwFull.dispatchEvent(new Event('load'))
+    await settle()
+    expect(qOptional('detail-stage-loading')).toBeNull()
+    expect(nsfwFull.className).not.toContain('opacity-0')
+    expect(q<HTMLImageElement>('detail-hero-image').getAttribute('src')).toBe('https://image.civitai.com/x/3/original=true/3.jpeg')
+  })
+
+  it('does not add a low-res layer when the thumbnail and full image share the same URL', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -77,50 +180,22 @@ describe('Detail showcase stage loading feedback', () => {
       attachTo: document.body,
     })
     await settle()
-    // Simulate initial cover image load completed
-    const hero0 = q<HTMLImageElement>('detail-hero-image')
-    hero0.dispatchEvent(new Event('load'))
-    await settle()
-    expect(qOptional('detail-stage-loading')).toBeNull()
-
-    // Click a non-video filmstrip thumb -> remote fetch pending -> indicator visible before load fires
-    const thumbs = document.body.querySelectorAll<HTMLElement>('[data-testid="detail-showcase-thumb"]')
-    expect(thumbs.length).toBeGreaterThanOrEqual(2)
-    let picked = false
-    for (let i = 1; i < thumbs.length; i++) {
-      thumbs[i]!.click()
-      await settle()
-      if (qOptional('detail-hero-image')) { picked = true; break }
-    }
-    expect(picked).toBe(true)
-
-    const overlay = qOptional('detail-stage-loading')
-    expect(overlay).not.toBeNull()
-    const hero1 = q<HTMLImageElement>('detail-hero-image')
-    expect(hero1.className).toContain('opacity-60')
-    expect(overlay!.className).toContain('pointer-events-none')
-
-    // Image finishes loading -> indicator cleared immediately
-    hero1.dispatchEvent(new Event('load'))
-    await settle()
-    expect(qOptional('detail-stage-loading')).toBeNull()
-    expect(q<HTMLImageElement>('detail-hero-image').className).not.toContain('opacity-60')
-
-    // Rapid switch to another image thumb -> loading reappears for latest target until latest load
-    const beforeKey = q('detail-hero').getAttribute('data-active-key')
-    let switched = false
-    const thumbsAfter = document.body.querySelectorAll<HTMLElement>('[data-testid="detail-showcase-thumb"]')
-    for (let i = 0; i < thumbsAfter.length; i++) {
-      thumbsAfter[i]!.click()
-      await settle()
-      if (qOptional('detail-hero-image') && q('detail-hero').getAttribute('data-active-key') !== beforeKey) { switched = true; break }
-    }
-    expect(switched).toBe(true)
-    expect(qOptional('detail-stage-loading')).not.toBeNull()
-    const latestSrc = q<HTMLImageElement>('detail-hero-image').getAttribute('src')
     q<HTMLImageElement>('detail-hero-image').dispatchEvent(new Event('load'))
     await settle()
-    expect(qOptional('detail-stage-loading')).toBeNull()
-    expect(q<HTMLImageElement>('detail-hero-image').getAttribute('src')).toBe(latestSrc)
+
+    const thumb = document.body.querySelector<HTMLElement>(
+      '[data-testid="detail-showcase-thumb"][data-example-key="civitai:2"]',
+    )
+    expect(thumb).not.toBeNull()
+    thumb!.click()
+    await settle()
+
+    expect(qOptional('detail-hero-placeholder')).toBeNull()
+    const hero = q<HTMLImageElement>('detail-hero-image')
+    expect(hero.getAttribute('src')).toBe('https://image.civitai.com/3.jpeg')
+    expect(hero.className).not.toContain('opacity-0')
+    expect(hero.className).not.toContain('opacity-60')
+    expect(qOptional('detail-stage-loading')).not.toBeNull()
+    expect(qOptional('detail-stage-loading-compact')).toBeNull()
   })
 })

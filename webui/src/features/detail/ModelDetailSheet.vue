@@ -773,6 +773,7 @@ const selectedKey = ref<string>('preview')
 const previewSourceOverrideKey = ref<string | null | undefined>(undefined)
 const exampleFilter = ref<ExampleFilter>('all')
 const stageMediaFailed = ref(false)
+const stagePlaceholderFailed = ref(false)
 const previewBusyKey = ref('')
 const ratingBusyKey = ref('')
 const previewRatingBusy = ref(false)
@@ -1039,8 +1040,28 @@ const stageUsingFallback = computed(() => {
   if (!example) return usingFallback.value
   return stageMediaFailed.value || !example.url
 })
+const stagePlaceholderSrc = computed(() => {
+  const example = activeExample.value
+  if (!example || example.isVideo || stageMediaFailed.value) return ''
+  const fullSrc = stageImageSrc.value
+  const thumbSrc = runtime.mediaUrl(showcaseThumbSrc(example))
+  if (!thumbSrc || thumbSrc === fullSrc) return ''
+  return thumbSrc
+})
+const stagePlaceholderShown = computed(
+  () =>
+    Boolean(stagePlaceholderSrc.value) &&
+    !stagePlaceholderFailed.value &&
+    !stageShowVideo.value &&
+    !stageUsingFallback.value,
+)
 const stageLoading = ref(false)
+const stageMediaReady = ref(false)
+let stageLoadRequestId = 0
 let stageLoadTimeout: ReturnType<typeof setTimeout> | null = null
+const stageFullImageHidden = computed(
+  () => stagePlaceholderShown.value && !stageMediaReady.value,
+)
 
 function clearStageLoadingTimer(): void {
   if (stageLoadTimeout) clearTimeout(stageLoadTimeout)
@@ -1050,6 +1071,34 @@ function clearStageLoadingTimer(): void {
 function onStageMediaLoaded(): void {
   clearStageLoadingTimer()
   stageLoading.value = false
+  stageMediaReady.value = true
+}
+
+function onStageImageLoaded(event: Event): void {
+  const target = event.currentTarget
+  if (!(target instanceof HTMLImageElement)) return
+  if (target.getAttribute('src') !== stageImageSrc.value) return
+  const requestId = stageLoadRequestId
+  const finish = (): void => {
+    if (requestId !== stageLoadRequestId) return
+    onStageMediaLoaded()
+  }
+  if (typeof target.decode !== 'function') {
+    finish()
+    return
+  }
+  try {
+    void target.decode().then(finish, () => {
+      if (requestId !== stageLoadRequestId) return
+      onStageImageError()
+    })
+  } catch {
+    finish()
+  }
+}
+
+function onStagePlaceholderError(): void {
+  stagePlaceholderFailed.value = true
 }
 
 function prefetchNeighborStages(): void {
@@ -1077,6 +1126,9 @@ watch(
   [activeShowcaseKey, stageImageSrc, stageShowVideo, stageVideoSrc, stageUsingFallback],
   () => {
     clearStageLoadingTimer()
+    stageLoadRequestId += 1
+    stageMediaReady.value = false
+    stagePlaceholderFailed.value = false
     const hasTarget =
       !stageUsingFallback.value &&
       (stageShowVideo.value ? Boolean(stageVideoSrc.value) : Boolean(stageImageSrc.value))
@@ -1279,6 +1331,7 @@ function revealStage(): void {
 
 function onStageImageError(): void {
   stageLoading.value = false
+  stageMediaReady.value = false
   if (activeExample.value) {
     stageMediaFailed.value = true
     return
@@ -1891,6 +1944,11 @@ function resetShowcaseState(): void {
   lightboxKey.value = 'preview'
   exampleFilter.value = 'all'
   stageMediaFailed.value = false
+  stagePlaceholderFailed.value = false
+  stageLoading.value = false
+  stageMediaReady.value = false
+  stageLoadRequestId += 1
+  clearStageLoadingTimer()
   previewBusyKey.value = ''
   ratingBusyKey.value = ''
   deleteTargetKey.value = null
@@ -3864,6 +3922,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  stageLoadRequestId += 1
   clearStageLoadingTimer()
   clearTriggerCopyTimers()
   cleanupTriggerSort()
@@ -3956,6 +4015,21 @@ onBeforeUnmount(() => {
                 <div v-if="stageBackdropSrc" class="lm-stage-backdrop" aria-hidden="true">
                   <img :src="stageBackdropSrc" alt="" class="lm-stage-backdrop-img" loading="eager" draggable="false" />
                 </div>
+                <img
+                  v-if="stagePlaceholderShown"
+                  class="lm-detail-media"
+                  :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive }]"
+                  :src="stagePlaceholderSrc"
+                  alt=""
+                  aria-hidden="true"
+                  :style="stageBlurStyle"
+                  :data-blurred="stageBlurActive ? 'true' : undefined"
+                  loading="eager"
+                  decoding="async"
+                  draggable="false"
+                  data-testid="detail-hero-placeholder"
+                  @error="onStagePlaceholderError"
+                />
                 <video
                   v-if="stageShowVideo"
                   class="lm-detail-media"
@@ -3978,7 +4052,7 @@ onBeforeUnmount(() => {
                 <img
                   v-else-if="!stageUsingFallback"
                   class="lm-detail-media cursor-zoom-in transition-opacity duration-200"
-                  :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive, 'opacity-60': stageLoading }]"
+                  :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive, 'opacity-0': stageFullImageHidden }]"
                   :src="stageImageSrc"
                   :alt="stageAlt"
                   :style="stageBlurStyle"
@@ -3987,7 +4061,7 @@ onBeforeUnmount(() => {
                   decoding="async"
                   draggable="false"
                   data-testid="detail-hero-image"
-                  @load="onStageMediaLoaded"
+                  @load="onStageImageLoaded"
                   @error="onStageImageError"
                   @click="openLightbox"
                 />
@@ -4011,7 +4085,15 @@ onBeforeUnmount(() => {
                   <div class="absolute inset-x-0 top-0 h-[3px] overflow-hidden bg-accent/15">
                     <div class="lm-stage-load-bar h-full w-1/3 bg-accent" />
                   </div>
-                  <div class="flex h-full w-full items-center justify-center">
+                  <div
+                    v-if="stagePlaceholderShown"
+                    class="absolute bottom-2.5 left-2.5 flex max-w-[calc(100%-1.25rem)] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1.5 lm-t-micro font-medium text-[var(--lm-on-art)] shadow-lg backdrop-blur-md"
+                    data-testid="detail-stage-loading-compact"
+                  >
+                    <LoaderCircle :size="12" :stroke-width="2" class="shrink-0 animate-spin text-accent" aria-hidden="true" />
+                    <span class="truncate">{{ t('webui.detail.stageLoading', {}) }}</span>
+                  </div>
+                  <div v-else class="flex h-full w-full items-center justify-center">
                     <div class="flex items-center gap-2 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3.5 py-2 lm-t-micro font-medium text-[var(--lm-on-art)] shadow-lg backdrop-blur-md">
                       <LoaderCircle :size="14" :stroke-width="1.8" class="animate-spin text-accent" aria-hidden="true" />
                       <span>{{ t('webui.detail.stageLoading', {}) }}</span>
