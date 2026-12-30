@@ -54,6 +54,8 @@ class CheckpointService(BaseModelService):
             # Lazy-hash state: "pending" means the file has not been hashed yet.
             "hash_status": model_data.get("hash_status", "completed"),
             "autov3": model_data.get("autov3"),
+            # Pre-1.6 torch format, which ComfyUI cannot load on PyTorch 2.16+.
+            "legacy_format": await self.is_legacy_format(model_data),
             "quantization": model_data.get("quantization"),
             "quantization_source": model_data.get("quantization_source"),
             "file_path": file_path.replace(os.sep, "/"),

@@ -766,6 +766,9 @@ export function createModelCard(model, modelType) {
     const footerActionIcon = footerActionSetting === 'replace_preview'
         ? 'fas fa-image'
         : 'fas fa-folder-open';
+    const legacyBadgeHtml = model.legacy_format
+        ? `<span class="legacy-badge" role="img" title="${escapeAttribute(translate('modelCard.footer.legacyFormatHint', {}, 'Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.'))}" aria-label="${escapeAttribute(translate('modelCard.footer.legacyFormat', {}, 'Legacy format'))}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></span>`
+        : '';
 
     const baseModelLabel = model.base_model || 'Unknown';
     const baseModelAbbreviation = getBaseModelAbbreviation(baseModelLabel);
@@ -882,6 +885,7 @@ export function createModelCard(model, modelType) {
                     </i>
                 </div>
             </div>
+            ${legacyBadgeHtml}
         </div>
     `;
 

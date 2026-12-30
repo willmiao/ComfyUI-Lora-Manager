@@ -873,7 +873,12 @@ onBeforeUnmount(() => {
 <template>
   <article
     class="lm-model-card model-card group relative flex min-w-0 cursor-pointer flex-col gap-[6px] select-none"
-    :class="{ 'is-selected': bulkMode && selected, 'is-dragging': cardDragging, 'is-excluded': isExcludedCard }"
+    :class="{
+      'is-selected': bulkMode && selected,
+      'is-dragging': cardDragging,
+      'is-excluded': isExcludedCard,
+      'has-legacy-badge': Boolean(model.legacy_format),
+    }"
     :draggable="draggableCard"
     role="button"
     tabindex="0"
@@ -1048,7 +1053,7 @@ onBeforeUnmount(() => {
         </span>
       </div>
       <div
-        v-if="!isRecipeCard && (hasVisibleSubtype || model.update_available || isExcludedCard || model.skip_metadata_refresh)"
+        v-if="!isRecipeCard && (hasVisibleSubtype || model.update_available || isExcludedCard || model.skip_metadata_refresh || model.legacy_format)"
         class="lm-card-top-badges absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
         data-slot="top-left"
       >
@@ -1078,6 +1083,16 @@ onBeforeUnmount(() => {
           data-testid="card-skip-refresh-badge"
         >
           <Ban :size="12" :stroke-width="2" aria-hidden="true" />
+        </span>
+        <span
+          v-if="model.legacy_format"
+          class="lm-card-legacy-badge"
+          role="img"
+          :title="t('webui.card.legacyFormatHint', {})"
+          :aria-label="t('webui.card.legacyFormat', {})"
+          data-testid="card-legacy-badge"
+        >
+          <TriangleAlert :size="12" :stroke-width="2" aria-hidden="true" />
         </span>
       </div>
 
@@ -1338,6 +1353,29 @@ onBeforeUnmount(() => {
   height: var(--lm-card-chip-h);
 }
 
+.lm-model-card.has-legacy-badge .lm-card-top-badges > :not(.lm-card-legacy-badge) {
+  transition: opacity 140ms ease;
+}
+
+.lm-card-legacy-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--lm-card-chip-h);
+  height: var(--lm-card-chip-h);
+  border: 1px solid color-mix(in srgb, #f2b563 55%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, #e0a354 16%, rgba(7, 10, 14, 0.78));
+  color: #f6c47c;
+  line-height: 1;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.lm-card-legacy-badge svg {
+  flex: none;
+}
+
 .lm-card-pill-btn {
   width: var(--lm-card-pill);
   height: var(--lm-card-pill);
@@ -1399,6 +1437,25 @@ onBeforeUnmount(() => {
   /* Must beat the :has(...) cover-hover rule (wrapped in high-specificity :is() by the CSS minifier). */
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+/* On legacy cards the top-badge row stays mounted on hover: non-legacy badges
+   fade out and the warning icon takes the first slot next to the action pill. */
+.lm-model-card.has-legacy-badge:has(.lm-card-cover:hover, .lm-card-hover-pill:hover) .lm-card-top-badges,
+.lm-model-card.has-legacy-badge:has(.lm-card-hover-pill button:focus-visible) .lm-card-top-badges {
+  opacity: 1;
+}
+
+.lm-model-card.has-legacy-badge:has(.lm-card-cover:hover, .lm-card-hover-pill:hover) .lm-card-top-badges > :not(.lm-card-legacy-badge),
+.lm-model-card.has-legacy-badge:has(.lm-card-hover-pill button:focus-visible) .lm-card-top-badges > :not(.lm-card-legacy-badge) {
+  opacity: 0;
+}
+
+.lm-model-card.has-legacy-badge:has(.lm-card-cover:hover, .lm-card-hover-pill:hover) .lm-card-top-badges > .lm-card-legacy-badge,
+.lm-model-card.has-legacy-badge:has(.lm-card-hover-pill button:focus-visible) .lm-card-top-badges > .lm-card-legacy-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
 }
 
 /* Override global [tabindex]:focus-visible outline on the outer article so keyboard focus

@@ -199,6 +199,8 @@
         "footer": {
             "versionCount": "{count} バージョン",
             "viewAllVersions": "ローカルの全バージョンを表示",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "quantManual": "手動設定 — 再リンクや再スキャンでは変更されません",
             "quantResetAuto": "自動に戻す"
         }
@@ -4275,6 +4277,8 @@
             "deselect": "{name} の選択を解除",
             "openDetails": "{name} — 詳細を開く",
             "dropPreview": "ドロップしてプレビューを置換",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "editQuantization": "精度 / 量子化を編集",
             "quantSaved": "精度を更新しました",
             "reblur": "センシティブコンテンツを再び隠す"

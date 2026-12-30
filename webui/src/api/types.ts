@@ -52,6 +52,8 @@ export interface LoraModel {
   version_count?: number | null
   quantization?: string | null
   quantization_source?: string | null
+  /** True when the legacy-format badge applies: a pre-1.6 torch checkpoint in ComfyUI plugin mode on PyTorch 2.16+. */
+  legacy_format?: boolean
   source_platform?: string
   source_url?: string
   source_model_id?: string

@@ -772,6 +772,29 @@
     padding: 1px 4px;
 }
 
+.legacy-badge {
+    position: absolute;
+    left: var(--space-1);
+    top: 44px;
+    z-index: 2;
+    box-sizing: border-box;
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid color-mix(in srgb, #f2b563 55%, transparent);
+    background: color-mix(in srgb, #e0a354 16%, rgba(12, 15, 19, 0.78));
+    color: #f6c47c;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.legacy-badge i {
+    font-size: 12px;
+    line-height: 1;
+}
+
 .quantization-popover {
     position: fixed;
     z-index: var(--z-overlay);

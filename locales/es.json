@@ -199,6 +199,8 @@
         "footer": {
             "versionCount": "{count} versiones",
             "viewAllVersions": "Ver todas las versiones locales",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "quantManual": "Definido manualmente — volver a vincular o escanear de nuevo no lo cambiará",
             "quantResetAuto": "Restablecer a Auto"
         }
@@ -4275,6 +4277,8 @@
             "deselect": "Deseleccionar {name}",
             "openDetails": "{name} — abrir detalles",
             "dropPreview": "Suelta para reemplazar la vista previa",
+            "legacyFormat": "[TODO: Translate] Legacy format",
+            "legacyFormatHint": "[TODO: Translate] Legacy format: old non-zip PyTorch checkpoint. PyTorch 2.16 and newer refuse to load it with weights_only=True, which ComfyUI uses.",
             "editQuantization": "Editar precisión / cuantización",
             "quantSaved": "Precisión actualizada",
             "reblur": "Volver a ocultar el contenido sensible"

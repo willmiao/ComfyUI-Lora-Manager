@@ -9,6 +9,11 @@ import os
 import time
 
 from ..utils.constants import VALID_LORA_SUB_TYPES, VALID_CHECKPOINT_SUB_TYPES, VALID_OTHER_SUB_TYPES
+from ..utils.legacy_checkpoint import (
+    PICKLE_EXTENSIONS,
+    is_legacy_checkpoint_cached,
+    legacy_format_warning_active,
+)
 from ..utils.models import BaseModelMetadata
 from ..utils.metadata_manager import MetadataManager
 from ..utils.usage_stats import UsageStats
@@ -1330,6 +1335,23 @@ class BaseModelService(ABC):
             "page_size": page_size,
             "total_pages": (total_items + page_size - 1) // page_size,
         }
+
+    @staticmethod
+    async def is_legacy_format(model_data: Dict[str, Any]) -> bool:
+        """Return whether an entry should be flagged as a legacy torch checkpoint.
+
+        Only old-format files in a runtime that refuses them (ComfyUI plugin
+        mode on PyTorch 2.16+) are flagged. Reads a few bytes of pickle files
+        only, off the event loop, and remembers the answer per path and size.
+        """
+        if not legacy_format_warning_active():
+            return False
+        file_path = model_data.get("file_path") or ""
+        if os.path.splitext(file_path)[1].lower() not in PICKLE_EXTENSIONS:
+            return False
+        return await asyncio.to_thread(
+            is_legacy_checkpoint_cached, file_path, int(model_data.get("size") or 0)
+        )
 
     @abstractmethod
     async def format_response(self, model_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
