@@ -5,6 +5,7 @@ import type { FolderNode } from '@/api/types'
 import { type ResolveFolderCandidate } from '@/api/lora'
 import { createModelApi } from '@/api/modelApi'
 import { t } from '@/i18n'
+import { readStorage, writeStorage } from '@/runtime/theme'
 import FolderTree from '@/components/FolderTree.vue'
 import { libraryPluralNoun } from '../libraryNounCopy'
 
@@ -67,6 +68,17 @@ const resolvingTarget = ref(false)
 let resolveSeq = 0
 let internalRootChange: string | null = null
 const useDefaultPath = ref(false)
+const USE_DEFAULT_PATH_KEY_PREFIX = 'use_default_path_'
+
+/** Read the classic UI preference (`lora_manager_use_default_path_<pageType>`). */
+function readStoredUseDefaultPath(prefix: string): boolean | null {
+  const raw = readStorage(`${USE_DEFAULT_PATH_KEY_PREFIX}${prefix}`)
+  if (raw === null) return null
+  const normalized = raw.trim().toLowerCase()
+  if (normalized === 'true' || normalized === '1') return true
+  if (normalized === 'false' || normalized === '0') return false
+  return null
+}
 const expanded = ref<Set<string>>(new Set())
 const showNewFolder = ref(false)
 const newFolderDraft = ref('')
@@ -117,7 +129,10 @@ watch(
         : props.roots[0] || ''
     selectedRel.value = ''
     resetResolution()
-    useDefaultPath.value = props.apiPrefix === 'recipes' ? false : props.useDefaultPathInitial
+    const storedUseDefaultPath =
+      props.apiPrefix === 'recipes' ? null : readStoredUseDefaultPath(props.apiPrefix)
+    useDefaultPath.value =
+      props.apiPrefix === 'recipes' ? false : (storedUseDefaultPath ?? props.useDefaultPathInitial)
     expanded.value = new Set(props.tree.map((node) => node.path))
     showNewFolder.value = false
     newFolderDraft.value = ''
@@ -130,6 +145,15 @@ watch(
   },
   { immediate: true },
 )
+
+function toggleUseDefaultPath(): void {
+  if (props.busy) return
+  const next = !useDefaultPath.value
+  useDefaultPath.value = next
+  if (props.apiPrefix !== 'recipes') {
+    writeStorage(`${USE_DEFAULT_PATH_KEY_PREFIX}${props.apiPrefix}`, String(next))
+  }
+}
 
 watch(useDefaultPath, (enabled) => {
   if (enabled) {
@@ -398,7 +422,7 @@ onBeforeUnmount(() => {
             class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-45"
             :class="useDefaultPath ? 'bg-accent' : 'bg-line-strong'"
             data-testid="move-use-default"
-            @click="useDefaultPath = !useDefaultPath"
+            @click="toggleUseDefaultPath"
           >
             <span
               class="size-4 rounded-full bg-white shadow transition-transform"

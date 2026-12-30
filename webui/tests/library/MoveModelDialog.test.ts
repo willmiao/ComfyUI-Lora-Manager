@@ -150,6 +150,44 @@ describe('MoveModelDialog', () => {
     ])
   })
 
+  it('remembers the Use Default Path choice across opens and shares the classic key', async () => {
+    const wrapper = mountDialog({ open: false })
+    await settle()
+    await wrapper.setProps({ open: true })
+    await settle()
+    expect(q('move-use-default').getAttribute('aria-checked')).toBe('false')
+
+    ;(q('move-use-default') as HTMLButtonElement).click()
+    await settle()
+    expect(q('move-use-default').getAttribute('aria-checked')).toBe('true')
+    expect(localStorage.getItem('lora_manager_use_default_path_loras')).toBe('true')
+
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    await settle()
+    expect(q('move-use-default').getAttribute('aria-checked')).toBe('true')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
+  })
+
+  it('applies a saved Use Default Path preference from the classic UI key', async () => {
+    localStorage.setItem('lora_manager_use_default_path_loras', 'true')
+    const wrapper = mountDialog({ open: false })
+    await settle()
+    await wrapper.setProps({ open: true })
+    await settle()
+    expect(q('move-use-default').getAttribute('aria-checked')).toBe('true')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
+    expect(qAll('move-tree-node').every((el) => (el as HTMLButtonElement).disabled)).toBe(true)
+  })
+
+  it('lets a saved off preference override the one-shot initial default', async () => {
+    localStorage.setItem('lora_manager_use_default_path_loras', 'false')
+    const wrapper = mountDialog({ useDefaultPathInitial: true })
+    await settle()
+    expect(q('move-use-default').getAttribute('aria-checked')).toBe('false')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
+  })
+
   it('resolves a unified tree folder on another root, ignores symlinks, and updates the Root select', async () => {
     resolveFolderMock.mockResolvedValueOnce({
       success: true,
