@@ -910,7 +910,7 @@ onBeforeUnmount(() => {
       <button
         v-if="!bulkMode"
         type="button"
-        class="lm-card-open absolute inset-0 z-[1] rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ground"
+        class="lm-card-open absolute inset-0 z-[1] rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
         :aria-label="cardAriaLabel"
         data-testid="card-open"
         @click="onOpenClick"
