@@ -75,3 +75,19 @@ def test_empty_inputs():
     assert ModelCivitaiHandler._match_downloaded_files(VERSION, []) == []
     assert ModelCivitaiHandler._match_downloaded_files({"id": 1}, [_entry("x")]) == []
     assert ModelCivitaiHandler._match_downloaded_files(VERSION, None) == []
+
+
+def test_converted_model_matches_the_file_it_was_downloaded_as():
+    """Neither a shared file stem nor a local rename may hide the original."""
+    source, other = "a" * 64, "c" * 64
+    version = {
+        "id": 42,
+        "files": [
+            {"id": 1, "name": "up.safetensors", "hashes": {"SHA256": other}},
+            {"id": 2, "name": "up.pth", "hashes": {"SHA256": source.upper()}},
+        ],
+    }
+    for name in ("up", "up-1"):
+        entry = {**_entry(name, "b" * 64), "source_sha256": source}
+        result = ModelCivitaiHandler._match_downloaded_files(version, [entry])
+        assert [r["fileId"] for r in result] == [2]

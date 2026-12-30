@@ -1835,7 +1835,7 @@ async def test_converted_model_is_looked_up_by_its_original_hash(tmp_path):
         "model_name": "Local",
         "file_path": model_path,
         "sha256": "b" * 64,
-        "source_sha256": "a" * 64,
+        "source_sha256": "A" * 64,
     }
 
     await helpers.service.fetch_and_update_model(
@@ -1843,8 +1843,6 @@ async def test_converted_model_is_looked_up_by_its_original_hash(tmp_path):
         file_path=model_path,
         model_data=model_data,
         update_cache_func=AsyncMock(return_value=True),
-        # The batch asked for the converted hash, so its miss is meaningless.
-        known_civitai_miss=True,
     )
 
     assert {call.args[0] for call in provider.get_model_by_hash.await_args_list} == {"a" * 64}
@@ -1852,7 +1850,7 @@ async def test_converted_model_is_looked_up_by_its_original_hash(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("recorded", ["../../users", "a" * 63, 7])
+@pytest.mark.parametrize("recorded", ["../../users", "a" * 63, 7, EMPTY_HASH_SHA256])
 async def test_recorded_original_hash_must_be_a_hash(tmp_path, recorded):
     helpers = build_service()
     provider = SimpleNamespace(

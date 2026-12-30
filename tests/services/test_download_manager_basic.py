@@ -2863,6 +2863,7 @@ async def test_converted_model_counts_as_the_downloaded_file(
         "file_path": "/models/up.safetensors",
         "file_name": "up",
         "sha256": "b" * 64,
+        "source_sha256": source_sha256,
         "civitai": {"id": 42},
     }
     scanner = SimpleNamespace(
@@ -2871,11 +2872,6 @@ async def test_converted_model_counts_as_the_downloaded_file(
     manager = DownloadManager()
     monkeypatch.setattr(
         manager, "_get_scanner_for_model_type", AsyncMock(return_value=scanner)
-    )
-    monkeypatch.setattr(
-        download_manager.MetadataManager,
-        "load_metadata_payload",
-        AsyncMock(return_value={"source_sha256": source_sha256}),
     )
 
     result = await manager._find_local_file_entry(

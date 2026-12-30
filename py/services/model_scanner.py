@@ -27,6 +27,7 @@ from ..utils.file_utils import (
     reconcile_media_extension,
 )
 from ..utils.gc_utils import schedule_refreeze, schedule_refreeze_after_rebuild
+from ..utils.legacy_checkpoint import get_source_sha256
 from ..utils.metadata_manager import MetadataManager
 from ..utils.sidecar_paths import (
     get_metadata_path,
@@ -1238,6 +1239,12 @@ class ModelScanner:
         sampling_presets = get_value('sampling_presets', None)
         if sampling_presets:
             entry['sampling_presets'] = sampling_presets
+        # Only present on models converted from the legacy torch format.
+        source_sha256 = get_source_sha256(
+            {'source_sha256': get_value('source_sha256', None)}
+        )
+        if source_sha256:
+            entry['source_sha256'] = source_sha256
         normalize_metadata_source(entry)
 
         license_source: Dict[str, Any] = {}

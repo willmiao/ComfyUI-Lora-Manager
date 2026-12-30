@@ -13,6 +13,9 @@ from __future__ import annotations
 import os
 import re
 from functools import lru_cache
+from typing import Any, Mapping
+
+from .constants import is_empty_placeholder_hash
 
 #: Extensions ComfyUI loads through ``torch.load``.
 PICKLE_EXTENSIONS = frozenset({".pt", ".pth", ".ckpt", ".bin", ".pt2", ".pkl"})
@@ -24,6 +27,31 @@ LEGACY_FORMAT_MIN_TORCH_VERSION = (2, 16)
 #: the ``LONG1`` opcode, its length and the little-endian bytes. The two bytes
 #: before it hold the pickle protocol, which varies.
 _MAGIC_OPCODES = bytes.fromhex("8a0a6cfc9c46f9206aa850192e")
+
+_SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
+
+
+def get_source_sha256(model: Mapping[str, Any]) -> str:
+    """Return the hash a converted model was published under, or ``""``.
+
+    Takes a sidecar payload or a cache entry. Sidecars can come from anywhere,
+    so anything but a real SHA256 is ignored.
+    """
+
+    value = model.get("source_sha256")
+    if not isinstance(value, str):
+        return ""
+    value = value.strip().lower()
+    if not _SHA256_PATTERN.fullmatch(value) or is_empty_placeholder_hash(value):
+        return ""
+    return value
+
+
+def get_lookup_sha256(model: Mapping[str, Any]) -> str:
+    """Return the hash that identifies ``model`` on CivitAI and similar sites."""
+
+    value = get_source_sha256(model) or model.get("sha256")
+    return value if isinstance(value, str) else ""
 
 
 def is_legacy_checkpoint(file_path: str) -> bool:

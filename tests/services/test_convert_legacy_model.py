@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,7 +14,10 @@ import numpy as np
 import pytest
 
 from py.routes.handlers.model_handlers import ModelManagementHandler
+from py.services import model_lifecycle_service
+from py.services.model_scanner import ModelScanner
 from py.services.model_lifecycle_service import ModelLifecycleService
+from py.utils.constants import EMPTY_HASH_SHA256
 from py.utils.metadata_manager import MetadataManager
 from tests.utils.test_legacy_checkpoint_converter import tensor, write_legacy
 
@@ -40,7 +45,7 @@ class Scanner:
 
 class FailingMetadataManager(MetadataManager):
     @staticmethod
-    async def save_metadata(path, metadata):
+    def _save_metadata_sync(path, metadata):
         return False
 
 
@@ -102,6 +107,18 @@ async def test_convert_keeps_backup_metadata_and_original_hash(library):
 
 
 @pytest.mark.asyncio
+async def test_cache_entry_carries_the_original_hash(library):
+    original = sha(library.model)
+    await make_service(library).convert_legacy_model(str(library.model))
+
+    # Once as a rescan reads it from disk, once as the conversion passes it on.
+    metadata, _ = await MetadataManager.load_metadata(library.scanner.updates[0][1])
+    scanner = object.__new__(ModelScanner)
+    for source in (metadata, library.scanner.updates[0][2]):
+        assert scanner._build_cache_entry(source)["source_sha256"] == original
+
+
+@pytest.mark.asyncio
 async def test_example_images_follow_the_new_hash(library, runtime):
     original = sha(library.model)
     (runtime / original).mkdir()
@@ -115,9 +132,9 @@ async def test_example_images_follow_the_new_hash(library, runtime):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("recorded", ["../private", "<absolute>", "a" * 63, 7])
-async def test_sidecar_hash_cannot_point_at_other_folders(library, runtime, recorded):
-    """A model may come with a crafted sidecar, and example images are served."""
+@pytest.mark.parametrize("recorded", ["../private", "<absolute>", "a" * 63, 7, "a" * 64, EMPTY_HASH_SHA256])
+async def test_recorded_sidecar_hash_is_never_trusted(library, runtime, recorded):
+    """A sidecar may be crafted or stale, and example images are served."""
     private = runtime.parent / "private"
     private.mkdir(exist_ok=True)
     (private / "id_key").write_text("secret")
@@ -179,6 +196,50 @@ async def test_failed_metadata_write_restores_the_library(library):
     assert library.scanner.updates == []
 
 
+async def cancel_during(monkeypatch, service, path, step):
+    """Cancel a conversion while its worker thread is inside ``step``."""
+    reached, release = threading.Event(), threading.Event()
+    real = getattr(model_lifecycle_service, step)
+
+    def blocking(*args):
+        reached.set()
+        assert release.wait(10)
+        return real(*args)
+
+    monkeypatch.setattr(model_lifecycle_service, step, blocking)
+    task = asyncio.create_task(service.convert_legacy_model(str(path)))
+    assert await asyncio.to_thread(reached.wait, 10)
+    for _ in range(2):
+        task.cancel()
+        await asyncio.sleep(0.02)
+        assert not task.done()
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("step", ["convert_legacy_checkpoint", "resolve_quantization"])
+async def test_cancelled_request_still_finishes_the_conversion(library, monkeypatch, step):
+    await cancel_during(monkeypatch, make_service(library), library.model, step)
+
+    converted = library.root / "up.safetensors"
+    assert sorted(p.name for p in library.root.iterdir()) == [
+        "up.metadata.json", "up.pth.legacy", "up.safetensors",
+    ]
+    assert json.loads(library.sidecar.read_text())["sha256"] == sha(converted)
+    assert [update[1] for update in library.scanner.updates] == [converted.as_posix()]
+
+
+@pytest.mark.asyncio
+async def test_cancelled_request_still_rolls_back(library, monkeypatch):
+    before = {p.name: p.read_bytes() for p in library.root.iterdir()}
+    service = make_service(library, FailingMetadataManager)
+    await cancel_during(monkeypatch, service, library.model, "convert_legacy_checkpoint")
+    assert {p.name: p.read_bytes() for p in library.root.iterdir()} == before
+    assert library.scanner.updates == []
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("existing", ["up.safetensors", "up.pth.legacy"])
 async def test_refuses_when_a_target_exists(library, existing):
@@ -200,21 +261,39 @@ async def test_refuses_paths_outside_the_library(library, tmp_path_factory):
     assert [p.name for p in outside.parent.iterdir()] == ["up.pth"]
 
 
-@pytest.mark.asyncio
-async def test_handler_reports_errors_as_bad_request(library):
+async def request_conversion(library, payload):
     handler = ModelManagementHandler(
         service=None, logger=logging.getLogger(__name__), metadata_sync=None,
         preview_service=None, tag_update_service=None, lifecycle_service=make_service(library),
     )
 
-    async def call(payload):
-        async def read():
-            return payload
+    async def read():
+        return payload
 
-        response = await handler.convert_legacy_model(SimpleNamespace(json=read))
-        return response.status, json.loads(response.text)
+    response = await handler.convert_legacy_model(SimpleNamespace(json=read))
+    return response.status, json.loads(response.text)
 
-    assert (await call({}))[0] == 400
-    status, body = await call({"file_path": str(library.model)})
+
+@pytest.mark.asyncio
+async def test_handler_reports_errors_as_bad_request(library):
+    payload = {"file_path": str(library.model)}
+    assert (await request_conversion(library, {}))[0] == 400
+    status, body = await request_conversion(library, payload)
     assert status == 200 and body["success"]
-    assert (await call({"file_path": str(library.model)}))[0] == 400
+    assert (await request_conversion(library, payload))[0] == 400
+
+
+@pytest.mark.asyncio
+async def test_failed_cache_update_still_reports_the_conversion(library, monkeypatch):
+    async def fail(*_args):
+        raise RuntimeError("database is locked")
+
+    broadcasts = []
+    monkeypatch.setattr(library.scanner, "update_single_model_cache", fail)
+    monkeypatch.setattr(
+        "py.routes.handlers.model_handlers._broadcast_models_changed",
+        lambda: broadcasts.append(True),
+    )
+    status, body = await request_conversion(library, {"file_path": str(library.model)})
+    assert status == 200 and body["success"] and broadcasts
+    assert (library.root / "up.safetensors").exists()

@@ -62,6 +62,7 @@ from ...utils.civitai_utils import (
     resolve_license_payload,
 )
 from ...utils.file_utils import calculate_sha256
+from ...utils.legacy_checkpoint import get_source_sha256
 from ...utils.metadata_manager import MetadataManager
 from ...utils.paid_access import is_early_access_deadline_active
 from ...utils.preview_selection import normalize_preview_source, preview_source_for_url
@@ -3114,8 +3115,9 @@ class ModelCivitaiHandler:
         """Map local library entries back to individual files of a version.
 
         Matching follows rule D2 (#1058): SHA256 is authoritative when the
-        local entry carries one; otherwise fall back to extension-less file
-        name equality. Returns ``[{fileId, fileName, filePath}]``.
+        local entry carries one (for a converted legacy checkpoint also the
+        hash of the file it was downloaded as); otherwise fall back to
+        extension-less file name equality. Returns ``[{fileId, fileName, filePath}]``.
         """
         files = version.get("files")
         if not isinstance(files, list) or not local_entries:
@@ -3143,7 +3145,9 @@ class ModelCivitaiHandler:
             matched: Optional[Mapping[str, Any]] = None
             local_hash = str(entry.get("sha256") or "").strip().lower()
             if local_hash:
-                matched = by_hash.get(local_hash)
+                matched = by_hash.get(local_hash) or by_hash.get(
+                    get_source_sha256(entry)
+                )
             if matched is None:
                 local_name = str(entry.get("file_name") or "").strip()
                 if local_name:

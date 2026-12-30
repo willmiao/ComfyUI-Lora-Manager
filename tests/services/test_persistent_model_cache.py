@@ -680,6 +680,27 @@ def test_persistent_cache_adds_published_at_to_legacy_schema(tmp_path: Path, mon
     assert 'civitai_published_at' in columns
 
 
+def test_source_sha256_survives_an_upgrade_and_a_restart(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv('LORA_MANAGER_DISABLE_PERSISTENT_CACHE', '0')
+    db_path = tmp_path / 'cache.sqlite'
+    PersistentModelCache(db_path=str(db_path)).save_cache('other', [], {}, [])
+    with sqlite3.connect(db_path) as conn:
+        conn.execute('ALTER TABLE models DROP COLUMN source_sha256')
+
+    store = PersistentModelCache(db_path=str(db_path))
+    items = [
+        {'file_path': '/m/up.safetensors', 'sha256': 'b' * 64, 'source_sha256': 'a' * 64},
+        {'file_path': '/m/plain.safetensors', 'sha256': 'c' * 64},
+    ]
+    store.save_cache('other', items, {}, [])
+    loaded = store.load_cache('other')
+    assert loaded is not None
+    assert {item['file_path']: item.get('source_sha256') for item in loaded.raw_data} == {
+        '/m/up.safetensors': 'a' * 64,
+        '/m/plain.safetensors': None,
+    }
+
+
 def test_published_at_probes_roundtrip_and_prune(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv('LORA_MANAGER_DISABLE_PERSISTENT_CACHE', '0')
     store = PersistentModelCache(db_path=str(tmp_path / 'probes.sqlite'))

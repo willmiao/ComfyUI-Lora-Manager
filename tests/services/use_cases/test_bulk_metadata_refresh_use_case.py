@@ -603,6 +603,40 @@ async def test_prefetch_filters_hashes_and_deep_copies_shared_versions(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("known", [True, False])
+@patch.object(metadata_manager.MetadataManager, "hydrate_model_data")
+async def test_prefetch_asks_for_the_original_hash_of_converted_models(
+    mock_hydrate, use_case, mock_service, mock_metadata_sync, known
+):
+    mock_hydrate.return_value = None
+    use_case._settings.get = MagicMock(side_effect=lambda key, default=None: {
+        "bulk_refresh_batch_prefetch": True,
+    }.get(key, default))
+    source = "a" * 64
+    model = {
+        "file_path": "/models/up.safetensors",
+        "sha256": "b" * 64,
+        "source_sha256": source,
+        "model_name": "Upscaler",
+        "civitai": {},
+    }
+    mock_service.scanner.get_cached_data.return_value = SimpleNamespace(
+        raw_data=[model], resort=AsyncMock()
+    )
+    remote = {"model": {"name": "Remote"}, "files": []}
+    mock_metadata_sync.prefetch_civitai_versions.return_value = (
+        ({source: remote}, {source}, True) if known else ({}, set(), True)
+    )
+
+    await use_case.execute()
+
+    mock_metadata_sync.prefetch_civitai_versions.assert_awaited_once_with([source])
+    kwargs = mock_metadata_sync.fetch_and_update_model.await_args.kwargs
+    assert kwargs["prefetched_metadata"] == (remote if known else None)
+    assert kwargs["known_civitai_miss"] is not known
+
+
+@pytest.mark.asyncio
 @patch.object(metadata_manager.MetadataManager, "hydrate_model_data")
 async def test_cache_update_uses_targeted_sync_and_single_row_history(
     mock_hydrate, use_case, mock_service, mock_metadata_sync
