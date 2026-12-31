@@ -541,6 +541,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(qa('detail-example-tile')).toHaveLength(4)
     expect(qa('detail-example-image')).toHaveLength(3)
     expect(qa('detail-example-video')).toHaveLength(1)
+    expect(q('detail-example-video').getAttribute('src')).toBe('https://image.civitai.com/2.mp4#t=0.001')
     // Local files win over remote URLs for downloaded Civitai entries and custom imports.
     const localImages = qa<HTMLImageElement>('detail-example-image').map((image) => image.getAttribute('src'))
     expect(localImages).toEqual([

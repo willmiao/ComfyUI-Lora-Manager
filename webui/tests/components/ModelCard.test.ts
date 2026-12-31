@@ -638,12 +638,28 @@ describe('ModelCard — preview media, fallback and video', () => {
     const { wrapper } = mountCard({ preview_url: '/loras_static/videos/demo.mp4' })
     const video = wrapper.get('[data-testid="card-video"]')
     expect(wrapper.find('[data-testid="card-image"]').exists()).toBe(false)
-    expect(video.attributes('src')).toBe('/loras_static/videos/demo.mp4')
+    expect(video.attributes('src')).toBe('/loras_static/videos/demo.mp4#t=0.001')
     expect(video.attributes('loop')).toBeDefined()
     expect(video.attributes('playsinline')).toBeDefined()
     const el = video.element as HTMLVideoElement
     expect(el.muted || video.attributes('muted') !== undefined).toBe(true)
     expect(el.autoplay || video.attributes('autoplay') !== undefined).toBe(false)
+  })
+
+  it('requests a first frame while paused so Safari paints the thumbnail', () => {
+    const { wrapper } = mountCard({ preview_url: '/loras_static/videos/demo.mp4?t=42' })
+    const video = wrapper.get('[data-testid="card-video"]')
+    expect(video.attributes('src')).toBe('/loras_static/videos/demo.mp4?t=42#t=0.001')
+    expect(video.attributes('preload')).toBe('metadata')
+  })
+
+  it('returns hover-played previews to the painted first frame on leave', async () => {
+    const { wrapper } = mountCard({ preview_url: '/loras_static/videos/demo.mp4' })
+    const video = wrapper.get('[data-testid="card-video"]').element as HTMLVideoElement
+    video.currentTime = 4
+    vi.spyOn(video, 'pause').mockImplementation(() => {})
+    await wrapper.trigger('mouseleave')
+    expect(video.currentTime).toBe(0.001)
   })
 
   it('autoplays video previews only when the setting is enabled', () => {

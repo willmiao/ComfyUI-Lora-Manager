@@ -470,7 +470,7 @@ describe('RecipeDetailSheet resources behavior (P0/P1 + direct downloads)', () =
 
     const video = docQuery<HTMLVideoElement>('[data-testid="recipe-lora-video-thumbnail"]')
     expect(video.tagName).toBe('VIDEO')
-    expect(video.getAttribute('src')).toContain('SnowWhite_V2.mp4')
+    expect(video.getAttribute('src')).toBe('/loras_static/previews/SnowWhite_V2.mp4#t=0.001')
     expect(video.muted || video.hasAttribute('muted')).toBe(true)
     expect(video.hasAttribute('playsinline')).toBe(true)
     expect(video.getAttribute('preload')).toBe('metadata')

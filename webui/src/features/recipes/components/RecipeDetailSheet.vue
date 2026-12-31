@@ -47,7 +47,7 @@ import { stripLoraTags } from '@/api/workflow'
 import { blurAmount, NSFW_LEVELS, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
 import { copyText as writeClipboard } from '@/lib/clipboard'
 import { buildCivitaiUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
-import { isVideoPreviewUrl } from '@/lib/media'
+import { isVideoPreviewUrl, videoFirstFrameUrl } from '@/lib/media'
 import { normalizeBaseModelValue } from '@/lib/baseModel'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
@@ -1306,7 +1306,7 @@ const rowTextBtnClass =
               <video
                 v-if="isVideo"
                 class="lm-detail-media"
-                :src="imageUrl"
+                :src="videoFirstFrameUrl(imageUrl)"
                 controls
                 loop
                 playsinline
@@ -2244,7 +2244,7 @@ const rowTextBtnClass =
                       <template v-if="lora.preview_url && !failedLoraPreviews.has(lora.preview_url)">
                         <video
                           v-if="isVideoPreviewUrl(lora.preview_url)"
-                          :src="runtime.mediaUrl(lora.preview_url)"
+                          :src="videoFirstFrameUrl(runtime.mediaUrl(lora.preview_url))"
                           class="size-8 flex-none rounded-md border border-line object-cover"
                           muted
                           playsinline

@@ -693,6 +693,9 @@ describe('RichVersionsPanel F02/F03', () => {
     )
     await mountPanel()
     expect(q<HTMLVideoElement>('version-thumb-video').tagName).toBe('VIDEO')
+    expect(q('version-thumb-video').getAttribute('src')).toBe(
+      'https://cdn.example.test/preview.mp4#t=0.001',
+    )
     q('version-thumb-video').dispatchEvent(new Event('error'))
     await settle()
     expect(q('version-thumb-placeholder')).toBeTruthy()

@@ -6,7 +6,12 @@ import { getCardSubtypeBadge, getCivitaiTarget, getDisplayName, getModelMetaPart
 import type { CardCopyKind, CardSendKind } from '../modelLibraryProfile'
 import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
 import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
-import { FALLBACK_PREVIEW_PATH, isVideoPreviewUrl } from '@/lib/media'
+import {
+  FALLBACK_PREVIEW_PATH,
+  VIDEO_STILL_FRAME_TIME,
+  isVideoPreviewUrl,
+  videoFirstFrameUrl,
+} from '@/lib/media'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
@@ -235,6 +240,10 @@ const showVideo = computed(() => isVideoSource.value && !previewFailed.value)
 const usingFallback = computed(() => previewFailed.value || !previewSrc.value)
 const imageSrc = computed(() => (usingFallback.value ? fallbackSrc : previewSrc.value))
 const autoplayVideo = computed(() => Boolean(props.settings?.autoplay_video_previews))
+const videoSrc = computed(() => {
+  if (!previewSrc.value) return ''
+  return autoplayVideo.value ? previewSrc.value : videoFirstFrameUrl(previewSrc.value)
+})
 
 const previewAlt = computed(() =>
   t('webui.card.previewAlt', { name: title.value }),
@@ -465,7 +474,7 @@ function onCardMouseLeave(): void {
   if (!el || autoplayVideo.value) return
   try {
     el.pause()
-    el.currentTime = 0
+    el.currentTime = VIDEO_STILL_FRAME_TIME
   } catch {
     // Ignore media state errors during unmount.
   }
@@ -920,7 +929,7 @@ onBeforeUnmount(() => {
         ref="videoEl"
         class="lm-card-media"
         :class="{ 'is-blurred': blurActive }"
-        :src="previewSrc"
+        :src="videoSrc"
         :style="blurVars"
         :data-blurred="blurActive ? 'true' : undefined"
         muted

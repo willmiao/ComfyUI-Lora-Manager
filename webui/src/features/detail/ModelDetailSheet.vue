@@ -130,7 +130,12 @@ import {
 } from './exampleRecipe'
 import { copyText } from '@/lib/clipboard'
 import { formatCount, formatDate, formatFileSize, formatIsoDate } from '@/lib/format'
-import { FALLBACK_PREVIEW_PATH, civitaiThumbnailUrl, isVideoPreviewUrl } from '@/lib/media'
+import {
+  FALLBACK_PREVIEW_PATH,
+  civitaiThumbnailUrl,
+  isVideoPreviewUrl,
+  videoFirstFrameUrl,
+} from '@/lib/media'
 import { getSubtypeBadge } from '@/lib/model'
 import { blurAmount, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
 import { buildLoraSyntax } from '@/lib/syntax'
@@ -1053,6 +1058,10 @@ const stageShowVideo = computed(() => {
 const stageVideoSrc = computed(() => {
   if (activeExample.value) return runtime.mediaUrl(activeExample.value.url)
   return previewSrc.value
+})
+const stageVideoPlaybackSrc = computed(() => {
+  if (!stageVideoSrc.value) return ''
+  return autoplayVideo.value ? stageVideoSrc.value : videoFirstFrameUrl(stageVideoSrc.value)
 })
 const stageImageSrc = computed(() => {
   const example = activeExample.value
@@ -4071,7 +4080,7 @@ onBeforeUnmount(() => {
                   v-if="stageShowVideo"
                   class="lm-detail-media"
                   :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive }]"
-                  :src="stageVideoSrc"
+                  :src="stageVideoPlaybackSrc"
                   :style="stageBlurStyle"
                   :data-blurred="stageBlurActive ? 'true' : undefined"
                   controls
@@ -4289,7 +4298,7 @@ onBeforeUnmount(() => {
                         v-if="showHeroVideo"
                         class="lm-detail-media"
                         :class="{ 'is-blurred': heroBlurActive }"
-                        :src="previewSrc"
+                        :src="videoFirstFrameUrl(previewSrc)"
                         :style="heroBlurStyle"
                         muted
                         playsinline
@@ -4316,7 +4325,7 @@ onBeforeUnmount(() => {
                         v-if="item.example?.isVideo"
                         class="lm-detail-media"
                         :class="{ 'is-blurred': showcaseItemBlurred(item) }"
-                        :src="runtime.mediaUrl(item.example?.url || '')"
+                        :src="videoFirstFrameUrl(runtime.mediaUrl(item.example?.url || ''))"
                         :style="item.example ? exampleBlurStyle(item.example) : undefined"
                         muted
                         playsinline
@@ -5903,7 +5912,7 @@ onBeforeUnmount(() => {
                           v-if="example.isVideo"
                           class="lm-detail-media"
                           :class="{ 'is-blurred': isExampleBlurred(example) }"
-                          :src="runtime.mediaUrl(example.url)"
+                          :src="videoFirstFrameUrl(runtime.mediaUrl(example.url))"
                           :style="exampleBlurStyle(example)"
                           :data-blurred="isExampleBlurred(example) ? 'true' : undefined"
                           muted

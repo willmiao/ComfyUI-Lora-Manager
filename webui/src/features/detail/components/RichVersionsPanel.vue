@@ -24,7 +24,7 @@ import {
 import { useTaskStore } from '@/stores/tasks'
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
-import { isVideoPreviewUrl } from '@/lib/media'
+import { isVideoPreviewUrl, videoFirstFrameUrl } from '@/lib/media'
 import { formatFileSize, formatIsoDate as formatDate } from '@/lib/format'
 import { buildCivitaiVersionUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import type { DownloadDestinationChoice } from '@/features/download/downloadWizard'
@@ -864,7 +864,7 @@ watch(() => batchSummaryState.summary, (s) => {
 
             <video
               v-if="v.previewUrl && isVideoPreviewUrl(v.previewUrl) && !failedThumbIds.includes(v.versionId)"
-              :src="v.previewUrl"
+              :src="videoFirstFrameUrl(v.previewUrl)"
               muted
               playsinline
               preload="metadata"

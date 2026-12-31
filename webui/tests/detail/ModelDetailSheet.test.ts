@@ -930,7 +930,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(qExists('detail-example-meta')).toBe(true)
     expect(qExists('detail-the-look')).toBe(false)
     expect(qExists('detail-example-no-meta')).toBe(true)
-    expect(q('detail-hero-video').getAttribute('src')).toBe('https://image.civitai.com/2.mp4')
+    expect(q('detail-hero-video').getAttribute('src')).toBe('https://image.civitai.com/2.mp4#t=0.001')
     expect(textOf(q('detail-rating'))).toContain('R')
     expect((q<HTMLButtonElement>('detail-stage-prev')).disabled).toBe(false)
 
@@ -1053,6 +1053,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(images[0].classList.contains('is-blurred')).toBe(false)
     expect(images[1].classList.contains('is-blurred')).toBe(true)
     expect(video.classList.contains('is-blurred')).toBe(true)
+    expect(video.getAttribute('src')).toBe('https://image.civitai.com/2.mp4#t=0.001')
     // R-rated video and X-rated image both cross the default R threshold.
     expect(qa('detail-example-nsfw-overlay')).toHaveLength(2)
     expect(textOf(qa('detail-example-nsfw-overlay')[1])).toContain('X-rated Content')
@@ -1163,7 +1164,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     const video = q<HTMLVideoElement>('detail-hero-video')
     expect(video.tagName).toBe('VIDEO')
     expect(qExists('detail-hero-image')).toBe(false)
-    expect(video.getAttribute('src')).toBe('/loras_static/videos/elden.mp4')
+    expect(video.getAttribute('src')).toBe('/loras_static/videos/elden.mp4#t=0.001')
     expect(video.hasAttribute('controls')).toBe(true)
     expect(video.hasAttribute('loop')).toBe(true)
     expect(video.hasAttribute('playsinline')).toBe(true)
@@ -1189,6 +1190,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     })
     await settle()
     const autoplayVideo = q<HTMLVideoElement>('detail-hero-video')
+    expect(autoplayVideo.getAttribute('src')).toBe('/loras_static/videos/elden.mp4')
     expect(autoplayVideo.autoplay || autoplayVideo.hasAttribute('autoplay')).toBe(true)
     expect(auto.wrapper.emitted('close')).toBeUndefined()
   })
