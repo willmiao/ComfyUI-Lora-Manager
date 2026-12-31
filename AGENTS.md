@@ -43,6 +43,12 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 
 ## Project-Specific Conventions
 
+### Migrations, Backfills, and Startup Work
+
+- Never add a library-wide migration, backfill, or repair that runs automatically on startup when its cost scales with the library (reading or rewriting per-model metadata, scanning example folders, moving/deleting files, or per-row database writes). Prefer lazy binding when a model is next edited, refreshed, or downloaded.
+- If a bulk migration is unavoidable, it must be explicitly user-triggered with its scope and cost disclosed, or strictly bounded, low-priority, resumable, and observable. It must never silently saturate startup I/O or block normal use.
+- Validate migration cost on a large library and a simulated slow/network filesystem before shipping. Advance a version marker only after successful application; failed writes must not be silently marked complete.
+
 ### Python
 
 - Use `from __future__ import annotations` for forward references and provide type hints.

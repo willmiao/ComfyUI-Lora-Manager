@@ -163,6 +163,8 @@ The `civitai` object stores the complete Civitai/CivArchive API response. Lora M
 | `files` | array[object] | File list with hashes, sizes, download URLs (used for metadata extraction) |
 | `images` | array[object] | Image list with metadata, prompts, NSFW levels (used for preview/examples) |
 
+Each `civitai.images[]` entry may include an optional `localFile` basename that binds it to a media file in the model's example-images folder. Lora Manager writes this binding lazily when examples are downloaded or metadata is refreshed; legacy entries without it continue to resolve through the `image_<index>.<ext>` fallback.
+
 **Fields Stored but Not Currently Used:**
 
 | Field | Type | Description |

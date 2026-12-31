@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 
 import json
-import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -297,106 +296,136 @@ async def _return_value(value):
 
 
 @pytest.mark.asyncio
-async def test_v4_migration_binds_localfiles_idempotently_without_rename(
+async def test_startup_v4_marker_never_backfills_legacy_sidecars(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    model_hash = "e" * 64
-    folder = tmp_path / model_hash
-    folder.mkdir(parents=True)
-    (folder / "image_0.jpg").write_bytes(b"0")
-    (folder / "image_2.jpg").write_bytes(b"2")
-    (folder / "custom_x.png").write_bytes(b"c")
+    example_root = tmp_path / "example_images"
+    library_root = example_root
+    example_root.mkdir()
 
+    model_hash = "e" * 64
+    folder = example_root / model_hash
+    folder.mkdir()
+    (folder / "image_0.jpg").write_bytes(b"0")
+
+    model_file = tmp_path / "m.safetensors"
+    model_file.write_bytes(b"w")
     sidecar = tmp_path / "m.metadata.json"
     payload = {
         "sha256": model_hash,
-        "file_path": str(tmp_path / "m.safetensors"),
+        "file_path": str(model_file),
         "file_name": "m.safetensors",
         "model_name": "M",
         "size": 1,
         "modified": 0,
         "base_model": "SDXL 1.0",
         "preview_url": "",
-        "civitai": {
-            "images": [
-                _img("u0"),
-                _img("u1-missing"),
-                _img("u2", meta={"prompt": "keep"}),
-            ],
-            "customImages": [{"id": "x", "url": ""}],
-        },
+        "civitai": {"images": [_img("u0")]},
     }
     sidecar.write_text(json.dumps(payload), encoding="utf-8")
 
-    cache_item = {"sha256": model_hash, "file_path": payload["file_path"]}
-    scanner = SimpleNamespace(
-        get_cached_data=lambda: _return_value(SimpleNamespace(raw_data=[cache_item]))
+    progress_path = library_root / ".download_progress.json"
+    progress_path.write_text(
+        json.dumps({"naming_version": 3, "keep": "value"}),
+        encoding="utf-8",
     )
 
-    async def _scanner():
-        return scanner
-
-    monkeypatch.setattr(migration_module.ServiceRegistry, "get_lora_scanner", staticmethod(_scanner))
-    monkeypatch.setattr(migration_module.ServiceRegistry, "get_checkpoint_scanner", staticmethod(_scanner))
-    monkeypatch.setattr(migration_module.ServiceRegistry, "get_embedding_scanner", staticmethod(_scanner))
-
-    saved: list[dict[str, Any]] = []
-    real_mm = migration_module.MetadataManager
-
-    async def _save(_path, data):
-        if not isinstance(data, dict):
-            return await asyncio.to_thread(real_mm._save_metadata_sync, _path, data)
-        saved.append(json.loads(json.dumps(data)))
-        return await asyncio.to_thread(real_mm._save_metadata_sync, _path, data)
-
-    monkeypatch.setattr(migration_module.MetadataManager, "save_metadata", staticmethod(_save))
-
-    async def _cache_sync(*_args, **_kwargs):
-        return True
-
-    monkeypatch.setattr(migration_module, "update_cache_from_metadata", _cache_sync)
-
-    await migration_module.ExampleImagesMigration._migrate_to_v4(
-        str(tmp_path), [str(folder)]
+    monkeypatch.setattr(
+        migration_module.settings,
+        "get",
+        lambda key, default=None: str(example_root) if key == "example_images_path" else default,
     )
-    assert len(saved) == 1
-    out_images = saved[0]["civitai"]["images"]
-    assert out_images[0][LOCAL_FILE_KEY] == "image_0.jpg"
-    assert LOCAL_FILE_KEY not in out_images[1]
-    assert out_images[2][LOCAL_FILE_KEY] == "image_2.jpg"
-    assert out_images[2]["meta"] == {"prompt": "keep"}
-    # No file was renamed on disk.
-    assert sorted(os.listdir(folder)) == [
-        "custom_x.png",
-        "image_0.jpg",
-        "image_2.jpg",
-    ]
-
-    # Second run is a pure no-op: zero sidecar writes.
-    await migration_module.ExampleImagesMigration._migrate_to_v4(
-        str(tmp_path), [str(folder)]
+    monkeypatch.setattr(
+        migration_module,
+        "iter_library_roots",
+        lambda: [("default", str(library_root))],
     )
-    assert len(saved) == 1
+    monkeypatch.setattr(
+        migration_module.ExampleImagesMigration,
+        "_consolidate_library_folders",
+        staticmethod(lambda: None),
+    )
+
+    async def forbidden_backfill(*args, **kwargs):
+        raise AssertionError("startup migration must not read or rewrite sidecars")
+
+    async def forbidden_scanner(*args, **kwargs):
+        raise AssertionError("startup migration must not access scanners")
+
+    monkeypatch.setattr(
+        migration_module.MetadataManager,
+        "load_metadata_payload",
+        staticmethod(forbidden_backfill),
+    )
+    monkeypatch.setattr(
+        migration_module.MetadataManager,
+        "save_metadata",
+        staticmethod(forbidden_backfill),
+    )
+    for method in (
+        "get_lora_scanner",
+        "get_checkpoint_scanner",
+        "get_embedding_scanner",
+    ):
+        monkeypatch.setattr(
+            migration_module.ServiceRegistry,
+            method,
+            classmethod(forbidden_scanner),
+        )
+
+    await migration_module.ExampleImagesMigration.check_and_run_migrations()
+
+    persisted = json.loads(sidecar.read_text(encoding="utf-8"))
+    assert persisted == payload
+    assert LOCAL_FILE_KEY not in persisted["civitai"]["images"][0]
+    progress_data = json.loads(progress_path.read_text(encoding="utf-8"))
+    assert progress_data["naming_version"] == migration_module.CURRENT_NAMING_VERSION
+    assert progress_data["keep"] == "value"
 
 
 @pytest.mark.asyncio
-async def test_run_migrations_does_not_advance_version_when_v4_defers(
+async def test_metadata_refresh_lazily_binds_legacy_local_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    progress = tmp_path / ".download_progress.json"
-    progress.write_text(json.dumps({"naming_version": 3}), encoding="utf-8")
+    model_dir = tmp_path / "hash"
+    model_dir.mkdir()
+    (model_dir / "image_0.jpg").write_bytes(b"a")
+    (model_dir / "image_1.jpg").write_bytes(b"b")
 
-    async def _noop(*_args, **_kwargs):
-        return None
+    monkeypatch.setattr(sync_module, "get_model_folder", lambda _hash: str(model_dir))
 
-    monkeypatch.setattr(migration_module.ExampleImagesMigration, "_migrate_to_v1", staticmethod(_noop))
-    monkeypatch.setattr(migration_module.ExampleImagesMigration, "_migrate_to_v2", staticmethod(_noop))
-    monkeypatch.setattr(migration_module.ExampleImagesMigration, "_migrate_to_v3", staticmethod(_noop))
+    metadata_manager = SimpleNamespace(
+        save_metadata=AsyncMock(),
+        hydrate_model_data=AsyncMock(side_effect=lambda payload: payload),
+    )
+    preview_service = SimpleNamespace(ensure_preview_for_metadata=AsyncMock())
+    settings = SimpleNamespace(get=lambda key, default=None: default)
+    provider = SimpleNamespace(get_model_by_hash=AsyncMock(), get_model_version=AsyncMock())
+    service = MetadataSyncService(
+        metadata_manager=metadata_manager,
+        preview_service=preview_service,
+        settings=settings,
+        default_metadata_provider_factory=AsyncMock(return_value=provider),
+        metadata_provider_selector=AsyncMock(return_value=provider),
+    )
 
-    async def _defer(*_args, **_kwargs):
-        raise RuntimeError("Scanners still initializing")
+    local = {
+        "sha256": "a" * 64,
+        "model_name": "M",
+        "civitai": {"images": [_img("url-a"), _img("url-b")]},
+    }
+    remote = {
+        "source": "api",
+        "images": [_img("url-b"), _img("url-a")],
+        "model": {"name": "M"},
+    }
 
-    monkeypatch.setattr(migration_module.ExampleImagesMigration, "_migrate_to_v4", staticmethod(_defer))
+    result = await service.update_model_metadata(
+        "model.metadata.json", local, remote, provider
+    )
 
-    await migration_module.ExampleImagesMigration.run_migrations(str(tmp_path), 3, 4)
-    assert json.loads(progress.read_text(encoding="utf-8"))["naming_version"] == 3
+    images = result["civitai"]["images"]
+    assert [item["url"] for item in images] == ["url-b", "url-a"]
+    assert images[0][LOCAL_FILE_KEY] == "image_1.jpg"
+    assert images[1][LOCAL_FILE_KEY] == "image_0.jpg"
+    metadata_manager.save_metadata.assert_awaited()

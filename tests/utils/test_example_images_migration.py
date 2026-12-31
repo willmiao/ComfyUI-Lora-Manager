@@ -316,13 +316,17 @@ async def test_v2_to_v3_migration_repairs_video_dimensions(tmp_path, monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_v3_migration_does_not_run_twice(tmp_path, monkeypatch):
-    """The version gate keeps the repair off the startup path after one run."""
+async def test_v4_marker_advances_without_running_a_backfill(tmp_path, monkeypatch):
+    """The v3-to-v4 transition is marker-only; localFile binding is lazy."""
 
     example_root = tmp_path / "example_images"
     library_root = example_root / "main"
     library_root.mkdir(parents=True)
-    (library_root / ".download_progress.json").write_text(json.dumps({"naming_version": 3}))
+    progress_path = library_root / ".download_progress.json"
+    progress_path.write_text(
+        json.dumps({"naming_version": 3, "keep": "value"}),
+        encoding="utf-8",
+    )
 
     monkeypatch.setattr(
         migration_module.settings,
@@ -333,6 +337,11 @@ async def test_v3_migration_does_not_run_twice(tmp_path, monkeypatch):
         migration_module,
         "iter_library_roots",
         lambda: [("main", str(library_root))],
+    )
+    monkeypatch.setattr(
+        migration_module.ExampleImagesMigration,
+        "_consolidate_library_folders",
+        staticmethod(lambda: None),
     )
 
     called = []
@@ -347,3 +356,6 @@ async def test_v3_migration_does_not_run_twice(tmp_path, monkeypatch):
     await migration_module.ExampleImagesMigration.check_and_run_migrations()
 
     assert called == []
+    progress_data = json.loads(progress_path.read_text(encoding="utf-8"))
+    assert progress_data["naming_version"] == migration_module.CURRENT_NAMING_VERSION
+    assert progress_data["keep"] == "value"
