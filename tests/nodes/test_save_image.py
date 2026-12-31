@@ -917,6 +917,84 @@ def test_png_does_not_pass_webp_method_or_jpeg_subsampling(monkeypatch, tmp_path
     assert "subsampling" not in captured
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # A dot in the name is not an extension.
+        ("detail_v1.5", "v1.5"),
+        ("detail_v1.5.safetensors", "v1.5"),
+        ("detail_v1", "v1"),
+        # The folder tells same-named files apart, whatever the separator.
+        ("flux/style", "flux"),
+        ("flux\\style.safetensors", "flux"),
+        ("sdxl/style", "sdxl"),
+        ("style", "root"),
+        # A folder that is not in the library still finds the file by name.
+        ("moved/detail_v1.5", "v1.5"),
+        ("unknown", None),
+    ],
+)
+def test_cached_model_lookup_picks_the_named_file(name, expected):
+    from types import SimpleNamespace
+
+    raw_data = [
+        {"file_name": "detail_v1", "folder": "", "id": "v1"},
+        {"file_name": "detail_v1.5", "folder": "", "id": "v1.5"},
+        {"file_name": "style", "folder": "sdxl", "id": "sdxl"},
+        {"file_name": "style", "folder": "flux", "id": "flux"},
+        {"file_name": "style", "folder": "", "id": "root"},
+    ]
+    scanner = SimpleNamespace(_cache=SimpleNamespace(raw_data=raw_data))
+
+    model = SaveImageLM._get_cached_model_by_name(scanner, name)
+
+    assert (model and model["id"]) == expected
+
+
+def test_uncached_model_hash_lookup_keeps_dots_in_the_name(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr("folder_paths.get_output_directory", lambda: "", raising=False)
+    asked = []
+    scanner = SimpleNamespace(
+        _cache=SimpleNamespace(raw_data=[]),
+        get_hash_by_filename=lambda name: asked.append(name),
+    )
+    monkeypatch.setattr(
+        ServiceRegistry, "get_service_sync", lambda _name: scanner
+    )
+
+    SaveImageLM()._resolve_model_cache_entry("lora_scanner", "detail_v1.5")
+
+    assert asked == ["detail_v1.5"]
+
+
+def test_saved_metadata_hashes_the_models_that_were_used(monkeypatch):
+    from types import SimpleNamespace
+
+    def library(*entries):
+        raw_data = [
+            {"file_name": name, "folder": folder, "sha256": sha256}
+            for name, folder, sha256 in entries
+        ]
+        return SimpleNamespace(_cache=SimpleNamespace(raw_data=raw_data))
+
+    scanners = {
+        "lora_scanner": library(("detail_v1", "", "1" * 64), ("detail_v1.5", "", "2" * 64)),
+        "checkpoint_scanner": library(("model", "sdxl", "3" * 64), ("model", "pony", "4" * 64)),
+    }
+    monkeypatch.setattr("folder_paths.get_output_directory", lambda: "", raising=False)
+    monkeypatch.setattr(ServiceRegistry, "get_service_sync", scanners.get)
+
+    text = SaveImageLM().format_metadata(
+        {"checkpoint": "pony/model.safetensors", "loras": "<lora:detail_v1.5:0.8>"}
+    )
+
+    assert f"Model hash: {'4' * 10}" in text
+    assert "2" * 10 in text
+    assert "1" * 10 not in text
+
+
 def test_recipe_builder_excludes_lbw():
     from types import SimpleNamespace
 
