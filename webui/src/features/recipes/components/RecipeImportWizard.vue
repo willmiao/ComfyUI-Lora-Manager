@@ -5,9 +5,9 @@ import {
   Check,
   ExternalLink,
   Film,
+  FolderPlus,
   FolderOpen,
   Info,
-  Plus,
   Upload,
   X,
 } from '@lucide/vue'
@@ -81,6 +81,7 @@ const loraRoot = ref('')
 const loraSubfolder = ref('')
 const loraFolderNodes = ref<FolderNode[]>([])
 const loraExpanded = ref<Set<string>>(new Set())
+const loraFolderTreeRef = ref<InstanceType<typeof FolderTree> | null>(null)
 const loraNewFolderOpen = ref(false)
 const loraNewFolderName = ref('')
 const loraNewFolderBusy = ref(false)
@@ -418,15 +419,13 @@ async function onCreateLoraSubfolder(): Promise<void> {
     const targetRel = loraSubfolder.value ? `${loraSubfolder.value}/${name}` : name
     loraNewFolderName.value = ''
     loraNewFolderOpen.value = false
-    const nextExp = new Set(loraExpanded.value)
-    nextExp.add(targetRel)
-    if (loraSubfolder.value) nextExp.add(cleanRel(loraSubfolder.value))
-    loraExpanded.value = nextExp
     loraFolderNodes.value = insertFolderNodeIntoTree(loraFolderNodes.value, targetRel)
     loraSubfolder.value = targetRel
+    loraFolderTreeRef.value?.reveal(targetRel)
     fetchUnifiedFolderNodes()
       .then((fresh) => {
         loraFolderNodes.value = insertFolderNodeIntoTree(fresh, targetRel)
+        loraFolderTreeRef.value?.reveal(targetRel)
       })
       .catch(() => {})
   } catch (error) {
@@ -818,21 +817,22 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
             <!-- Location -->
             <section class="space-y-3 rounded-xl border border-line p-4" data-testid="import-location-panel">
               <div class="flex items-center justify-between gap-3">
-                <label for="import-lora-root-select" class="text-xs font-medium text-ink-soft">{{ t('webui.recipes.importWizard.loraRootLabel', {}) }}</label>
+                <label for="import-lora-root-select" class="lm-t-label font-medium text-ink-soft">{{ t('webui.recipes.importWizard.loraRootLabel', {}) }}</label>
                 <button
                   type="button"
-                  class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-accent hover:bg-accent-soft disabled:opacity-40"
+                  class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+                  :aria-label="t('sidebar.createFolder', {})"
+                  :title="t('sidebar.createFolder', {})"
                   :disabled="!loraRoot"
                   @click="loraNewFolderOpen = !loraNewFolderOpen; loraNewFolderName = ''"
                 >
-                  <Plus :size="12" :stroke-width="2" aria-hidden="true" />
-                  {{ t('sidebar.createFolder', {}) }}
+                  <FolderPlus :size="14" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
               <select
                 id="import-lora-root-select"
                 v-model="loraRoot"
-                class="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-accent-border"
+                class="h-9 w-full rounded-lg border border-line bg-surface px-2.5 lm-t-label text-ink outline-none focus:border-accent-border"
                 :aria-label="t('webui.recipes.importWizard.loraRootLabel', {})"
                 data-testid="import-lora-root-select"
               >
@@ -840,6 +840,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                 <option v-for="root in loraRoots" :key="root" :value="root">{{ root }}</option>
               </select>
               <FolderTree
+                ref="loraFolderTreeRef"
                 v-model:expanded="loraExpanded"
                 :nodes="loraFolderNodes"
                 :selected-path="loraSubfolder"

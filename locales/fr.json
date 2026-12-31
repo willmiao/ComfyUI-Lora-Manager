@@ -4199,13 +4199,11 @@
             "moveNoSubfolders": "Aucun sous-dossier pour l’instant",
             "moveRootLabel": "Dossier racine",
             "moveTarget": "Destination",
-            "moveTreeRoot": "Racine (sans sous-dossier)",
-            "moveUseDefaultPathHint": "Déplacer dans le dossier généré par le modèle sous la racine sélectionnée",
             "allVersionsChip": "Toutes les versions : {name}",
             "baseModelSubtitle": "{count} sélectionnés",
             "bulkTagsReplaceWarning": "Remplace tous les tags existants sur {count} modèles sélectionnés",
             "groupToggleFailed": "Impossible de mettre à jour le paramètre de regroupement",
-            "moveSubmitMany": "Déplacer {count} éléments",
+            "moveSubmitMany": "Déplacer {count} {type}",
             "moveTitleMany": "Déplacer {count} LoRAs vers un dossier",
             "moveTitleManyItems": "Déplacer {count} {type} vers un dossier",
             "nouns": {
@@ -4627,7 +4625,6 @@
             "wizard": {
                 "stepUrl": "URL",
                 "stepDestination": "Destination",
-                "defaultPathLabel": "Chemin de téléchargement par défaut",
                 "loadModelError": "Échec du chargement des informations du modèle",
                 "enterUrlError": "Saisissez au moins une URL de téléchargement",
                 "title": "Télécharger des modèles",
@@ -4662,8 +4659,7 @@
                 "fileCountMany": "{count} fichiers",
                 "weightFileOne": "1 fichier sélectionné",
                 "weightFilesMany": "{count} fichiers sélectionnés",
-                "selectedItemsCount": "{count} éléments",
-                "newFolderAction": "+ Nouveau dossier"
+                "selectedItemsCount": "{count} éléments"
             },
             "summary": {
                 "statusDone": "Terminé",

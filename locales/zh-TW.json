@@ -4199,13 +4199,11 @@
             "moveNoSubfolders": "尚無子資料夾",
             "moveRootLabel": "根目錄資料夾",
             "moveTarget": "目的地",
-            "moveTreeRoot": "根目錄（無子資料夾）",
-            "moveUseDefaultPathHint": "移動到所選根目錄下依路徑範本產生的資料夾",
             "allVersionsChip": "所有版本：{name}",
             "baseModelSubtitle": "已選擇 {count} 項",
             "bulkTagsReplaceWarning": "將取代所選 {count} 個模型上的所有現有標籤",
             "groupToggleFailed": "無法更新分組設定",
-            "moveSubmitMany": "移動 {count} 個項目",
+            "moveSubmitMany": "移動 {count} 個{type}",
             "moveTitleMany": "移動 {count} 個 LoRA 到資料夾",
             "moveTitleManyItems": "移動 {count} 個{type}到資料夾",
             "nouns": {
@@ -4627,7 +4625,6 @@
             "wizard": {
                 "stepUrl": "URL",
                 "stepDestination": "目的地",
-                "defaultPathLabel": "預設下載路徑",
                 "loadModelError": "載入模型資訊失敗",
                 "enterUrlError": "請輸入至少一個下載 URL",
                 "title": "下載模型",
@@ -4662,8 +4659,7 @@
                 "fileCountMany": "{count} 個檔案",
                 "weightFileOne": "已選擇 1 個檔案",
                 "weightFilesMany": "已選擇 {count} 個檔案",
-                "selectedItemsCount": "{count} 個項目",
-                "newFolderAction": "+ 新增資料夾"
+                "selectedItemsCount": "{count} 個項目"
             },
             "summary": {
                 "statusDone": "完成",

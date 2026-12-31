@@ -4199,13 +4199,11 @@
             "moveNoSubfolders": "Noch keine Unterordner",
             "moveRootLabel": "Stammordner",
             "moveTarget": "Ziel",
-            "moveTreeRoot": "Stammordner (ohne Unterordner)",
-            "moveUseDefaultPathHint": "In die Ordnervorlage unter dem ausgewählten Stammordner verschieben",
             "allVersionsChip": "Alle Versionen: {name}",
             "baseModelSubtitle": "{count} ausgewählt",
             "bulkTagsReplaceWarning": "Ersetzt alle vorhandenen Tags bei {count} ausgewählten Modellen",
             "groupToggleFailed": "Gruppierungseinstellung konnte nicht aktualisiert werden",
-            "moveSubmitMany": "{count} Elemente verschieben",
+            "moveSubmitMany": "{count} {type} verschieben",
             "moveTitleMany": "{count} LoRAs in Ordner verschieben",
             "moveTitleManyItems": "{count} {type} in Ordner verschieben",
             "nouns": {
@@ -4627,7 +4625,6 @@
             "wizard": {
                 "stepUrl": "URL",
                 "stepDestination": "Ziel",
-                "defaultPathLabel": "Standard-Download-Pfad",
                 "loadModelError": "Modellinformationen konnten nicht geladen werden",
                 "enterUrlError": "Geben Sie mindestens eine Download-URL ein",
                 "title": "Modelle herunterladen",
@@ -4662,8 +4659,7 @@
                 "fileCountMany": "{count} Dateien",
                 "weightFileOne": "1 Datei ausgewählt",
                 "weightFilesMany": "{count} Dateien ausgewählt",
-                "selectedItemsCount": "{count} Elemente",
-                "newFolderAction": "+ Neuer Ordner"
+                "selectedItemsCount": "{count} Elemente"
             },
             "summary": {
                 "statusDone": "Fertig",

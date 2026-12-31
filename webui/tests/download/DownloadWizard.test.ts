@@ -310,7 +310,10 @@ describe('DownloadWizard', () => {
     expect(maybe('dl-routing-kind')).toBeNull()
     expect(q('dl-target-preview').textContent).toContain('/models/loras')
     expect(maybe('dl-subfolder-input')).toBeNull()
+    expect(document.body.querySelector('[data-testid="dl-tree-folder"][data-rel="style/test"]')).toBeNull()
 
+    bySelector<HTMLButtonElement>('[data-testid="dl-tree-expand"][data-path="style"]').click()
+    await nextTick()
     bySelector<HTMLButtonElement>('[data-testid="dl-tree-folder"][data-rel="style/test"]').click()
     await settle()
     expect(q('dl-target-preview').textContent).toContain('/models/loras/style/test')
@@ -353,6 +356,8 @@ describe('DownloadWizard', () => {
     const rootSelect = q<HTMLSelectElement>('dl-root-select')
     rootSelect.value = '/models/loras2'
     rootSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    bySelector<HTMLButtonElement>('[data-testid="dl-tree-expand"][data-path="Flux"]').click()
+    await nextTick()
     bySelector<HTMLButtonElement>('[data-testid="dl-tree-folder"][data-rel="Flux/style"]').click()
     await settle()
 

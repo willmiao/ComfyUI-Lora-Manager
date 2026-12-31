@@ -58,6 +58,7 @@ const emit = defineEmits<{
 const modelApi = createModelApi(props.apiPrefix)
 const dialogEl = ref<HTMLElement | null>(null)
 const rootSelectEl = ref<HTMLSelectElement | null>(null)
+const folderTreeRef = ref<InstanceType<typeof FolderTree> | null>(null)
 const pendingNewRel = ref('')
 
 const selectedRoot = ref('')
@@ -85,6 +86,10 @@ const newFolderDraft = ref('')
 const newFolderError = ref('')
 
 const cleanBase = computed(() => normalizeSlashes(selectedRoot.value).replace(/\/+$/, ''))
+const selectedRootName = computed(() => {
+  const clean = cleanBase.value
+  return clean.split('/').pop() || clean
+})
 const cleanRel = computed(() => normalizeSlashes(selectedRel.value).replace(/^\/+|\/+$/g, ''))
 const targetPath = computed(() => {
   const base = cleanBase.value
@@ -97,24 +102,19 @@ const targetPath = computed(() => {
 })
 const destPathSegments = computed(() => (targetPath.value || '—').split('/'))
 
+const typeLabel = computed(() => props.itemLabel || libraryPluralNoun(props.apiPrefix))
 const titleText = computed(() => {
-  const type = props.itemLabel || libraryPluralNoun(props.apiPrefix)
   return props.count > 1
-    ? t('webui.library.moveTitleManyItems', { count: props.count, type })
+    ? t('webui.library.moveTitleManyItems', { count: props.count, type: typeLabel.value })
     : t('loras.contextMenu.moveToFolder', {})
 })
 
 watch(
   [() => props.roots, () => props.defaultRoot, () => props.tree],
-  ([roots, defaultRoot, tree]) => {
+  ([roots, defaultRoot]) => {
     if (!props.open) return
     if (!selectedRoot.value || !roots.includes(selectedRoot.value)) {
       selectedRoot.value = defaultRoot && roots.includes(defaultRoot) ? defaultRoot : roots[0] || ''
-    }
-    if (tree.length) {
-      const next = new Set(expanded.value)
-      for (const node of tree) next.add(node.path)
-      expanded.value = next
     }
   },
 )
@@ -133,7 +133,7 @@ watch(
       props.apiPrefix === 'recipes' ? null : readStoredUseDefaultPath(props.apiPrefix)
     useDefaultPath.value =
       props.apiPrefix === 'recipes' ? false : (storedUseDefaultPath ?? props.useDefaultPathInitial)
-    expanded.value = new Set(props.tree.map((node) => node.path))
+    expanded.value = new Set()
     showNewFolder.value = false
     newFolderDraft.value = ''
     newFolderError.value = ''
@@ -282,19 +282,22 @@ function onCreateFolder(): void {
 
 watch(
   () => [props.createBusy, props.createError] as const,
-  ([busy, err]) => {
+  async ([busy, err]) => {
     if (busy || !pendingNewRel.value) return
     if (err) {
       newFolderError.value = err
       return
     }
+    const createdRel = pendingNewRel.value
     resolvedAbsTarget.value = ''
     resolvedRel.value = ''
-    selectedRel.value = pendingNewRel.value
+    selectedRel.value = createdRel
     pendingNewRel.value = ''
     showNewFolder.value = false
     newFolderDraft.value = ''
     newFolderError.value = ''
+    await nextTick()
+    folderTreeRef.value?.reveal(createdRel)
   },
 )
 
@@ -405,34 +408,30 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div v-if="apiPrefix !== 'recipes'" class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5">
-          <div>
-            <p class="lm-t-label font-medium text-ink-strong">
-              {{ t('modals.download.useDefaultPath', {}) }}
-            </p>
-            <p class="lm-t-label text-muted">
-              {{ t('webui.library.moveUseDefaultPathHint', {}) }}
-            </p>
-          </div>
+        <div v-if="apiPrefix !== 'recipes'" class="mt-4 flex items-center justify-between gap-3 py-0.5">
+          <span class="lm-t-label font-medium text-ink-soft">
+            {{ t('modals.download.useDefaultPath', {}) }}
+          </span>
           <button
             type="button"
             role="switch"
             :aria-checked="useDefaultPath ? 'true' : 'false'"
+            :aria-label="t('modals.download.useDefaultPath', {})"
             :disabled="busy"
-            class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-45"
-            :class="useDefaultPath ? 'bg-accent' : 'bg-line-strong'"
+            class="relative h-[17px] w-[30px] flex-none rounded-full transition-colors disabled:opacity-45"
+            :class="useDefaultPath ? 'bg-accent' : 'border border-line-strong bg-surface-3'"
             data-testid="move-use-default"
             @click="toggleUseDefaultPath"
           >
             <span
-              class="size-4 rounded-full bg-white shadow transition-transform"
-              :class="useDefaultPath ? 'translate-x-[18px]' : 'translate-x-[2px]'"
+              class="absolute left-[2px] top-1/2 size-[13px] -translate-y-1/2 rounded-full bg-white transition-transform"
+              :class="useDefaultPath ? 'translate-x-[13px]' : 'translate-x-0'"
             />
           </button>
         </div>
 
         <div class="mt-4">
-          <label for="move-root-select-el" class="mb-1.5 block lm-t-label font-medium text-muted">
+          <label for="move-root-select-el" class="mb-1.5 block lm-t-label font-medium text-ink-soft">
             {{ t('webui.library.moveRootLabel', {}) }}
           </label>
           <select
@@ -449,28 +448,30 @@ onBeforeUnmount(() => {
 
         <div class="mt-3">
           <div class="mb-1.5 flex items-center justify-between">
-            <span class="lm-t-label font-medium text-muted">
+            <span class="lm-t-label font-medium text-ink-soft">
               {{ t('webui.library.moveFolderLabel', {}) }}
             </span>
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded-md border border-line-strong px-2 py-0.5 lm-t-label text-ink-soft transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
+              class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+              :aria-label="t('sidebar.createFolder', {})"
+              :title="t('sidebar.createFolder', {})"
               :disabled="useDefaultPath || busy || !selectedRoot"
               data-testid="move-new-folder-toggle"
               @click="toggleNewFolder"
             >
-              <FolderPlus :size="12" :stroke-width="2" aria-hidden="true" />
-              {{ t('sidebar.createFolder', {}) }}
+              <FolderPlus :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
 
           <div data-testid="move-folder-tree" :class="{ 'opacity-50': useDefaultPath }">
             <FolderTree
+              ref="folderTreeRef"
               :nodes="tree"
               :selected-path="selectedRel"
               :expanded="expanded"
               :disabled="useDefaultPath || busy"
-              :root-label="t('webui.library.moveTreeRoot', {})"
+              :root-label="selectedRootName"
               root-test-id="move-tree-root"
               node-test-id="move-tree-node"
               expand-test-id="move-tree-expand"
@@ -499,8 +500,8 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <div class="mt-4 rounded-lg bg-surface-2 px-3 py-2">
-          <span class="mb-0.5 block lm-t-label text-muted">{{ t('webui.library.moveTarget', {}) }}</span>
+        <div class="mt-4 rounded-lg border border-line bg-surface px-3 py-2.5">
+          <span class="mb-0.5 block lm-t-label text-ink-soft">{{ t('webui.library.moveTarget', {}) }}</span>
           <code class="block break-words font-mono lm-t-label leading-relaxed text-ink-soft" data-testid="move-target-preview"><template v-for="(seg, i) in destPathSegments" :key="i"><span v-if="i > 0">/<wbr></span>{{ seg }}</template></code>
         </div>
 
@@ -522,7 +523,7 @@ onBeforeUnmount(() => {
             @click="onSubmit"
           >
             <LoaderCircle v-if="busy || resolvingTarget" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
-            {{ count > 1 ? t('webui.library.moveSubmitMany', { count }) : t('common.actions.move', {}) }}
+            {{ count > 1 ? t('webui.library.moveSubmitMany', { count, type: typeLabel }) : t('common.actions.move', {}) }}
           </button>
         </div>
       </div>

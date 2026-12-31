@@ -2075,7 +2075,7 @@
       "selectAll": "Select All",
       "fetchingRepoFiles": "Fetching repository files...",
       "locationPreview": "Download Location Preview",
-      "useDefaultPath": "Use Default Path",
+      "useDefaultPath": "Use default path",
       "useDefaultPathTooltip": "When enabled, files are automatically organized using configured path templates",
       "selectRootDirectory": "Select a root directory",
       "selectModelRoot": "Select Model Root:",
@@ -4199,13 +4199,11 @@
       "moveNoSubfolders": "No subfolders yet",
       "moveRootLabel": "Root folder",
       "moveTarget": "Destination",
-      "moveTreeRoot": "Root (no subfolder)",
-      "moveUseDefaultPathHint": "Move into the folder template under the selected root",
       "allVersionsChip": "All versions: {name}",
       "baseModelSubtitle": "{count} selected",
       "bulkTagsReplaceWarning": "Replaces all existing tags on {count} selected models",
       "groupToggleFailed": "Could not update grouping setting",
-      "moveSubmitMany": "Move {count} items",
+      "moveSubmitMany": "Move {count} {type}",
       "moveTitleMany": "Move {count} LoRAs to folder",
       "moveTitleManyItems": "Move {count} {type} to folder",
       "nouns": {
@@ -4627,7 +4625,6 @@
       "wizard": {
         "stepUrl": "URL",
         "stepDestination": "Destination",
-        "defaultPathLabel": "Default download path",
         "loadModelError": "Failed to load model info",
         "enterUrlError": "Enter at least one download URL",
         "title": "Download models",
@@ -4662,8 +4659,7 @@
         "fileCountMany": "{count} files",
         "weightFileOne": "1 file selected",
         "weightFilesMany": "{count} files selected",
-        "selectedItemsCount": "{count} items",
-        "newFolderAction": "+ New folder"
+        "selectedItemsCount": "{count} items"
       },
       "summary": {
         "statusDone": "Done",

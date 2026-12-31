@@ -229,8 +229,9 @@ watch(
     <button
       v-if="rootLabel"
       type="button"
-      class="sticky top-0 z-10 flex h-[29px] w-full items-center gap-2 rounded-lg px-2 text-left font-sans lm-t-label transition-colors disabled:pointer-events-none"
+      class="flex h-[29px] w-full items-center gap-2 rounded-lg px-2 text-left font-sans lm-t-label transition-colors disabled:pointer-events-none"
       :class="selectedPath === '' ? 'bg-accent-soft text-accent ring-1 ring-accent-border' : 'bg-surface-2 text-ink-soft hover:bg-hover'"
+      :title="rootLabel"
       :disabled="disabled"
       :aria-pressed="selectedPath === '' ? 'true' : 'false'"
       :data-testid="rootTestId"
@@ -293,6 +294,7 @@ watch(
           :value="newRowValue"
           data-folder-tree-new-input
           type="text"
+          :aria-label="t('settings.directoryPicker.newFolderPlaceholder', {})"
           class="h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 font-sans lm-t-label text-ink focus:border-accent-border focus:outline-none disabled:opacity-60"
           :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {})"
           :disabled="disabled || newRowBusy"

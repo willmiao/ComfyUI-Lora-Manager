@@ -4199,13 +4199,11 @@
             "moveNoSubfolders": "サブフォルダはまだありません",
             "moveRootLabel": "ルートフォルダ",
             "moveTarget": "移動先",
-            "moveTreeRoot": "ルート（サブフォルダなし）",
-            "moveUseDefaultPathHint": "選択したルートのフォルダテンプレートに従って移動",
             "allVersionsChip": "すべてのバージョン：{name}",
             "baseModelSubtitle": "{count} 件選択中",
             "bulkTagsReplaceWarning": "選択した {count} 個のモデルの既存のタグをすべて置き換えます",
             "groupToggleFailed": "グループ化設定を更新できませんでした",
-            "moveSubmitMany": "{count} 件の項目を移動",
+            "moveSubmitMany": "{count} 件の{type}を移動",
             "moveTitleMany": "{count} 個の LoRA をフォルダに移動",
             "moveTitleManyItems": "{count} 件の{type}をフォルダに移動",
             "nouns": {
@@ -4627,7 +4625,6 @@
             "wizard": {
                 "stepUrl": "URL",
                 "stepDestination": "保存先",
-                "defaultPathLabel": "デフォルトのダウンロードパス",
                 "loadModelError": "モデル情報の読み込みに失敗しました",
                 "enterUrlError": "ダウンロード URL を 1 つ以上入力してください",
                 "title": "モデルをダウンロード",
@@ -4662,8 +4659,7 @@
                 "fileCountMany": "{count} 件のファイル",
                 "weightFileOne": "1 件のファイルを選択中",
                 "weightFilesMany": "{count} 件のファイルを選択中",
-                "selectedItemsCount": "{count} 件の項目",
-                "newFolderAction": "+ 新規フォルダ"
+                "selectedItemsCount": "{count} 件の項目"
             },
             "summary": {
                 "statusDone": "完了",

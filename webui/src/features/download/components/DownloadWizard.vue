@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { Check, ExternalLink, Folder as FolderIcon, Image as ImageIcon, Info, X } from '@lucide/vue'
+import { Check, ExternalLink, Folder as FolderIcon, FolderPlus, Image as ImageIcon, Info, X } from '@lucide/vue'
 import {
   createModelFolder,
   fetchCivitaiVersionById,
@@ -684,7 +684,8 @@ async function prepareDestination(): Promise<void> {
     fetchUnifiedFolderNodes()
       .then((nodes) => {
         folderTree.value = nodes
-        folderTreeExpanded.value = new Set(collectFolderPaths(nodes))
+        folderTreeExpanded.value = new Set()
+        if (subfolderClean.value) dlFolderTreeRef.value?.reveal(subfolderClean.value)
       })
       .catch(() => { folderTree.value = [] })
   }
@@ -901,15 +902,6 @@ watch(
 const folderTreeExpanded = ref<Set<string>>(new Set())
 const dlFolderTreeRef = ref<InstanceType<typeof FolderTree> | null>(null)
 
-function collectFolderPaths(nodes: FolderNode[]): string[] {
-  const out: string[] = []
-  for (const n of nodes || []) {
-    out.push(n.path)
-    if (n.children?.length) out.push(...collectFolderPaths(n.children))
-  }
-  return out
-}
-
 function toggleWizardNewFolder(): void {
   newFolderOpen.value = !newFolderOpen.value
   createFolderError.value = ''
@@ -983,10 +975,9 @@ async function onCreateWizardFolder(): Promise<void> {
     newFolderOpen.value = false
     toast.success(t('webui.folder.created', {}))
     folderTree.value = await fetchUnifiedFolderNodes()
-    folderTreeExpanded.value = new Set(collectFolderPaths(folderTree.value))
     dlFolderTreeRef.value?.reveal(targetRel)
   } catch (error) {
-    createFolderError.value = (error as Error)?.message || 'Could not create folder'
+    createFolderError.value = (error as Error)?.message || t('webui.bulk.moveCreateFolderFailed', {})
   } finally {
     createFolderBusy.value = false
   }
@@ -1499,11 +1490,11 @@ onBeforeUnmount(() => {
 
             <!-- Root selector: ALWAYS visible & enabled, independent of default-path switch -->
             <div class="flex items-center justify-between gap-3">
-              <label class="lm-t-label font-medium text-ink" for="dl-root-select">{{ t('webui.download.wizard.rootLabel') }}</label>
+              <label class="lm-t-label font-medium text-ink-soft" for="dl-root-select">{{ t('webui.download.wizard.rootLabel') }}</label>
               <select
                 id="dl-root-select"
                 v-model="destination.rootPath"
-                class="h-[34px] min-w-0 max-w-[65%] flex-1 rounded-lg border border-line bg-surface px-2.5 lm-t-label text-ink"
+                class="h-9 min-w-0 max-w-[65%] flex-1 rounded-lg border border-line bg-surface px-2.5 lm-t-label text-ink"
                 @change="rootTouched = true"
                 data-testid="dl-root-select"
               >
@@ -1514,13 +1505,13 @@ onBeforeUnmount(() => {
 
             <!-- Default-path switch row (no path subtitle) -->
             <div class="flex items-center justify-between gap-3 py-0.5">
-              <span class="lm-t-label font-medium text-ink">{{ t('webui.download.wizard.defaultPathLabel') }}</span>
+              <span class="lm-t-label font-medium text-ink-soft">{{ t('modals.download.useDefaultPath') }}</span>
               <button
                 type="button"
                 role="switch"
                 data-testid="dl-use-default"
                 :aria-checked="destination.useDefaultPath"
-                :aria-label="t('webui.download.wizard.defaultPathLabel')"
+                :aria-label="t('modals.download.useDefaultPath')"
                 :class="[
                   'relative h-[17px] w-[30px] flex-none rounded-full transition-colors',
                   destination.useDefaultPath ? 'bg-accent' : 'border border-line-strong bg-surface-3',
@@ -1542,11 +1533,15 @@ onBeforeUnmount(() => {
                 <span class="lm-t-label font-medium text-ink-soft">{{ t('webui.library.folders') }}</span>
                 <button
                   type="button"
-                  class="inline-flex h-6 items-center rounded-md px-2 lm-t-label font-medium text-accent transition-colors hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-50"
+                  class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+                  :aria-label="t('sidebar.createFolder', {})"
+                  :title="t('sidebar.createFolder', {})"
                   :disabled="!destination.rootPath"
                   data-testid="dl-new-folder-toggle"
                   @click="toggleWizardNewFolder"
-                >{{ t('webui.download.wizard.newFolderAction') }}</button>
+                >
+                  <FolderPlus :size="14" :stroke-width="1.8" aria-hidden="true" />
+                </button>
               </div>
               <FolderTree
                 ref="dlFolderTreeRef"

@@ -4199,13 +4199,11 @@
             "moveNoSubfolders": "Подпапок пока нет",
             "moveRootLabel": "Корневая папка",
             "moveTarget": "Назначение",
-            "moveTreeRoot": "Корень (без подпапки)",
-            "moveUseDefaultPathHint": "Переместить в папку по шаблону в выбранной корневой папке",
             "allVersionsChip": "Все версии: {name}",
             "baseModelSubtitle": "Выбрано: {count}",
             "bulkTagsReplaceWarning": "Заменит все существующие теги у выбранных моделей ({count})",
             "groupToggleFailed": "Не удалось обновить настройку группировки",
-            "moveSubmitMany": "Переместить ({count})",
+            "moveSubmitMany": "Переместить {type} ({count})",
             "moveTitleMany": "Переместить {count} LoRAs в папку",
             "moveTitleManyItems": "Переместить {type} в папку ({count})",
             "nouns": {
@@ -4627,7 +4625,6 @@
             "wizard": {
                 "stepUrl": "URL",
                 "stepDestination": "Назначение",
-                "defaultPathLabel": "Путь загрузки по умолчанию",
                 "loadModelError": "Не удалось загрузить информацию о модели",
                 "enterUrlError": "Введите хотя бы один URL для загрузки",
                 "title": "Скачать модели",
@@ -4662,8 +4659,7 @@
                 "fileCountMany": "{count} файл(ов)",
                 "weightFileOne": "Выбран 1 файл",
                 "weightFilesMany": "Выбрано файлов: {count}",
-                "selectedItemsCount": "Элементов: {count}",
-                "newFolderAction": "+ Новая папка"
+                "selectedItemsCount": "Элементов: {count}"
             },
             "summary": {
                 "statusDone": "Готово",

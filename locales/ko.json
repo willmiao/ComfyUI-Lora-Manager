@@ -4199,13 +4199,11 @@
             "moveNoSubfolders": "아직 하위 폴더가 없습니다",
             "moveRootLabel": "루트 폴더",
             "moveTarget": "대상",
-            "moveTreeRoot": "루트 (하위 폴더 없음)",
-            "moveUseDefaultPathHint": "선택한 루트의 폴더 템플릿으로 이동",
             "allVersionsChip": "모든 버전: {name}",
             "baseModelSubtitle": "{count}개 선택됨",
             "bulkTagsReplaceWarning": "선택한 모델 {count}개의 기존 태그를 모두 교체합니다",
             "groupToggleFailed": "그룹 설정을 업데이트하지 못했습니다",
-            "moveSubmitMany": "항목 {count}개 이동",
+            "moveSubmitMany": "{type} {count}개 이동",
             "moveTitleMany": "LoRA {count}개를 폴더로 이동",
             "moveTitleManyItems": "{type} {count}개를 폴더로 이동",
             "nouns": {
@@ -4627,7 +4625,6 @@
             "wizard": {
                 "stepUrl": "URL",
                 "stepDestination": "대상 위치",
-                "defaultPathLabel": "기본 다운로드 경로",
                 "loadModelError": "모델 정보를 불러오지 못했습니다",
                 "enterUrlError": "다운로드 URL을 하나 이상 입력하세요",
                 "title": "모델 다운로드",
@@ -4662,8 +4659,7 @@
                 "fileCountMany": "파일 {count}개",
                 "weightFileOne": "파일 1개 선택됨",
                 "weightFilesMany": "파일 {count}개 선택됨",
-                "selectedItemsCount": "항목 {count}개",
-                "newFolderAction": "+ 새 폴더"
+                "selectedItemsCount": "항목 {count}개"
             },
             "summary": {
                 "statusDone": "완료",

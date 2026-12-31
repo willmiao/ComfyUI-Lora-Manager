@@ -4199,13 +4199,11 @@
             "moveNoSubfolders": "[TODO: Translate] No subfolders yet",
             "moveRootLabel": "[TODO: Translate] Root folder",
             "moveTarget": "[TODO: Translate] Destination",
-            "moveTreeRoot": "[TODO: Translate] Root (no subfolder)",
-            "moveUseDefaultPathHint": "[TODO: Translate] Move into the folder template under the selected root",
             "allVersionsChip": "[TODO: Translate] All versions: {name}",
             "baseModelSubtitle": "[TODO: Translate] {count} selected",
             "bulkTagsReplaceWarning": "[TODO: Translate] Replaces all existing tags on {count} selected models",
             "groupToggleFailed": "[TODO: Translate] Could not update grouping setting",
-            "moveSubmitMany": "[TODO: Translate] Move {count} items",
+            "moveSubmitMany": "[TODO: Translate] Move {count} {type}",
             "moveTitleMany": "[TODO: Translate] Move {count} LoRAs to folder",
             "moveTitleManyItems": "[TODO: Translate] Move {count} {type} to folder",
             "nouns": {
@@ -4627,7 +4625,6 @@
             "wizard": {
                 "stepUrl": "[TODO: Translate] URL",
                 "stepDestination": "[TODO: Translate] Destination",
-                "defaultPathLabel": "[TODO: Translate] Default download path",
                 "loadModelError": "[TODO: Translate] Failed to load model info",
                 "enterUrlError": "[TODO: Translate] Enter at least one download URL",
                 "title": "[TODO: Translate] Download models",
@@ -4662,8 +4659,7 @@
                 "fileCountMany": "[TODO: Translate] {count} files",
                 "weightFileOne": "[TODO: Translate] 1 file selected",
                 "weightFilesMany": "[TODO: Translate] {count} files selected",
-                "selectedItemsCount": "[TODO: Translate] {count} items",
-                "newFolderAction": "[TODO: Translate] + New folder"
+                "selectedItemsCount": "[TODO: Translate] {count} items"
             },
             "summary": {
                 "statusDone": "[TODO: Translate] Done",

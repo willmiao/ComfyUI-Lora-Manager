@@ -99,7 +99,10 @@ describe('MoveModelDialog', () => {
     mountDialog()
     await settle()
 
-    // Top-level folder expanded by default -> nested node is visible.
+    // Folders start collapsed; expand the parent to reach a nested node.
+    expect(qAll('move-tree-node').some((el) => el.dataset.path === 'anime/style')).toBe(false)
+    qAll('move-tree-expand').find((el) => el.dataset.path === 'anime')?.click()
+    await settle()
     const nested = nodeButton('anime/style')
     expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
 
@@ -123,7 +126,8 @@ describe('MoveModelDialog', () => {
   it('useDefaultPath switch disables tree/new-folder, keeps root select enabled, and targets the root', async () => {
     const wrapper = mountDialog()
     await settle()
-    expect(document.body.textContent).toContain('Move into the folder template under the selected root')
+    expect(document.body.textContent).toContain('Use default path')
+    expect(document.body.textContent).not.toContain('Move into the folder template under the selected root')
     expect(document.body.textContent).not.toContain('Ignore subfolder and move to model root')
     nodeButton('realistic').click()
     await settle()
@@ -148,6 +152,83 @@ describe('MoveModelDialog', () => {
     expect(wrapper.emitted('move')).toEqual([
       [{ targetPath: '/data/extra-loras', useDefaultPaths: true }],
     ])
+  })
+
+  it('keeps the user expansion state across tree refreshes', async () => {
+    const wrapper = mountDialog()
+    await settle()
+    const visible = (path: string) => qAll('move-tree-node').some((el) => el.dataset.path === path)
+    expect(visible('anime/style')).toBe(false)
+
+    qAll('move-tree-expand').find((el) => el.dataset.path === 'anime')?.click()
+    await settle()
+    expect(visible('anime/style')).toBe(true)
+
+    await wrapper.setProps({ tree: TREE.map((node) => ({ ...node })) })
+    await settle()
+    expect(visible('anime/style')).toBe(true)
+
+    qAll('move-tree-expand').find((el) => el.dataset.path === 'anime')?.click()
+    await settle()
+    expect(visible('anime/style')).toBe(false)
+
+    await wrapper.setProps({ tree: TREE.map((node) => ({ ...node })) })
+    await settle()
+    expect(visible('anime/style')).toBe(false)
+  })
+
+  it('reveals a newly created folder after the refreshed tree arrives', async () => {
+    const scrollSpy = vi.fn()
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scrollSpy
+    try {
+      const wrapper = mountDialog()
+      await settle()
+      qAll('move-tree-expand').find((el) => el.dataset.path === 'anime')?.click()
+      await settle()
+      nodeButton('anime/style').click()
+      await settle()
+
+      ;(q('move-new-folder-toggle') as HTMLButtonElement).click()
+      await settle()
+      const input = q<HTMLInputElement>('move-new-folder-input')
+      input.value = 'watercolor'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await settle()
+      ;(q('move-new-folder-create') as HTMLButtonElement).click()
+      await settle()
+      expect(wrapper.emitted('create-folder')).toEqual([['/data/loras/anime/style/watercolor']])
+
+      await wrapper.setProps({ createBusy: true })
+      await settle()
+      const refreshed: FolderNode[] = TREE.map((node) =>
+        node.path === 'anime'
+          ? {
+              ...node,
+              children: node.children?.map((child) =>
+                child.path === 'anime/style'
+                  ? {
+                      ...child,
+                      children: [
+                        ...(child.children || []),
+                        { name: 'watercolor', path: 'anime/style/watercolor', count: 0, children: [] },
+                      ],
+                    }
+                  : child,
+              ),
+            }
+          : node,
+      )
+      await wrapper.setProps({ tree: refreshed, createBusy: false })
+      await settle()
+      await settle()
+
+      const created = nodeButton('anime/style/watercolor')
+      expect(created.getAttribute('aria-pressed')).toBe('true')
+      expect(scrollSpy).toHaveBeenCalled()
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView
+    }
   })
 
   it('remembers the Use Default Path choice across opens and shares the classic key', async () => {
@@ -297,6 +378,8 @@ describe('MoveModelDialog', () => {
     const longRoot = '/data/loras/very/long/directory/path'
     mountDialog({ roots: [longRoot], defaultRoot: longRoot })
     await settle()
+    qAll('move-tree-expand').find((el) => el.dataset.path === 'anime')?.click()
+    await settle()
     nodeButton('anime/style').click()
     await settle()
 
@@ -316,6 +399,8 @@ describe('MoveModelDialog', () => {
 
   it('validates new folder names and emits absolute paths without closing', async () => {
     const wrapper = mountDialog()
+    await settle()
+    qAll('move-tree-expand').find((el) => el.dataset.path === 'anime')?.click()
     await settle()
     nodeButton('anime/style').click()
     await settle()

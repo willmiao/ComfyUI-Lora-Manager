@@ -25,13 +25,14 @@ afterEach(() => {
 })
 
 describe('FolderTree shared presentational tree', () => {
-  it('renders 29px rows with full-path tooltips, sticky root and expand/collapse caret', async () => {
+  it('renders 29px rows with full-path tooltips, an in-flow root and expand/collapse caret', async () => {
     const wrapper = mount(FolderTree, {
       props: { nodes: TREE, expanded: new Set(['anime']), selectedPath: 'anime/style', rootLabel: 'Root folder' },
       attachTo: document.body,
     })
     const rootBtn = wrapper.get('[data-testid="folder-tree-root"]')
-    expect(rootBtn.classes()).toContain('sticky')
+    expect(rootBtn.classes()).not.toContain('sticky')
+    expect(rootBtn.attributes('title')).toBe('Root folder')
 
     const nodes = wrapper.findAll('[data-testid="folder-tree-node"]')
     expect(nodes).toHaveLength(3)
@@ -85,6 +86,7 @@ describe('FolderTree shared presentational tree', () => {
     expect(row.element.parentElement?.getAttribute('data-testid')).toBe('shared-folder-tree')
 
     const input = wrapper.get('[data-testid="folder-tree-new-input"]')
+    expect(input.attributes('aria-label')).toBeTruthy()
     await input.setValue('hello')
     expect(wrapper.emitted('update:newRowValue')?.at(-1)).toEqual(['hello'])
 
