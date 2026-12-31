@@ -180,7 +180,7 @@ export function classicShapeToFilterPatch(raw: unknown): Partial<LibraryFilters>
   }
 }
 
-/** Mirror of backend `filter_presets.loras` list stored in settings. */
+/** One entry in the backend `filter_presets[page]` list stored in settings. */
 export interface FilterPresetEntry {
   name: string
   filters: ClassicFilterShape
@@ -199,9 +199,13 @@ export function validatePresetName(name: string): string {
   return ''
 }
 
-export function readLoraPresets(settings?: AppSettings): FilterPresetEntry[] {
+export function readFilterPresets(
+  settings: AppSettings | undefined,
+  pageType = 'loras',
+): FilterPresetEntry[] {
+  const pageKey = pageType || 'loras'
   const raw = settings?.filter_presets as Record<string, unknown> | undefined
-  const list = raw && Array.isArray(raw.loras) ? raw.loras : []
+  const list = raw && Array.isArray(raw[pageKey]) ? raw[pageKey] : []
   const out: FilterPresetEntry[] = []
   for (const item of list) {
     if (!item || typeof item !== 'object') continue
@@ -228,9 +232,14 @@ function emptyClassicInput(): LibraryFilters {
   }
 }
 
-export function buildFilterPresetsSetting(settings: AppSettings | undefined, presets: FilterPresetEntry[]): Record<string, unknown> {
+export function buildFilterPresetsSetting(
+  settings: AppSettings | undefined,
+  pageType: string,
+  presets: FilterPresetEntry[],
+): Record<string, unknown> {
+  const pageKey = pageType || 'loras'
   const current = (settings?.filter_presets || {}) as Record<string, unknown>
-  return { ...current, loras: presets.map((p) => ({ ...p })) }
+  return { ...current, [pageKey]: presets.map((p) => ({ ...p })) }
 }
 
 export function upsertPresetEntry(list: FilterPresetEntry[], entry: FilterPresetEntry): FilterPresetEntry[] {

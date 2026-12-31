@@ -3,6 +3,7 @@ import enCatalog from '../../../locales/en.json'
 import { setI18nMessagesForTests } from '@/i18n'
 import {
   activeFilterCount,
+  buildFilterPresetsSetting,
   classicShapeToFilterPatch,
   cycleTriState,
   expandBaseModelWildcards,
@@ -10,6 +11,7 @@ import {
   licenseListQueryParams,
   parseLicenseParam,
   presetEntryToPatch,
+  readFilterPresets,
   serializeLicenseMap,
   toggleTriTagArrays,
   upsertPresetEntry,
@@ -114,5 +116,36 @@ describe('tri-state & filter state helpers', () => {
       filters: filtersToClassicShape({ ...base, baseModels: ['Flux*'] }),
     }
     expect(presetEntryToPatch(entry, ['FLUX.1 D']).baseModels).toEqual(['FLUX.1 D'])
+  })
+
+  it('reads and writes presets per page without touching other pages', () => {
+    const loraPreset = {
+      name: 'LoraPreset',
+      filters: filtersToClassicShape({ ...base, tagInclude: ['anime'] }),
+      createdAt: 1,
+    }
+    const checkpointPreset = {
+      name: 'CheckpointPreset',
+      filters: filtersToClassicShape({ ...base, baseModels: ['SDXL 1.0'] }),
+      createdAt: 2,
+    }
+    const settings = {
+      filter_presets: {
+        loras: [loraPreset],
+        checkpoints: [checkpointPreset],
+        embeddings: [],
+      },
+    }
+
+    expect(readFilterPresets(settings, 'loras')).toEqual([loraPreset])
+    expect(readFilterPresets(settings, 'checkpoints')).toEqual([checkpointPreset])
+    expect(readFilterPresets(settings, 'workflows')).toEqual([])
+    expect(readFilterPresets(undefined, 'loras')).toEqual([])
+
+    const next = buildFilterPresetsSetting(settings, 'checkpoints', [checkpointPreset, loraPreset])
+    expect(next.loras).toEqual([loraPreset])
+    expect(next.checkpoints).toEqual([checkpointPreset, loraPreset])
+    expect(next.embeddings).toEqual([])
+    expect(buildFilterPresetsSetting(undefined, 'loras', [loraPreset])).toEqual({ loras: [loraPreset] })
   })
 })

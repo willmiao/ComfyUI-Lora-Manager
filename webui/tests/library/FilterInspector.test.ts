@@ -40,21 +40,26 @@ async function settle(): Promise<void> {
 
 async function mountInspector(
   initialQuery: LocationQueryRaw = {},
-  inspectorProps: { total?: number; delegateEscape?: boolean } = {},
+  inspectorProps: { total?: number; delegateEscape?: boolean; apiPrefix?: string } = {},
 ): Promise<VueWrapper> {
+  const apiPrefix = inspectorProps.apiPrefix || 'loras'
   pinia = createPinia()
   setActivePinia(pinia)
   router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/loras', component: Dummy }],
+    routes: [
+      { path: '/loras', component: Dummy },
+      { path: '/checkpoints', component: Dummy },
+      { path: '/embeddings', component: Dummy },
+    ],
   })
-  await router.push({ path: '/loras', query: initialQuery })
+  await router.push({ path: `/${apiPrefix}`, query: initialQuery })
   await router.isReady()
 
   closeSpy = vi.fn<() => void>()
   const Harness = defineComponent({
     setup() {
-      return () => h(FilterInspector, { ...inspectorProps, onClose: closeSpy })
+      return () => h(FilterInspector, { ...inspectorProps, apiPrefix, onClose: closeSpy })
     },
   })
   wrapper = mount(Harness, {
@@ -291,6 +296,70 @@ describe('FilterInspector', () => {
     const chip = findByData('filter-preset-chip', 'name', 'Anime Flux')
     expect(chip.getAttribute('data-active')).toBe('true')
     expect(readStorage('loras_active_preset')).toBe('Anime Flux')
+  })
+
+  it('scopes preset list, active state, and saving to the current library page', async () => {
+    const makePreset = (name: string, tag: string, createdAt: number) => ({
+      name,
+      filters: {
+        baseModel: [],
+        tags: { [tag]: 'include' as const },
+        autoTags: {},
+        modelTypes: [],
+        license: {},
+        tagLogic: 'any' as const,
+      },
+      createdAt,
+    })
+    const loraPreset = makePreset('LoraOnly', 'style', 1)
+    const checkpointPreset = makePreset('CheckpointOnly', 'anime', 2)
+    const embeddingPreset = makePreset('EmbeddingOnly', 'style', 3)
+
+    await mountInspector({}, { apiPrefix: 'checkpoints' })
+    const ui = useUiStore()
+    ui.settings.filter_presets = {
+      loras: [loraPreset],
+      checkpoints: [checkpointPreset],
+      embeddings: [embeddingPreset],
+    }
+    await settle()
+
+    expect(allByTestId('filter-preset-chip').map((el) => el.getAttribute('data-name'))).toEqual([
+      'CheckpointOnly',
+    ])
+    expect(
+      document.querySelector('[data-testid="filter-preset-chip"][data-name="LoraOnly"]'),
+    ).toBeNull()
+
+    await click(findByData('filter-preset-chip', 'name', 'CheckpointOnly'))
+    expect(currentFilters().tagInclude).toEqual(['anime'])
+    expect(readStorage('checkpoints_active_preset')).toBe('CheckpointOnly')
+    expect(readStorage('loras_active_preset')).toBeNull()
+
+    await click(findByData('filter-tag-chip', 'tag', 'style'))
+    await click(byTestId('filter-preset-save-open'))
+    await setInput(byTestId<HTMLInputElement>('filter-preset-name-input'), 'CheckpointStyle')
+    await click(byTestId('filter-preset-save-confirm'))
+
+    expect(apiMocks.saveAppSettings).toHaveBeenCalledTimes(1)
+    const payload = apiMocks.saveAppSettings.mock.calls[0][0] as {
+      filter_presets: Record<
+        string,
+        Array<{ name: string; filters: { tags: Record<string, string> } }>
+      >
+    }
+    expect(payload.filter_presets.loras).toEqual([loraPreset])
+    expect(payload.filter_presets.embeddings).toEqual([embeddingPreset])
+    expect(payload.filter_presets.checkpoints.map((p) => p.name)).toEqual([
+      'CheckpointOnly',
+      'CheckpointStyle',
+    ])
+    expect(payload.filter_presets.checkpoints[1]?.filters.tags).toEqual({
+      anime: 'include',
+      style: 'include',
+    })
+    expect(readStorage('checkpoints_active_preset')).toBe('CheckpointStyle')
+    expect(readStorage('loras_active_preset')).toBeNull()
   })
 
   it('requires a second Save click to overwrite an existing preset name', async () => {
