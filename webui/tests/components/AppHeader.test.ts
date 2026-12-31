@@ -292,6 +292,15 @@ describe('AppHeader narrow viewport layout contract', () => {
     expect(mobile).not.toMatch(/\.header-search \{[^}]*min-width: 120px;/)
   })
 
+  it('keeps the mobile brand-to-menu gap compact and gives search room on ultra-narrow headers', () => {
+    const src = readFileSync('src/app/AppHeader.vue', 'utf8')
+    const mobile = src.slice(src.indexOf('@media (max-width: 640px)'))
+    expect(mobile).toMatch(/\.header-left \{[^}]*gap: 6px;/)
+    const ultraNarrow = src.slice(src.indexOf('@media (max-width: 380px)'))
+    expect(ultraNarrow).toContain("header-settings-trigger")
+    expect(ultraNarrow).toContain("header-support-trigger")
+  })
+
   it('keeps the search shortcut hint visible across desktop nav density tiers', () => {
     const src = readFileSync('src/app/AppHeader.vue', 'utf8')
     const denseStart = src.indexOf('@media (min-width: 921px)')

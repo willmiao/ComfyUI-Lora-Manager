@@ -1072,6 +1072,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
      squeezed under the search box on 320px-class viewports. */
   .header-left {
     flex: none;
+    gap: 6px;
   }
   .header-right {
     gap: 6px;
@@ -1104,6 +1105,16 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
     right: 8px;
     display: flex;
     justify-content: flex-end;
+  }
+}
+
+/* Ultra-narrow phones: Settings and Support remain available from the brand
+   menu and the mobile navigation menu, so reclaim their header width for the
+   search input and keep its option/filter controls inside the search box. */
+@media (max-width: 380px) {
+  [data-testid='header-settings-trigger'],
+  [data-testid='header-support-trigger'] {
+    display: none;
   }
 }
 </style>
