@@ -2,8 +2,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { FolderPlus, LoaderCircle, X } from '@lucide/vue'
 import type { FolderNode } from '@/api/types'
-import { type ResolveFolderCandidate } from '@/api/lora'
-import { createModelApi } from '@/api/modelApi'
 import { t } from '@/i18n'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import FolderTree from '@/components/FolderTree.vue'
@@ -55,7 +53,6 @@ const emit = defineEmits<{
 
 }>()
 
-const modelApi = createModelApi(props.apiPrefix)
 const dialogEl = ref<HTMLElement | null>(null)
 const rootSelectEl = ref<HTMLSelectElement | null>(null)
 const folderTreeRef = ref<InstanceType<typeof FolderTree> | null>(null)
@@ -63,11 +60,6 @@ const pendingNewRel = ref('')
 
 const selectedRoot = ref('')
 const selectedRel = ref('')
-const resolvedAbsTarget = ref('')
-const resolvedRel = ref('')
-const resolvingTarget = ref(false)
-let resolveSeq = 0
-let internalRootChange: string | null = null
 const useDefaultPath = ref(false)
 const USE_DEFAULT_PATH_KEY_PREFIX = 'use_default_path_'
 
@@ -97,7 +89,6 @@ const targetPath = computed(() => {
   if (useDefaultPath.value) return base
   const rel = cleanRel.value
   if (!rel) return base
-  if (resolvedRel.value === rel && resolvedAbsTarget.value) return resolvedAbsTarget.value
   return `${base}/${rel}`
 })
 const destPathSegments = computed(() => (targetPath.value || '—').split('/'))
@@ -128,7 +119,6 @@ watch(
         ? props.defaultRoot
         : props.roots[0] || ''
     selectedRel.value = ''
-    resetResolution()
     const storedUseDefaultPath =
       props.apiPrefix === 'recipes' ? null : readStoredUseDefaultPath(props.apiPrefix)
     useDefaultPath.value =
@@ -155,95 +145,13 @@ function toggleUseDefaultPath(): void {
   }
 }
 
-watch(useDefaultPath, (enabled) => {
-  if (enabled) {
-    resetResolution()
-  } else if (cleanRel.value) {
-    void resolveSelectedFolder()
-  }
-})
-
-watch(selectedRoot, (root) => {
-  if (internalRootChange !== null) {
-    const isInternal = root === internalRootChange
-    internalRootChange = null
-    if (isInternal) return
-  }
-  if (props.open && cleanRel.value && !useDefaultPath.value) void resolveSelectedFolder()
-})
-
 function normalizeSlashes(path: string): string {
   return path.replace(/\\/g, '/')
-}
-
-function stripTrailingSlashes(path: string): string {
-  return path.replace(/\/+$/, '')
-}
-
-function resetResolution(): void {
-  resolveSeq += 1
-  resolvedAbsTarget.value = ''
-  resolvedRel.value = ''
-  resolvingTarget.value = false
-}
-
-function candidateUnderRoot(candidate: ResolveFolderCandidate, root: string): boolean {
-  const cleanRoot = stripTrailingSlashes(normalizeSlashes(root))
-  if (!cleanRoot) return false
-  const candidateRoot = candidate.root ? stripTrailingSlashes(normalizeSlashes(candidate.root)) : ''
-  if (candidateRoot && candidateRoot === cleanRoot) return true
-  const folderPath = stripTrailingSlashes(normalizeSlashes(candidate.folder_path || ''))
-  return folderPath === cleanRoot || folderPath.startsWith(`${cleanRoot}/`)
-}
-
-function rootForCandidate(candidate: ResolveFolderCandidate, rel: string): string {
-  if (candidate.root) return stripTrailingSlashes(normalizeSlashes(candidate.root))
-  const folderPath = stripTrailingSlashes(normalizeSlashes(candidate.folder_path || ''))
-  const suffix = `/${rel}`
-  return folderPath.endsWith(suffix) ? folderPath.slice(0, -suffix.length) : ''
-}
-
-async function resolveSelectedFolder(): Promise<void> {
-  const rel = cleanRel.value
-  if (!props.open || !rel || useDefaultPath.value || !selectedRoot.value) {
-    resetResolution()
-    return
-  }
-  const seq = ++resolveSeq
-  resolvedAbsTarget.value = ''
-  resolvedRel.value = ''
-  resolvingTarget.value = true
-  try {
-    const response = await modelApi.resolveFolder(rel)
-    if (seq !== resolveSeq || !props.open || cleanRel.value !== rel || useDefaultPath.value) return
-    const candidates = (Array.isArray(response?.candidates) ? response.candidates : []).filter(
-      (candidate): candidate is ResolveFolderCandidate =>
-        Boolean(candidate && candidate.is_symlink !== true && candidate.folder_path),
-    )
-    const underCurrentRoot = candidates.find((candidate) => candidateUnderRoot(candidate, selectedRoot.value))
-    if (!underCurrentRoot && props.roots.length === 1) return
-    const chosen = underCurrentRoot || candidates[0]
-    if (!chosen) return
-    resolvedAbsTarget.value = stripTrailingSlashes(normalizeSlashes(chosen.folder_path))
-    resolvedRel.value = rel
-    if (!underCurrentRoot) {
-      const nextRoot = rootForCandidate(chosen, rel)
-      if (nextRoot && nextRoot !== selectedRoot.value && props.roots.includes(nextRoot)) {
-        internalRootChange = nextRoot
-        selectedRoot.value = nextRoot
-      }
-    }
-  } catch {
-    // Keep the <selectedRoot>/<rel> fallback when resolution fails.
-  } finally {
-    if (seq === resolveSeq) resolvingTarget.value = false
-  }
 }
 
 function selectFolder(path: string): void {
   if (props.busy || useDefaultPath.value) return
   selectedRel.value = path
-  void resolveSelectedFolder()
 }
 
 function closeNewFolder(): void {
@@ -289,8 +197,6 @@ watch(
       return
     }
     const createdRel = pendingNewRel.value
-    resolvedAbsTarget.value = ''
-    resolvedRel.value = ''
     selectedRel.value = createdRel
     pendingNewRel.value = ''
     showNewFolder.value = false
@@ -325,7 +231,7 @@ function onOverlayClick(event: MouseEvent): void {
 }
 
 function onSubmit(): void {
-  if (props.busy || resolvingTarget.value || !targetPath.value) return
+  if (props.busy || !targetPath.value) return
   emit('move', {
     targetPath: targetPath.value,
     useDefaultPaths: useDefaultPath.value,
@@ -368,7 +274,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  resolveSeq += 1
   window.removeEventListener('keydown', onKeydown, true)
 })
 </script>
@@ -518,11 +423,11 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
-            :disabled="busy || resolvingTarget || !targetPath"
+            :disabled="busy || !targetPath"
             data-testid="move-submit"
             @click="onSubmit"
           >
-            <LoaderCircle v-if="busy || resolvingTarget" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="busy" :size="14" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
             {{ count > 1 ? t('webui.library.moveSubmitMany', { count, type: typeLabel }) : t('common.actions.move', {}) }}
           </button>
         </div>

@@ -134,40 +134,37 @@ export function partitionPathsForTargetDir(
   return { toMove, alreadyThere }
 }
 
-export interface FolderPathCandidate {
-  folder_path?: string
-  root?: string
+export interface RootMoveGroup {
+  root: string
+  paths: string[]
 }
 
 /**
- * Compute the absolute destination directory for a relative sidebar folder.
- * Prefers the resolved on-disk candidate that belongs to the source root;
- * falls back to `longestMatchingRoot + relativeFolder` like classic.
+ * Group files by the configured root that contains them. A drag move keeps each
+ * model under its own source root, matching auto-organize.
  */
-export function resolveDropDestinationAbs(
-  targetRel: string,
-  sampleFilePath: string,
+export function groupPathsBySourceRoot(
+  paths: string[],
   roots: string[],
-  candidates?: FolderPathCandidate[],
-): string {
-  const rel = normalizeRelativeFolder(targetRel)
-  const matchedRoot = resolveMoveRootFromPaths(sampleFilePath, roots)
-
-  if (rel && candidates && candidates.length > 0) {
-    const matching = candidates.find((cand) => {
-      if (!cand) return false
-      if (matchedRoot && cand.root && normalizePosixPath(cand.root) === matchedRoot) return true
-      if (matchedRoot && cand.folder_path) {
-        const fp = normalizePosixPath(cand.folder_path)
-        return fp.startsWith(`${matchedRoot}/`)
-      }
-      return false
-    }) || candidates[0]
-    if (matching?.folder_path) return normalizePosixPath(matching.folder_path)
+): { groups: RootMoveGroup[]; unmatched: string[] } {
+  const groups: RootMoveGroup[] = []
+  const byRoot = new Map<string, RootMoveGroup>()
+  const unmatched: string[] = []
+  for (const path of paths) {
+    const root = resolveMoveRootFromPaths(path, roots)
+    if (!root) {
+      unmatched.push(path)
+      continue
+    }
+    let group = byRoot.get(root)
+    if (!group) {
+      group = { root, paths: [] }
+      byRoot.set(root, group)
+      groups.push(group)
+    }
+    group.paths.push(path)
   }
-
-  const root = matchedRoot || normalizePosixPath((roots || [])[0] || '')
-  return combineRootAndRelativePath(root, rel)
+  return { groups, unmatched }
 }
 
 /* ---------------------------------------------------------------------------

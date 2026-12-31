@@ -6,10 +6,10 @@ import {
   cardDragSession,
   combineRootAndRelativePath,
   endCardDragSession,
+  groupPathsBySourceRoot,
   parentDirOfFile,
   partitionPathsForTargetDir,
   resolveCardDragPaths,
-  resolveDropDestinationAbs,
   resolveMoveRootFromPaths,
 } from '@/features/library/cardDragMove'
 
@@ -47,15 +47,26 @@ describe('cardDragMove pure helpers', () => {
     expect(parentDirOfFile('C:\\loras\\sub\\a.safetensors')).toBe('C:/loras/sub')
   })
 
-  it('prefers on-disk candidate matching the source root, falls back to root + rel', () => {
+  it('groups mixed-root files under their own source roots', () => {
     const roots = ['/rootA/loras', '/rootB/loras']
-    const dest = resolveDropDestinationAbs('Style', '/rootB/loras/x/a.safetensors', roots, [
-      { folder_path: '/rootA/loras/Style', root: '/rootA/loras' },
-      { folder_path: '/rootB/loras/Style', root: '/rootB/loras' },
+    const { groups, unmatched } = groupPathsBySourceRoot(
+      [
+        '/rootA/loras/a.safetensors',
+        '/rootB/loras/x/b.safetensors',
+        '/rootA/loras/c.safetensors',
+        '/outside/d.safetensors',
+      ],
+      roots,
+    )
+    expect(groups).toEqual([
+      { root: '/rootA/loras', paths: ['/rootA/loras/a.safetensors', '/rootA/loras/c.safetensors'] },
+      { root: '/rootB/loras', paths: ['/rootB/loras/x/b.safetensors'] },
     ])
-    expect(dest).toBe('/rootB/loras/Style')
-    expect(resolveDropDestinationAbs('Style', '/other/a.safetensors', roots)).toBe('/rootA/loras/Style')
-    expect(resolveDropDestinationAbs('', '/rootB/loras/x/a.safetensors', roots)).toBe('/rootB/loras')
+    expect(unmatched).toEqual(['/outside/d.safetensors'])
+    expect(groups.map((group) => combineRootAndRelativePath(group.root, 'Style'))).toEqual([
+      '/rootA/loras/Style',
+      '/rootB/loras/Style',
+    ])
   })
 
   it('partitions out files already directly inside the target folder', () => {

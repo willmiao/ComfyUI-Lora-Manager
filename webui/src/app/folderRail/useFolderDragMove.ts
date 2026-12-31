@@ -4,9 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import type { ModelApi } from '@/api/modelApi'
 import {
   cardDragSession,
+  combineRootAndRelativePath,
   endCardDragSession,
+  groupPathsBySourceRoot,
   partitionPathsForTargetDir,
-  resolveDropDestinationAbs,
 } from '@/features/library/cardDragMove'
 import { librarySingularNoun, moveDoneToastText } from '@/features/library/libraryNounCopy'
 import { queryWithDetailModel, readDetailModelQuery } from '@/features/library/detailLink'
@@ -259,45 +260,52 @@ export function useFolderDragMove(options: UseFolderDragMoveOptions) {
         roots = [String(ui.settings.default_lora_root)]
       }
 
-      let candidates: Array<{ folder_path?: string; root?: string }> | undefined
-      if (targetRel) {
+      const movedPairs: Array<{ oldPath: string; newPath: string }> = []
+      const failedItems: Array<{ path: string; message: string }> = []
+      const { groups, unmatched } = groupPathsBySourceRoot(paths, roots)
+      const unresolvedMessage = t('sidebar.dragDrop.unableToResolveRoot', {})
+      for (const path of unmatched) failedItems.push({ path, message: unresolvedMessage })
+
+      for (const group of groups) {
+        // The unified tree has no root identity: keep each model under its own
+        // source root and let the backend create the missing target directory.
+        const destination = combineRootAndRelativePath(group.root, targetRel)
+        const { toMove } = partitionPathsForTargetDir(group.paths, destination)
+        if (!toMove.length) continue
         try {
-          const resolved = await modelApi.resolveFolder(targetRel)
-          if (resolved?.success !== false && Array.isArray(resolved?.candidates)) {
-            candidates = resolved.candidates
+          if (toMove.length === 1) {
+            const source = toMove[0]!
+            const res = await modelApi.moveModel(source, destination, false)
+            if (res?.success === false) {
+              failedItems.push({ path: source, message: String(res.message || res.error || '') })
+            } else {
+              movedPairs.push({ oldPath: source, newPath: res.new_file_path || source })
+            }
+          } else {
+            const summary = await modelApi.moveModelsBulk(toMove, destination, false)
+            const accounted = new Set<string>()
+            for (const item of Array.isArray(summary?.results) ? summary.results : []) {
+              const original = item.original_file_path || ''
+              if (!original) continue
+              accounted.add(original)
+              if (item.success) movedPairs.push({ oldPath: original, newPath: item.new_file_path || original })
+              else failedItems.push({ path: original, message: String(item.message || '') })
+            }
+            for (const path of toMove) {
+              if (!accounted.has(path)) failedItems.push({ path, message: '' })
+            }
           }
-        } catch {
-          candidates = undefined
+        } catch (error) {
+          const message = (error as Error)?.message || ''
+          for (const path of toMove) failedItems.push({ path, message })
         }
       }
 
-      const destination = resolveDropDestinationAbs(targetRel, paths[0]!, roots, candidates)
-      if (!destination) {
-        toast.error(t('sidebar.dragDrop.unableToResolveRoot', {}))
-        return
-      }
-
-      const { toMove } = partitionPathsForTargetDir(paths, destination)
-      if (!toMove.length) {
+      if (movedPairs.length === 0 && failedItems.length === 0) {
         toast.info(
           t('toast.api.allAlreadyInFolder', { type: librarySingularNoun(apiPrefix) }),
         )
         return
-      }
-
-      const movedPairs: Array<{ oldPath: string; newPath: string }> = []
-      const failedItems: Array<{ path: string; message: string }> = []
-
-      if (toMove.length === 1) {
-        const res = await modelApi.moveModel(toMove[0]!, destination, false)
-        movedPairs.push({ oldPath: toMove[0]!, newPath: res.new_file_path || toMove[0]! })
-      } else {
-        const summary = await modelApi.moveModelsBulk(toMove, destination, false)
-        for (const item of summary.results) {
-          const original = item.original_file_path || ''
-          if (item.success && original) movedPairs.push({ oldPath: original, newPath: item.new_file_path || original })
-          else if (original) failedItems.push({ path: original, message: String(item.message || '') })
-        }
       }
 
       if (movedPairs.length > 0) {
@@ -323,7 +331,7 @@ export function useFolderDragMove(options: UseFolderDragMoveOptions) {
       if (movedPairs.length > 0 && failedItems.length === 0) {
         toast.success(moveDoneToastText(apiPrefix, movedPairs.length))
       } else if (movedPairs.length > 0 && failedItems.length > 0) {
-        const firstName = failedItems[0]!.path.split('/').pop() || ''
+        const firstName = failedItems[0]!.path.split(/[\\/]/).pop() || ''
         toast.warning(
           t('webui.bulk.movePartial', { ok: movedPairs.length, fail: failedItems.length, name: firstName }),
         )

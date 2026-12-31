@@ -87,6 +87,7 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 - Derive sidecar and preview paths through `py/utils/sidecar_paths.py`. Centralized sidecar storage relocates metadata and previews, so hand-built paths are invalid in that mode.
 - Keep `settings.json.example` minimal: only `use_portable_settings`, `civitai_api_key`, and the core `loras`, `checkpoints`, `unet`, and `embeddings` folder paths. Other defaults belong in `DEFAULT_SETTINGS` in `py/services/settings_manager.py`.
 - `folder_paths` contains primary model roots. `extra_folder_paths` is a ComfyUI-plugin-mode feature for paths visible only to LoRA Manager; do not conflate them.
+- The folder tree is unified across all model roots and is root-agnostic. Resolve a move to `<root>/<relative folder>`, where the root is the explicitly selected root in dialogs and each model's own source root otherwise (matching auto-organize). Create missing destination folders during the move; never fail just because the folder is absent and never redirect to another root. Mixed-root bulk moves keep each model under its own root.
 - Business paths and operation routing retain the original paths under configured model roots. Use `os.path.realpath` only for scanner deduplication and the symlink cache. Paths passed to file mutation or containment checks must use `os.path.abspath`.
 - Endpoints consumed by the `lm-civitai-extension` must also accept `GET` with query-string parameters, including state-changing operations.
 - Use English for code comments.

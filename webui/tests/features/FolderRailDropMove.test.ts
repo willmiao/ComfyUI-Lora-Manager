@@ -135,11 +135,41 @@ describe('FolderRail drop-to-move', () => {
       '/models/loras/Style',
       false,
     )
+    expect(api.resolveFolderOnDisk).not.toHaveBeenCalled()
     expect(api.moveModelToFolder).not.toHaveBeenCalled()
     expect(selection.bulkMode).toBe(false)
     expect(selection.selected).toEqual([])
     expect(toasts.items.some((t) => t.kind === 'success')).toBe(true)
     expect(document.querySelector('[data-testid="folder-drag-hint"]')).toBeNull()
+  })
+
+  it('moves mixed-root files under their own source roots without resolving folder candidates', async () => {
+    api.fetchLoraRoots.mockResolvedValue({ roots: ['/models/loras', '/models/extra'] })
+    await mountRail()
+    const paths = [
+      '/models/loras/a.safetensors',
+      '/models/loras/b.safetensors',
+      '/models/extra/c.safetensors',
+      '/models/extra/d.safetensors',
+    ]
+    beginCardDragSession(paths, true)
+    const row = document.querySelector<HTMLElement>('[data-folder-rel="Style"]')!
+    dragEventOn(row, 'drop')
+    await settle(50)
+
+    expect(api.resolveFolderOnDisk).not.toHaveBeenCalled()
+    expect(api.moveModelToFolder).not.toHaveBeenCalled()
+    expect(api.moveModelsToFolderBulk).toHaveBeenCalledTimes(2)
+    expect(api.moveModelsToFolderBulk).toHaveBeenCalledWith(
+      ['/models/loras/a.safetensors', '/models/loras/b.safetensors'],
+      '/models/loras/Style',
+      false,
+    )
+    expect(api.moveModelsToFolderBulk).toHaveBeenCalledWith(
+      ['/models/extra/c.safetensors', '/models/extra/d.safetensors'],
+      '/models/extra/Style',
+      false,
+    )
   })
 
   it('single unselected-card drag onto Root row moves via single move endpoint and keeps detail route updated', async () => {
