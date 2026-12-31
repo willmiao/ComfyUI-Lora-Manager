@@ -114,14 +114,10 @@ class OtherRoutes(BaseModelRoutes):
             source_roots = config.other_folder_roots or {}
             query = getattr(request, "query", None) or {}
             if str(query.get("available", "")).lower() in ("1", "true", "yes"):
-                # Settings default-root pickers need the host-available folders
-                # even before the opt-in Other Models feature is enabled and
-                # the scanner has rebuilt its managed roots.
-                configured_map = {
-                    key: config._configured_other_paths_for_key(key)
-                    for key in OTHER_MODEL_FOLDER_SUBTYPES
-                }
-                _, _, source_roots = config._prepare_other_paths(configured_map)
+                # Settings default-root pickers need every configured folder,
+                # including roots whose drive is temporarily offline, before
+                # the opt-in feature has rebuilt its managed roots.
+                source_roots = config.configured_other_paths_by_key()
             for key, roots in (source_roots or {}).items():
                 sub_type = OTHER_MODEL_FOLDER_SUBTYPES.get(key)
                 if not sub_type:

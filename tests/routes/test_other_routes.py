@@ -8,8 +8,9 @@ from py.services.other_model_service import OtherModelService
 
 
 class DummyRequest:
-    def __init__(self, *, match_info=None):
+    def __init__(self, *, match_info=None, query=None):
         self.match_info = match_info or {}
+        self.query = query or {}
 
 
 class StubOtherModelService:
@@ -239,3 +240,32 @@ async def test_get_roots_by_subtype_empty_config(monkeypatch):
     payload = json.loads(response.text)
 
     assert payload == {"success": True, "roots_by_subtype": {}}
+
+
+async def test_get_roots_by_subtype_available_keeps_configured_offline_roots(monkeypatch):
+    """The settings picker must keep configured roots whose drives are offline."""
+    from py.config import config
+
+    monkeypatch.setattr(
+        config,
+        "configured_other_paths_by_key",
+        lambda: {
+            "vae": ["G:/offline/vae", "W:/online/vae"],
+            "text_encoders": ["Y:/offline/text_encoders"],
+            "clip": ["Z:/offline/clip"],
+            "upscale_models": ["W:/online/upscale"],
+            "unknown_key": ["W:/ignored"],
+        },
+    )
+
+    response = await OtherRoutes().get_roots_by_subtype(
+        DummyRequest(query={"available": "1"})
+    )
+    payload = json.loads(response.text)
+
+    assert payload["success"] is True
+    assert payload["roots_by_subtype"] == {
+        "vae": ["G:/offline/vae", "W:/online/vae"],
+        "text_encoder": ["Y:/offline/text_encoders", "Z:/offline/clip"],
+        "upscaler": ["W:/online/upscale"],
+    }

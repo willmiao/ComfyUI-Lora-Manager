@@ -486,3 +486,29 @@ class TestOtherModelsAvailability:
         assert availability["sub_types"] == {
             "text_encoder": [_normalize(str(clip_dir))]
         }
+
+
+def test_configured_other_paths_by_key_keeps_saved_offline_roots(monkeypatch):
+    config = _make_config()
+    monkeypatch.setattr(config_module, "standalone_mode", True)
+    monkeypatch.setattr(
+        config,
+        "_configured_other_paths_for_key",
+        lambda key: ["W:/online/vae"] if key == "vae" else [],
+    )
+    manager = get_settings_manager()
+    monkeypatch.setitem(
+        manager.settings,
+        "folder_paths",
+        {
+            "vae": ["G:/offline/vae", "W:/online/vae"],
+            "text_encoders": ["Y:/offline/text_encoders"],
+            "upscale_models": ["Z:/offline/upscale"],
+        },
+    )
+
+    grouped = config.configured_other_paths_by_key()
+
+    assert grouped["vae"] == ["G:/offline/vae", "W:/online/vae"]
+    assert grouped["text_encoders"] == ["Y:/offline/text_encoders"]
+    assert grouped["upscale_models"] == ["Z:/offline/upscale"]

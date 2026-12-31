@@ -1854,6 +1854,40 @@ class Config:
         except Exception:
             return []
 
+    def configured_other_paths_by_key(self) -> Dict[str, List[str]]:
+        """Configured other-model paths grouped by folder_paths key.
+
+        Unlike ``other_folder_roots``, this keeps roots whose drive is currently
+        offline. Settings default-root pickers need the full configured list so
+        a switched-off drive does not make its roots disappear from the UI.
+        """
+        grouped = {
+            key: self._configured_other_paths_for_key(key)
+            for key in OTHER_MODEL_FOLDER_SUBTYPES
+        }
+        if standalone_mode:
+            try:
+                from .services.settings_manager import get_settings_manager
+
+                saved = get_settings_manager().settings.get("folder_paths")
+            except Exception:
+                saved = None
+            if isinstance(saved, Mapping):
+                for key in grouped:
+                    raw_paths = saved.get(key)
+                    if not isinstance(raw_paths, (list, tuple)):
+                        continue
+                    configured = [
+                        path.strip()
+                        for path in raw_paths
+                        if isinstance(path, str) and path.strip()
+                    ]
+                    if configured:
+                        grouped[key] = _append_new_paths(
+                            configured, grouped.get(key, [])
+                        )
+        return grouped
+
     def refresh_other_roots(self) -> None:
         """Rebuild other-model roots after the management toggles changed.
 
