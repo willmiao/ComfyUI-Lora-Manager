@@ -2209,7 +2209,7 @@ function clearFacetChip(patch: Partial<LibraryFilters>): void {
 }
 
 // List view forces non-recursive route queries by design; only treat non-recursive
-// browsing as a narrowing filter (chip, active dot, Clear all) outside List view.
+// browsing as a narrowing filter (chip, active dot, Clear filters) outside List view.
 const nonRecursiveScopeActive = computed(() => filters.value.recursive === false && sidebar.viewMode !== 'list')
 
 const filterChips = computed<FilterChipItem[]>(() => {
@@ -4786,7 +4786,7 @@ function includeSubfoldersFromListView(): void {
         <!-- One-shot post-initial-scan metadata handoff (not an ops alert banner) -->
         <StartupMetadataPrompt v-if="!excludedMode && !duplicatesMode" :page-type="profile.pageType" />
 
-        <!-- Active filter chips: single scrollable row with Clear all pinned outside -->
+        <!-- Active filter chips: single scrollable row with Clear filters pinned outside -->
         <div v-if="filterChips.length" v-show="!excludedMode && !duplicatesMode" class="mt-2 flex items-center gap-2">
           <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
             <span

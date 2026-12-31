@@ -130,8 +130,7 @@ export function libraryEmptyStateCopy(
   state: { narrowed: boolean; inFolder: boolean; rootLabel: string; listViewScope?: boolean },
 ): LibraryEmptyStateCopy {
   const kind = apiPrefix || 'loras'
-  const clearFiltersLabel =
-    kind === 'recipes' ? t('webui.recipes.clearFilters', {}) : t('webui.library.clearFilters', {})
+  const clearFiltersLabel = t('webui.library.clearFilters', {})
   const backToRootLabel =
     kind === 'loras'
       ? t('webui.library.backToRoot', {})

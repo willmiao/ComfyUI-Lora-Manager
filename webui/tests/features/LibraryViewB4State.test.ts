@@ -172,7 +172,7 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
     expect(router.currentRoute.value.query.q).toBe('alpha')
   })
 
-  it('renders clean chip labels for __no_tags__ and genServices and Clear all only clears facets', async () => {
+  it('renders clean chip labels for __no_tags__ and genServices and Clear filters only clears facets', async () => {
     const licParams = serializeLicenseMap({ genServices: 'include' })
       .map((v) => `lic=${encodeURIComponent(v)}`)
       .join('&')
@@ -215,7 +215,7 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
     expect(empty.textContent).toContain('Clear filters or try another search.')
     expect(empty.textContent).not.toContain('LoRAs')
     expect(empty.textContent).not.toContain('No checkpoints here yet')
-    expect(empty.textContent).toContain('Clear all')
+    expect(empty.textContent).toContain('Clear filters')
   })
 
   it('uses replace on Duplicates exit so browser Back cannot bounce back into Duplicates', async () => {

@@ -167,7 +167,7 @@ describe('LibraryView S1 integration', () => {
     expect(scopeChip.textContent).toContain('Root files only')
     expect(byTestId('location-filter-active-dot')).toBeTruthy()
 
-    // Chip Clear all also clears non-recursive scope.
+    // Chip Clear filters also clears non-recursive scope.
     byTestId('active-filter-clear-all')!.click()
     await flushPromises()
     expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(true)

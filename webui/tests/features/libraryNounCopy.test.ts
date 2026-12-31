@@ -191,7 +191,7 @@ describe('libraryEmptyStateCopy', () => {
     const ckpt = copy('checkpoints', true, false)
     expect(ckpt.title).toBe('No matching checkpoints')
     expect(ckpt.body).toBe('Clear filters or try another search.')
-    expect(ckpt.clearFiltersLabel).toBe('Clear all')
+    expect(ckpt.clearFiltersLabel).toBe('Clear filters')
     expect(ckpt.backToRootLabel).toBe('Back to Checkpoint root')
 
     expect(copy('loras', true, false).title).toBe('No matching LoRAs')
