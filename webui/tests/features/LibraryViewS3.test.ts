@@ -145,7 +145,11 @@ describe('LibraryView S3 integration', () => {
     await mountLibrary()
     // Mount AppHeader separately? Header funnel is in AppHeader; directly assert ui store opens dock.
     useUiStore().filterPanelOpen = true
-    await settle(10)
-    expect(document.body.querySelector('[data-testid="filter-inspector"]')).not.toBeNull()
+    await vi.waitFor(
+      () => {
+        expect(document.body.querySelector('[data-testid="filter-inspector"]')).not.toBeNull()
+      },
+      { timeout: 3000 },
+    )
   })
 })
