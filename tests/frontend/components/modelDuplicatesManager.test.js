@@ -88,6 +88,23 @@ beforeEach(() => {
   };
 });
 
+describe('ModelDuplicatesManager duplicates badge', () => {
+  it('hides the badge again when the duplicate count returns to zero', async () => {
+    const manager = await createManager();
+    const badge = document.getElementById('duplicatesBadge');
+    manager.showBadge = true;
+    manager.inDuplicateMode = true;
+
+    manager.updateDuplicatesBadge(2);
+    expect(badge.style.display).toBe('inline-flex');
+    expect(badge.textContent).toBe('2');
+
+    manager.updateDuplicatesBadge(0);
+    expect(badge.style.display).toBe('none');
+    expect(badge.textContent).toBe('');
+  });
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   state.loadingManager = null;

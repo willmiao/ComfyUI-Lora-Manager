@@ -93,6 +93,9 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
             badge.textContent = count;
         } else {
             badge.textContent = '';
+            // Clear the inline display set for a non-zero count; otherwise an
+            // empty red dot stays visible because inline styles beat .badge:empty.
+            badge.style.display = 'none';
         }
     }
     
