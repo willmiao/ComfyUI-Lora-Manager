@@ -59,6 +59,7 @@ from ...services.llm_service import (
     fetch_ollama_models,
     get_all_provider_models,
     get_provider_model_ids,
+    switches_to_aiapi_network,
 )
 from ...services.cache_health_monitor import CacheHealthMonitor, CacheHealthStatus
 from ...services.trigger_gloss_service import (
@@ -2183,6 +2184,14 @@ class SettingsHandler:
                         {"success": False, "error": structured_error}
                     )
 
+            # One key is stored for all providers. Do not send the previous
+            # provider's key to AI API: ask for a new one on that switch.
+            if not str(data.get("llm_api_key") or "").strip() and (
+                switches_to_aiapi_network(self._settings, data)
+            ):
+                data = {**data, "llm_api_key": ""}
+                self._settings.set("llm_api_key", "")
+
             for key, value in data.items():
                 if value == self._settings.get(key):
                     continue
@@ -2220,8 +2229,8 @@ class SettingsHandler:
 
         For ``ollama`` the list is fetched live from the local Ollama API
         (only models actually pulled locally are shown).  TrustedRouter's
-        list is fetched from its public API.  For all other providers the
-        opencode model catalog is used.
+        list is fetched from its public API, AI API's with the saved key.
+        For all other providers the opencode model catalog is used.
 
         Query parameters:
             provider (required): Internal provider id (``openai``, ``ollama``, etc.).
@@ -2243,7 +2252,10 @@ class SettingsHandler:
                     api_base = "http://localhost:11434/v1"
                 models = await fetch_ollama_models(api_base)
             else:
-                models = await get_provider_model_ids(provider_id)
+                api_key = ""
+                if provider_id == self._settings.get("llm_provider"):
+                    api_key = self._settings.get("llm_api_key") or ""
+                models = await get_provider_model_ids(provider_id, api_key)
             return web.json_response({"success": True, "models": models})
         except Exception as exc:
             logger.warning("get_llm_models failed for %s: %s", provider_id, exc)

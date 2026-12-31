@@ -193,7 +193,11 @@ async def fetch_ollama_models(api_base: str) -> List[str]:
 # the model catalog.  Fetched only when the provider is selected.
 _LIVE_MODEL_LIST_URLS: Dict[str, str] = {
     "trustedrouter": "https://api.trustedrouter.com/v1/models?output_modalities=text",
+    "aiapi-network": "https://api.aiapi.network/v1/models",
 }
+
+# Providers whose live list answers only with the user's API key.
+_KEYED_MODEL_LISTS = frozenset({"aiapi-network"})
 
 # In-memory cache of live model lists, keyed by provider id.
 _live_models_cache: Dict[str, List[str]] = {}
@@ -209,13 +213,15 @@ _live_models_lock = asyncio.Lock()
 _LIVE_MODELS_TIMEOUT = aiohttp.ClientTimeout(total=8)
 
 
-def _supports_chat(entry: Dict[str, Any]) -> bool:
+def _supports_chat(provider_id: str, entry: Dict[str, Any]) -> bool:
     """Return ``False`` only when the entry is marked as not usable for chat."""
+    if provider_id == "aiapi-network":
+        return entry.get("type", "text") == "text"
     details = entry.get("trustedrouter")
     return not (isinstance(details, dict) and details.get("supports_chat") is False)
 
 
-async def _load_live_model_ids(provider_id: str) -> List[str]:
+async def _load_live_model_ids(provider_id: str, api_key: str = "") -> List[str]:
     """Return a provider's live model list, or ``[]`` when it is unavailable.
 
     Successful lists are cached for the process lifetime.  Failures are
@@ -235,23 +241,27 @@ async def _load_live_model_ids(provider_id: str) -> List[str]:
         ):
             return []
 
-        models = await _fetch_live_model_ids(provider_id)
+        models = await _fetch_live_model_ids(provider_id, api_key)
         if models:
             _live_models_cache[provider_id] = models
-        else:
+        elif provider_id not in _KEYED_MODEL_LISTS:
+            # A keyed list may fail because of the key; retry with the next one.
             _live_models_last_failure[provider_id] = time.monotonic()
         return models
 
 
-async def _fetch_live_model_ids(provider_id: str) -> List[str]:
-    """Fetch a provider's public model list; return ``[]`` on failure.
+async def _fetch_live_model_ids(provider_id: str, api_key: str = "") -> List[str]:
+    """Fetch a provider's model list; return ``[]`` on failure.
 
-    The list needs no authentication, so the user's API key is not sent.
+    The user's API key is sent only to providers in :data:`_KEYED_MODEL_LISTS`.
     """
+    headers = dict(_NO_BROTLI_HEADERS)
+    if provider_id in _KEYED_MODEL_LISTS:
+        headers["Authorization"] = f"Bearer {api_key}"
     try:
         async with aiohttp.ClientSession(timeout=_LIVE_MODELS_TIMEOUT) as session:
             async with session.get(
-                _LIVE_MODEL_LIST_URLS[provider_id], headers=_NO_BROTLI_HEADERS
+                _LIVE_MODEL_LIST_URLS[provider_id], headers=headers
             ) as resp:
                 if resp.status != 200:
                     logger.warning(
@@ -272,20 +282,23 @@ async def _fetch_live_model_ids(provider_id: str) -> List[str]:
         entry["id"] for entry in raw
         if isinstance(entry, dict)
         and isinstance(entry.get("id"), str)
-        and _supports_chat(entry)
+        and _supports_chat(provider_id, entry)
     ]
 
 
-async def get_provider_model_ids(provider_id: str) -> List[str]:
+async def get_provider_model_ids(provider_id: str, api_key: str = "") -> List[str]:
     """Return the list of known model IDs for *provider_id*.
 
     Providers in :data:`_LIVE_MODEL_LIST_URLS` are asked directly, with the
     catalog as fallback; all others come from the catalog.  The catalog is
     loaded on first call and cached thereafter.  If the provider is not found
-    an empty list is returned (never raises).
+    an empty list is returned (never raises).  *api_key* is the key saved for
+    this provider; a list that needs one is not requested without it.
     """
-    if provider_id in _LIVE_MODEL_LIST_URLS:
-        models = await _load_live_model_ids(provider_id)
+    if provider_id in _LIVE_MODEL_LIST_URLS and (
+        api_key or provider_id not in _KEYED_MODEL_LISTS
+    ):
+        models = await _load_live_model_ids(provider_id, api_key)
         if models:
             return models
     catalog = await _load_model_catalog()
@@ -344,6 +357,11 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         "requires_key": True,
         "headers": {"X-Title": "ComfyUI LoRA Manager"},
     },
+    "aiapi-network": {
+        "name": "AI API (aiapi.network)",
+        "api_base": "https://api.aiapi.network/v1",
+        "requires_key": True,
+    },
     "google": {
         "name": "Gemini",
         "api_base": "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -376,6 +394,21 @@ _LLM_TIMEOUT = aiohttp.ClientTimeout(total=120)
 # LM Studio and some other local OpenAI-compatible servers reject
 # ``json_object`` but accept ``json_schema``, so they are not listed here.
 _JSON_OBJECT_ONLY_PROVIDERS = frozenset({"deepseek"})
+
+
+def switches_to_aiapi_network(settings, patch: Dict[str, Any]) -> bool:
+    """Return ``True`` when *patch* points the shared LLM key at AI API."""
+
+    def targets(provider: Any, api_base: Any) -> bool:
+        return provider == "aiapi-network" or str(api_base or "").strip().startswith(
+            PROVIDER_PRESETS["aiapi-network"]["api_base"]
+        )
+
+    provider = settings.get("llm_provider", "openai")
+    api_base = settings.get("llm_api_base", "")
+    return not targets(provider, api_base) and targets(
+        patch.get("llm_provider", provider), patch.get("llm_api_base", api_base)
+    )
 
 
 class LLMService:

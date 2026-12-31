@@ -1116,11 +1116,11 @@ export class SettingsManager {
                     }
                 } catch (_) {}
                 this._llmModelCombobox.updatePresets([]);
-            } else if (provider === 'trustedrouter') {
+            } else if (provider === 'trustedrouter' || provider === 'aiapi-network') {
                 // Full live list; the server falls back to the model catalog.
                 this._llmModelCombobox.updatePresets(this._providerModels[provider] || []);
                 try {
-                    const resp = await fetch('/api/lm/llm/models?provider=trustedrouter');
+                    const resp = await fetch(`/api/lm/llm/models?provider=${provider}`);
                     const data = resp.ok ? await resp.json() : null;
                     if (data?.success && data.models?.length) {
                         this._liveModels[provider] = data.models;
@@ -1136,6 +1136,7 @@ export class SettingsManager {
                 this._llmModelCombobox.updatePresets(this._providerModels[provider] || []);
             }
         };
+        this._loadLlmModelPresets = _loadModelPresets;
         _loadModelPresets(llmProviderSelect ? llmProviderSelect.value : 'openai');
 
         // Provider change → auto-fill API Base URL + update model presets
@@ -3293,6 +3294,9 @@ export class SettingsManager {
             ? this.normalizeMatureBlurLevel(element.value)
             : element.value;
 
+        const switchesToAiApi = settingKey === 'llm_provider' && value === 'aiapi-network'
+            && state.global.settings.llm_provider !== value;
+
         try {
             // Recipes layout has its own shared entry point used by both the
             // settings modal segmented control and the recipes page toolbar toggle
@@ -3302,6 +3306,13 @@ export class SettingsManager {
 
             // Update frontend state with mapped keys
             await this.saveSetting(settingKey, value);
+
+            if (switchesToAiApi) {
+                // The server dropped the previous provider's key.
+                state.global.settings.llm_api_key = '';
+                state.global.settings.llm_api_key_set = false;
+                this.updateLlmApiKeyStatus();
+            }
 
             // Apply frontend settings immediately
             this.applyFrontendSettings();
@@ -5758,6 +5769,10 @@ export class SettingsManager {
         }
         this.cancelEditApiKey(true, inputId);
         this.refreshApiKeyStatus(inputId);
+        if (settingsKey === 'llm_api_key' && state.global.settings.llm_provider === 'aiapi-network') {
+            // Its model list needs the key.
+            this._loadLlmModelPresets?.('aiapi-network');
+        }
     }
 
     toggleInputVisibility(button) {

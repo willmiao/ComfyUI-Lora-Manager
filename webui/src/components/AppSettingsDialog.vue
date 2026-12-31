@@ -98,6 +98,7 @@ const AI_PROVIDERS: { id: string; defaultBase: string }[] = [
   { id: 'groq', defaultBase: 'https://api.groq.com/openai/v1' },
   { id: 'openrouter', defaultBase: 'https://openrouter.ai/api/v1' },
   { id: 'trustedrouter', defaultBase: 'https://api.trustedrouter.com/v1' },
+  { id: 'aiapi-network', defaultBase: 'https://api.aiapi.network/v1' },
   { id: 'google', defaultBase: 'https://generativelanguage.googleapis.com/v1beta/openai' },
   { id: 'opencode-go', defaultBase: 'https://opencode.ai/zen/go/v1' },
   { id: 'custom', defaultBase: '' },
@@ -1894,6 +1895,11 @@ async function copyEnvironmentInfo(): Promise<void> {
   }
 }
 
+// The server drops the previous provider's key on this switch.
+const needsAiApiKey = computed(
+  () => draft.llm_provider === 'aiapi-network' && ui.settings.llm_provider !== 'aiapi-network',
+)
+
 function onProviderChange(): void {
   const p = AI_PROVIDERS.find((item) => item.id === draft.llm_provider)
   draft.llm_api_base = p ? p.defaultBase : ''
@@ -2302,7 +2308,7 @@ onBeforeUnmount(() => {
                         <component :is="showLlmKey ? EyeOff : Eye" :size="14" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </div>
-                    <span v-if="ui.settings.llm_api_key_set && !secretDraft.llm_api_key" class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-2.5 lm-t-label font-medium text-success">{{ t('settings.aiProvider.apiKeyConfigured', {}) }}</span>
+                    <span v-if="ui.settings.llm_api_key_set && !secretDraft.llm_api_key && !needsAiApiKey" class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-2.5 lm-t-label font-medium text-success">{{ t('settings.aiProvider.apiKeyConfigured', {}) }}</span>
                   </div>
                 </div>
 

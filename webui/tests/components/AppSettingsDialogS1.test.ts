@@ -461,6 +461,21 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     expect(fetchLlmModels).toHaveBeenCalledWith('trustedrouter', 'https://api.trustedrouter.com/v1')
   })
 
+  it('offers AI API after TrustedRouter and does not show the old key as configured', async () => {
+    await mountDialog({ llm_provider: 'openai', llm_api_base: 'https://api.openai.com/v1', llm_api_key_set: true })
+    const keyRow = () => q('settings-field-llm_api_key').parentElement!.parentElement!
+    expect(keyRow().querySelector('.text-success')).not.toBeNull()
+    const prov = q<HTMLSelectElement>('settings-field-llm_provider')
+    const ids = [...prov.options].map((o) => o.value)
+    expect(ids[ids.indexOf('trustedrouter') + 1]).toBe('aiapi-network')
+    prov.value = 'aiapi-network'
+    prov.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+    expect(q<HTMLInputElement>('settings-field-llm_api_base').value).toBe('https://api.aiapi.network/v1')
+    expect(fetchLlmModels).toHaveBeenCalledWith('aiapi-network', 'https://api.aiapi.network/v1')
+    expect(keyRow().querySelector('.text-success')).toBeNull()
+  })
+
   it('traps Tab focus inside dialog including secondary discard dialog', async () => {
     await mountDialog()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))

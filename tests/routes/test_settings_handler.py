@@ -357,3 +357,72 @@ async def test_update_settings_accepts_valid_structured_batches():
     assert body["success"] is True
     assert len(stub.set_calls) == len(payload_data)
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("saved", "patch", "expected"),
+    [
+        # Another provider's key is dropped on the switch, however it is made.
+        ({}, {"llm_provider": "aiapi-network"}, ""),
+        ({}, {"llm_provider": "aiapi-network", "llm_api_key": "  "}, ""),
+        ({"llm_provider": "openai"}, {"llm_provider": "aiapi-network"}, ""),
+        (
+            {"llm_provider": "custom"},
+            {"llm_api_base": "https://api.aiapi.network/v1"},
+            "",
+        ),
+        # A new key in the same save is kept.
+        ({}, {"llm_provider": "aiapi-network", "llm_api_key": "new-key"}, "new-key"),
+        # Already on AI API, or switching to another provider: unchanged.
+        (
+            {"llm_provider": "aiapi-network"},
+            {"llm_provider": "aiapi-network", "llm_model": "gpt-6.1-terra"},
+            "old-key",
+        ),
+        (
+            {"llm_provider": "aiapi-network"},
+            {"llm_api_base": "https://api.aiapi.network/v1"},
+            "old-key",
+        ),
+        ({"llm_provider": "openai"}, {"llm_provider": "openrouter"}, "old-key"),
+    ],
+)
+async def test_switch_to_aiapi_network_needs_its_own_key(saved, patch, expected):
+    settings = DummySettingsForGet({"llm_api_key": "old-key", **saved})
+    handler = SettingsHandler(
+        settings_service=settings,
+        metadata_provider_updater=noop_async,
+        downloader_factory=dummy_downloader_factory,
+    )
+
+    response = await handler.update_settings(FakeRequest(json_data=patch))
+
+    assert json_payload(response)["success"] is True
+    assert settings.get("llm_api_key") == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("saved_provider", "expected"), [("openai", ""), ("aiapi-network", "saved-key")]
+)
+async def test_model_list_gets_the_key_only_from_its_own_provider(
+    monkeypatch, saved_provider, expected
+):
+    calls = []
+
+    async def fake_models(provider_id, api_key=""):
+        calls.append((provider_id, api_key))
+        return []
+
+    monkeypatch.setattr(
+        "py.routes.handlers.misc_handlers.get_provider_model_ids", fake_models
+    )
+    handler = make_get_handler(
+        {"llm_provider": saved_provider, "llm_api_key": "saved-key"}
+    )
+    request = FakeRequest()
+    request.query = {"provider": "aiapi-network"}
+
+    await handler.get_llm_models(request)
+
+    assert calls == [("aiapi-network", expected)]

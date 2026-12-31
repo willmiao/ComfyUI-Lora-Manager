@@ -912,6 +912,44 @@ class TestModelCatalog:
         assert client.call_count == 1
         assert results == [["live/model"]] * 3
 
+    @pytest.mark.asyncio
+    async def test_aiapi_network_models_need_the_key(self):
+        """The list is asked for only with the key, and only chat models stay."""
+        llm_module._catalog_cache = {}
+        response = MockResponse(
+            200,
+            json_data={
+                "data": [
+                    {"id": "deepseek-v4.1-flash", "type": "text"},
+                    {"id": "z-image-turbo", "type": "image"},
+                ]
+            },
+        )
+        session = MockGetSession(response)
+
+        with mock.patch("aiohttp.ClientSession", return_value=session) as client:
+            assert await llm_module.get_provider_model_ids("aiapi-network") == []
+            assert client.call_count == 0
+            models = await llm_module.get_provider_model_ids("aiapi-network", "test-key")
+
+        assert models == ["deepseek-v4.1-flash"]
+        assert session.last_url == "https://api.aiapi.network/v1/models"
+        assert session.last_headers["Authorization"] == "Bearer test-key"
+
+    @pytest.mark.asyncio
+    async def test_aiapi_network_models_are_retried_after_a_wrong_key(self):
+        llm_module._catalog_cache = {}
+        with mock.patch(
+            "aiohttp.ClientSession", return_value=MockGetSession(MockResponse(401))
+        ):
+            assert await llm_module.get_provider_model_ids("aiapi-network", "wrong") == []
+        good = MockGetSession(
+            MockResponse(200, json_data={"data": [{"id": "gpt-6.1-terra", "type": "text"}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=good):
+            models = await llm_module.get_provider_model_ids("aiapi-network", "test-key")
+        assert models == ["gpt-6.1-terra"]
+
 
 class TestTrustedRouterRequest:
     """Tests for the TrustedRouter preset."""
@@ -948,4 +986,12 @@ class TestTrustedRouterRequest:
         session = await self._call("openrouter")
 
         assert session.last_url == "https://openrouter.ai/api/v1/chat/completions"
+        assert "X-Title" not in session.last_headers
+
+    @pytest.mark.asyncio
+    async def test_aiapi_network_uses_preset_url(self):
+        session = await self._call("aiapi-network")
+
+        assert session.last_url == "https://api.aiapi.network/v1/chat/completions"
+        assert session.last_headers["Authorization"] == "Bearer sk-test-key"
         assert "X-Title" not in session.last_headers

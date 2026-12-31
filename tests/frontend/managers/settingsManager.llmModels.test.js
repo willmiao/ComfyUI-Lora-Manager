@@ -89,4 +89,38 @@ describe('AI provider model presets', () => {
             }
             expect(boxes.llmModel.presets).toEqual(['catalog/model']);
         });
+
+    it('drops the old key on the switch to AI API and loads its list after the new key', async () => {
+        document.body.innerHTML = `
+            <select id="llmProvider"><option>openai</option><option>aiapi-network</option></select>
+            <input id="llmApiBase"><input id="llmModel"><input id="llmApiKey">
+            <span id="llmApiKeyStatusText"></span><button id="llmApiKeyActionBtn"></button>
+            <script id="llmProviderPresets" type="application/json">
+                {"aiapi-network": {"api_base": "https://api.aiapi.network/v1"}}
+            </script>
+            <script id="llmProviderModels" type="application/json">{"openai": ["gpt-4o"]}</script>`;
+        state.global.settings.llm_api_key_set = true;
+        let models = [];
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ success: true, models }) })));
+        const manager = Object.create(SettingsManager.prototype);
+        manager.applyFrontendSettings = () => {};
+        manager.isBackendSetting = () => true;
+        await manager.loadSettingsToUI();
+        const status = document.getElementById('llmApiKeyStatusText').classList;
+        expect(status.contains('api-key-status--configured')).toBe(true);
+
+        const select = document.getElementById('llmProvider');
+        select.value = 'aiapi-network';
+        select.dispatchEvent(new Event('change'));
+        await manager.saveSelectSetting('llmProvider', 'llm_provider');
+        expect(state.global.settings.llm_api_key_set).toBe(false);
+        expect(status.contains('api-key-status--configured')).toBe(false);
+        expect(boxes.llmModel.presets).toEqual([]);
+
+        models = ['deepseek-v4.1-flash'];
+        document.getElementById('llmApiKey').value = 'new-key';
+        await manager.saveApiKey('llm_api_key', 'llmApiKey');
+        expect(status.contains('api-key-status--configured')).toBe(true);
+        await vi.waitFor(() => expect(boxes.llmModel.presets).toEqual(['deepseek-v4.1-flash']));
+    });
 });
