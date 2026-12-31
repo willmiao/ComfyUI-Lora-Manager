@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
+  ArrowLeft,
   BookOpen,
   Check,
   ChevronDown,
@@ -97,7 +98,6 @@ import {
 } from './modelDetail'
 import { exampleToPreviewSource, resolvePreviewSourceKey } from './previewSource'
 import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
-import { switchWebuiUiMode } from '@/lib/uiModeSwitch'
 import { buildLicenseIcons } from './licenseIcons'
 import { overviewCapabilityFlags, type DetailResourceKind } from './overviewCapabilities'
 import {
@@ -321,10 +321,29 @@ const loadErrorDetail = computed(() => {
   return ''
 })
 
+const loadErrorIsMissingModel = computed(() => {
+  const error = detailsQuery.error.value as { status?: number; message?: string } | null | undefined
+  if (!error) return false
+  if (error.status === 404) return true
+  return /not found in the local library/i.test(String(error.message || ''))
+})
+
+const loadErrorTitle = computed(() =>
+  loadErrorIsMissingModel.value
+    ? t('webui.detail.modelNotFoundTitle', {})
+    : t('webui.detail.loadErrorTitle', {}),
+)
+
+const loadErrorBody = computed(() =>
+  loadErrorIsMissingModel.value
+    ? t('webui.detail.modelNotFoundBody', {})
+    : t('webui.detail.loadErrorBody', {}),
+)
+
 const targetFilePath = computed(() => props.filePath || detail.value?.filePath || '')
 
-function openClassicUi(): void {
-  void switchWebuiUiMode('legacy')
+function backToLibrary(): void {
+  emit('close')
 }
 
 function retryDetails(): void {
@@ -4756,12 +4775,10 @@ onBeforeUnmount(() => {
                   </span>
                   <div class="min-w-0 flex-1">
                     <h2 class="lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
-                      {{ t('webui.detail.loadErrorTitle', {}) }}
+                      {{ loadErrorTitle }}
                     </h2>
                     <p class="lm-t-label mt-1 leading-relaxed text-muted">
-                      {{
-                        t('webui.detail.loadErrorBody', {})
-                      }}
+                      {{ loadErrorBody }}
                     </p>
                     <p
                       v-if="loadErrorDetail"
@@ -4770,8 +4787,23 @@ onBeforeUnmount(() => {
                     >{{ loadErrorDetail }}</p>
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                       <button
+                        v-if="loadErrorIsMissingModel"
                         type="button"
-                        class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+                        class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+                        data-testid="detail-back-to-library"
+                        @click="backToLibrary"
+                      >
+                        <ArrowLeft :size="12" :stroke-width="2" aria-hidden="true" />
+                        {{ t('webui.detail.backToLibrary', {}) }}
+                      </button>
+                      <button
+                        type="button"
+                        class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-lg px-3 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                        :class="
+                          loadErrorIsMissingModel
+                            ? 'border border-line-strong bg-surface font-medium text-ink-soft hover:bg-hover hover:text-ink'
+                            : 'bg-accent font-semibold text-accent-ink hover:bg-accent-strong'
+                        "
                         :disabled="detailsRetrying"
                         data-testid="detail-retry"
                         @click="retryDetails"
@@ -4785,15 +4817,6 @@ onBeforeUnmount(() => {
                         />
                         <RefreshCw v-else :size="12" :stroke-width="2" aria-hidden="true" />
                         {{ t('common.actions.retry', {}) }}
-                      </button>
-                      <button
-                        type="button"
-                        class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                        data-testid="detail-open-classic"
-                        @click="openClassicUi"
-                      >
-                        <ExternalLink :size="12" :stroke-width="2" aria-hidden="true" />
-                        {{ t('webui.detail.openClassicUi', {}) }}
                       </button>
                     </div>
                   </div>

@@ -14,8 +14,8 @@ import {
 } from './sheetFixtures'
 import { resetI18n } from '../components/fixtures'
 import type { AppSettings, LoraDetailsResponse, LoraModel } from '@/api/types'
+import { ApiError } from '@/api/http'
 import { useToastStore } from '@/stores/toasts'
-import { UI_MODE_COOKIE, uiModeNavigation } from '@/lib/uiModeSwitch'
 
 const api = vi.hoisted(() => ({
   fetchLoraDetails: vi.fn(),
@@ -1217,8 +1217,8 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     expect(qExists('detail-tab-examples')).toBe(true)
   })
 
-  it('shows an error panel with Retry and Open in classic UI for a failed deep link', async () => {
-    api.fetchLoraDetails.mockRejectedValueOnce(new Error('LoRA not found in the local library'))
+  it('shows a missing-model error with Back to library for a failed deep link', async () => {
+    api.fetchLoraDetails.mockRejectedValueOnce(new ApiError('LoRA not found in the local library', 404))
     api.fetchLoraDetails.mockResolvedValueOnce({ success: true, metadata: makeDetailMetadata() })
     const { wrapper } = mountSheet({ filePath: DETAIL_PATH, initialModel: null })
     await settle()
@@ -1226,26 +1226,36 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     expect(qExists('detail-error')).toBe(true)
     expect(qExists('detail-loading')).toBe(false)
     expect(qExists('detail-title')).toBe(false)
-    expect(textOf(q('detail-error'))).toContain('Could not load model details')
+    expect(textOf(q('detail-error'))).toContain('Model not found')
+    expect(textOf(q('detail-error'))).toContain('moved, renamed, or deleted')
+    expect(textOf(q('detail-error'))).not.toContain('classic UI')
     expect(textOf(q('detail-error-message'))).toContain('LoRA not found in the local library')
     expect(qExists('detail-retry')).toBe(true)
 
-    const classicButton = q<HTMLButtonElement>('detail-open-classic')
-    expect(textOf(classicButton)).toContain('Open Classic UI')
-    const navigationSpy = vi.spyOn(uiModeNavigation, 'assign').mockImplementation(() => {})
-    document.cookie = `${UI_MODE_COOKIE}=; path=/; max-age=0`
-    await click(classicButton)
-    await settle()
-    expect(document.cookie).toContain(`${UI_MODE_COOKIE}=legacy`)
-    expect(navigationSpy).toHaveBeenCalledWith(window.location.href)
-    navigationSpy.mockRestore()
-    document.cookie = `${UI_MODE_COOKIE}=; path=/; max-age=0`
+    expect(qExists('detail-open-classic')).toBe(false)
+    const backButton = q('detail-back-to-library')
+    expect(textOf(backButton)).toContain('Back to library')
+    await click(backButton)
+    expect(wrapper.emitted('close')).toEqual([[]])
 
     await click(q('detail-retry'))
     await settle()
     expect(api.fetchLoraDetails).toHaveBeenCalledTimes(2)
     expect(qExists('detail-error')).toBe(false)
     expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
+  })
+
+  it('shows the generic retry error for a transient detail failure', async () => {
+    api.fetchLoraDetails.mockRejectedValueOnce(new Error('Network offline'))
+    mountSheet({ filePath: DETAIL_PATH, initialModel: null })
+    await settle()
+
+    expect(qExists('detail-error')).toBe(true)
+    expect(textOf(q('detail-error'))).toContain('Could not load model details')
+    expect(textOf(q('detail-error'))).toContain('Check your connection and try again.')
+    expect(textOf(q('detail-error'))).not.toContain('classic UI')
+    expect(qExists('detail-retry')).toBe(true)
+    expect(qExists('detail-back-to-library')).toBe(false)
   })
 
   it('uses the raw favorite state for deep links and emits the next state', async () => {
