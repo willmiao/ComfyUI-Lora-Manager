@@ -1114,4 +1114,23 @@ export class MasonryScroller {
     async slideDataWindow() {
         if (!this.enableDataWindowing) return;
     }
+
+    // Masonry keeps 1:1 scroll geometry; these exist for API parity with
+    // VirtualScroller's compressed-height helpers.
+    getScrollGeometry() {
+        const viewportHeight = Math.max(1, this.scrollContainer.clientHeight || 0);
+        const scrollTop = Math.max(0, this.scrollContainer.scrollTop || 0);
+        return {
+            domScroll: scrollTop,
+            logicalOffset: scrollTop,
+            viewportHeight,
+            logicalHeight: 0,
+        };
+    }
+
+    getPositionOffset() {
+        return 0;
+    }
+
+    positionRenderedItems() {}
 }

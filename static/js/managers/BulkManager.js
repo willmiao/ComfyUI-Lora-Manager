@@ -2539,6 +2539,9 @@ export class BulkManager {
             const originX = gridRect.left + scrollX;
             const originY = gridRect.top + scrollY;
             const positions = Array.isArray(vs.positions) ? vs.positions : null;
+            // Compressed virtual heights shift rendered rows relative to their
+            // logical top so they stay under the current viewport.
+            const virtualOffset = typeof vs.getPositionOffset === 'function' ? vs.getPositionOffset() : 0;
 
             for (let i = 0; i < vs.items.length; i++) {
                 const filepath = vs.items[i]?.file_path;
@@ -2565,7 +2568,8 @@ export class BulkManager {
                     const row = Math.floor(i / vs.columnsCount);
                     const col = i % vs.columnsCount;
                     cLeft = originX + col * (vs.itemWidth + vs.columnGap);
-                    cTop = originY + (vs.containerPaddingTop || 0) + row * (vs.itemHeight + (vs.rowGap || 0));
+                    cTop = originY + (vs.containerPaddingTop || 0)
+                        + row * (vs.itemHeight + (vs.rowGap || 0)) + virtualOffset;
                     cRight = cLeft + vs.itemWidth;
                     cBottom = cTop + vs.itemHeight;
                 }

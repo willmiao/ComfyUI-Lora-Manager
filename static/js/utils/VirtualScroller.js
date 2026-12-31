@@ -1,6 +1,12 @@
 import { state, getCurrentPageState } from '../state/index.js';
 import { showToast } from './uiHelpers.js';
 
+// Firefox ignores CSS heights above 17,895,697px and Chromium caps layout
+// heights around 33.5M px. Keep the spacer well below both limits and map the
+// scroll range proportionally to the real content height when the list needs
+// more room than that (large libraries with hundreds of thousands of models).
+export const MAX_SPACER_HEIGHT = 16_000_000;
+
 export class VirtualScroller {
     constructor(options) {
         // Configuration
@@ -18,6 +24,10 @@ export class VirtualScroller {
         // Add container padding properties
         this.containerPaddingTop = options.containerPaddingTop || 4; // Default top padding from CSS
         this.containerPaddingBottom = options.containerPaddingBottom || 4; // Default bottom padding from CSS
+        this.maxSpacerHeight = options.maxSpacerHeight || MAX_SPACER_HEIGHT;
+        this.logicalContentHeight = 0;
+        this.spacerHeight = 0;
+        this.isHeightCompressed = false;
 
         // Add data windowing enable/disable flag
         this.enableDataWindowing = options.enableDataWindowing !== undefined ? options.enableDataWindowing : false;
@@ -191,6 +201,10 @@ export class VirtualScroller {
         // Debounced scroll handler
         this.scrollHandler = this.debounce(() => this.handleScroll(), 10);
         this.scrollContainer.addEventListener('scroll', this.scrollHandler);
+        // Compressed heights need row positions updated on every scroll frame
+        // instead of waiting for the debounced render pass.
+        this.scrollPositionHandler = () => this.positionRenderedItems();
+        this.scrollContainer.addEventListener('scroll', this.scrollPositionHandler, { passive: true });
 
         // Window resize handler for layout recalculation
         this.resizeHandler = this.debounce(() => {
@@ -334,24 +348,95 @@ export class VirtualScroller {
 
         // Calculate total rows needed based on total items and columns
         const totalRows = Math.ceil(this.totalItems / this.columnsCount);
-        // Add row gaps to the total height calculation
-        const totalHeight = totalRows * this.itemHeight + (totalRows - 1) * this.rowGap;
+        let logicalHeight = 0;
+        if (totalRows > 0) {
+            // Add row gaps to the total height calculation
+            const totalHeight = totalRows * this.itemHeight + (totalRows - 1) * this.rowGap;
+            // Include container padding in the total height
+            logicalHeight = totalHeight + this.containerPaddingTop + this.containerPaddingBottom;
+        }
 
-        // Include container padding in the total height
-        const spacerHeight = totalHeight + this.containerPaddingTop + this.containerPaddingBottom;
+        this.logicalContentHeight = logicalHeight;
+        this.isHeightCompressed = logicalHeight > this.maxSpacerHeight;
+        this.spacerHeight = Math.min(logicalHeight, this.maxSpacerHeight);
 
         // Update spacer height to represent all items
-        this.spacerElement.style.height = `${spacerHeight}px`;
+        this.spacerElement.style.height = `${this.spacerHeight}px`;
+    }
+
+    /**
+     * Translate the scroll container's DOM position into logical content
+     * coordinates. Uncompressed lists stay 1:1; oversized lists keep the
+     * spacer below the browser height limit and move proportionally.
+     */
+    getScrollGeometry() {
+        const viewportHeight = Math.max(1, this.scrollContainer.clientHeight || 0);
+        const scrollTop = Math.max(0, this.scrollContainer.scrollTop || 0);
+        const logicalHeight = this.logicalContentHeight || 0;
+
+        if (!this.isHeightCompressed) {
+            return {
+                domScroll: scrollTop,
+                logicalOffset: scrollTop,
+                viewportHeight,
+                logicalHeight,
+            };
+        }
+
+        const maxDomScroll = Math.max(1, (this.scrollContainer.scrollHeight || 0) - viewportHeight);
+        const domScroll = Math.min(scrollTop, maxDomScroll);
+        // The scroll container can have content above/below the grid (sticky
+        // controls, footer padding). Map the full DOM range so the last row
+        // still lands at the bottom of the viewport.
+        const baseMaxDomScroll = Math.max(1, this.spacerHeight - viewportHeight);
+        const trailingPx = Math.max(0, maxDomScroll - baseMaxDomScroll);
+        const maxLogicalOffset = Math.max(0, logicalHeight - viewportHeight) + trailingPx;
+        const logicalOffset = maxDomScroll > 0
+            ? Math.min(1, domScroll / maxDomScroll) * maxLogicalOffset
+            : 0;
+
+        return {
+            domScroll,
+            logicalOffset,
+            viewportHeight,
+            logicalHeight,
+        };
+    }
+
+    /**
+     * Offset applied to a row's logical top while the spacer is compressed.
+     * Keeps rendered rows under the current viewport as the DOM scroll moves.
+     */
+    getPositionOffset() {
+        if (!this.isHeightCompressed) return 0;
+        const { domScroll, logicalOffset } = this.getScrollGeometry();
+        return domScroll - logicalOffset;
+    }
+
+    positionRenderedItems() {
+        if (!this.isHeightCompressed || this.columnsCount === 0) return;
+        const offset = this.getPositionOffset();
+        const rowHeight = this.itemHeight + this.rowGap;
+        for (const [index, element] of this.renderedItems.entries()) {
+            const row = Math.floor(index / this.columnsCount);
+            element.style.top = `${this.containerPaddingTop + row * rowHeight + offset}px`;
+        }
     }
 
     getVisibleRange() {
-        const scrollTop = this.scrollContainer.scrollTop;
-        const viewportHeight = this.scrollContainer.clientHeight;
+        const { logicalOffset, viewportHeight } = this.getScrollGeometry();
 
         // Calculate the visible row range, accounting for row gaps
         const rowHeight = this.itemHeight + this.rowGap;
-        const startRow = Math.floor(scrollTop / rowHeight);
-        const endRow = Math.ceil((scrollTop + viewportHeight) / rowHeight);
+        const totalRows = Math.ceil(this.totalItems / this.columnsCount);
+        const rawStartRow = Math.floor(logicalOffset / rowHeight);
+        // Proportional mapping can overshoot the last row by a few pixels of
+        // trailing page content; clamp only that mode so ordinary lists keep
+        // the exact previous range behavior.
+        const startRow = this.isHeightCompressed
+            ? Math.min(Math.max(0, totalRows - 1), rawStartRow)
+            : rawStartRow;
+        const endRow = Math.ceil((logicalOffset + viewportHeight) / rowHeight);
 
         // Add overscan for smoother scrolling
         const overscanRows = this.overscan;
@@ -388,7 +473,10 @@ export class VirtualScroller {
             end <= this.lastRenderRange.end &&
             Math.abs(start - this.lastRenderRange.start) < 10;
 
-        if (isSameRange) return;
+        if (isSameRange) {
+            this.positionRenderedItems();
+            return;
+        }
 
         this.lastRenderRange = { start, end };
 
@@ -423,6 +511,8 @@ export class VirtualScroller {
         if (fragment.childNodes.length > 0) {
             this.gridElement.appendChild(fragment);
         }
+
+        this.positionRenderedItems();
 
         // If we're close to the end and have more items to load, fetch them
         if (end > this.items.length - (this.columnsCount * 2) && this.hasMore && !this.isLoading) {
@@ -470,7 +560,7 @@ export class VirtualScroller {
 
         // Calculate precise positions with row gap included
         // Add the top padding to account for container padding
-        const topPos = this.containerPaddingTop + (row * (this.itemHeight + this.rowGap));
+        const topPos = this.containerPaddingTop + (row * (this.itemHeight + this.rowGap)) + this.getPositionOffset();
 
         // Position correctly with leftOffset (no need to add padding as absolute
         // positioning is already relative to the padding edge of the container)
@@ -514,7 +604,10 @@ export class VirtualScroller {
 
         // Handle large jumps in scroll position - check if we need to fetch a new window
         const { scrollHeight } = this.scrollContainer;
-        const scrollRatio = scrollTop / scrollHeight;
+        const geometry = this.getScrollGeometry();
+        const scrollRatio = this.isHeightCompressed && geometry.logicalHeight > 0
+            ? geometry.logicalOffset / geometry.logicalHeight
+            : scrollTop / scrollHeight;
 
         // Only perform data windowing if the feature is enabled
         if (this.enableDataWindowing && this.totalItems > this.windowSize) {
@@ -533,19 +626,29 @@ export class VirtualScroller {
         // Render visible items
         this.scheduleRender();
 
-        // If we're near the bottom and have more items, load them
-        const { clientHeight } = this.scrollContainer;
-        const scrollBottom = scrollTop + clientHeight;
-
-        // Fix the threshold calculation - use percentage of remaining height instead
-        // We'll trigger loading when within 20% of the bottom of rendered content
-        const remainingScroll = scrollHeight - scrollBottom;
-        const scrollThreshold = Math.min(
-            // Either trigger when within 20% of the total height from bottom
-            scrollHeight * 0.2,
-            // Or when within 2 rows of content from the bottom, whichever is larger
-            (this.itemHeight + this.rowGap) * 2
-        );
+        // If we're near the bottom and have more items, load them. Compressed
+        // lists measure the remaining logical distance, since the DOM height
+        // is capped below the real content height.
+        let remainingScroll;
+        let scrollThreshold;
+        if (this.isHeightCompressed) {
+            const rowHeight = this.itemHeight + this.rowGap;
+            remainingScroll = Math.max(
+                0,
+                geometry.logicalHeight - (geometry.logicalOffset + geometry.viewportHeight)
+            );
+            scrollThreshold = Math.min(geometry.logicalHeight * 0.2, rowHeight * 2);
+        } else {
+            const { clientHeight } = this.scrollContainer;
+            const scrollBottom = scrollTop + clientHeight;
+            remainingScroll = scrollHeight - scrollBottom;
+            scrollThreshold = Math.min(
+                // Either trigger when within 20% of the total height from bottom
+                scrollHeight * 0.2,
+                // Or when within 2 rows of content from the bottom, whichever is larger
+                (this.itemHeight + this.rowGap) * 2
+            );
+        }
 
         const shouldLoadMore = remainingScroll <= scrollThreshold;
 
@@ -653,6 +756,9 @@ export class VirtualScroller {
 
         // Reset spacer height
         this.spacerElement.style.height = '0px';
+        this.logicalContentHeight = 0;
+        this.spacerHeight = 0;
+        this.isHeightCompressed = false;
 
         // Remove any placeholder
         this.removeNoItemsPlaceholder();
@@ -664,6 +770,7 @@ export class VirtualScroller {
     dispose() {
         // Remove event listeners
         this.scrollContainer.removeEventListener('scroll', this.scrollHandler);
+        this.scrollContainer.removeEventListener('scroll', this.scrollPositionHandler);
         window.removeEventListener('resize', this.resizeHandler);
 
         // Clean up the resize observer if present
