@@ -149,6 +149,7 @@ export interface AppSettings {
   example_images_local_root?: string
   unsorted_fallback_enabled?: boolean
   unsorted_fallback_folder?: string
+  backup_path?: string
   download_filename_templates?: Record<string, unknown> | string
   download_path_templates?: Record<string, unknown> | string
   [key: string]: unknown

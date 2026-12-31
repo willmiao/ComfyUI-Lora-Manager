@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import shutil
+import tempfile
 from typing import Any, Dict, Optional
 
 from platformdirs import user_config_dir
@@ -116,6 +117,61 @@ def get_settings_file_path(create_dir: bool = True) -> str:
     """Return the path to ``settings.json`` in the user configuration directory."""
 
     return os.path.join(get_settings_dir(create=create_dir), "settings.json")
+
+
+def normalize_backup_path(value: Any) -> str:
+    """Return an absolute backup folder path, or ``""`` for the default."""
+
+    if not isinstance(value, str):
+        return ""
+    stripped = value.strip()
+    if not stripped:
+        return ""
+    return os.path.abspath(os.path.normpath(os.path.expanduser(stripped)))
+
+
+def validate_backup_path(value: Any) -> str:
+    """Normalize a backup folder and verify that it exists and is writable."""
+
+    normalized = normalize_backup_path(value)
+    if not normalized:
+        return ""
+    if os.path.exists(normalized) and not os.path.isdir(normalized):
+        raise ValueError("Backup folder must be a directory")
+    try:
+        os.makedirs(normalized, exist_ok=True)
+    except OSError as exc:
+        raise ValueError(f"Unable to create backup folder: {exc}") from exc
+    try:
+        fd, probe_path = tempfile.mkstemp(
+            prefix=".lora-manager-backup-", dir=normalized
+        )
+        os.close(fd)
+        os.remove(probe_path)
+    except OSError as exc:
+        raise ValueError(f"Backup folder is not writable: {exc}") from exc
+    return normalized
+
+
+def resolve_backup_dir(settings: Any) -> str:
+    """Return the effective backup folder for a settings object."""
+
+    configured: Any = ""
+    getter = getattr(settings, "get", None)
+    if callable(getter):
+        try:
+            configured = getter("backup_path", "") or ""
+        except Exception:
+            configured = ""
+    normalized = normalize_backup_path(configured)
+    if normalized:
+        return normalized
+    settings_file = getattr(settings, "settings_file", None)
+    if settings_file:
+        return os.path.join(
+            os.path.dirname(os.path.abspath(str(settings_file))), "backups"
+        )
+    return os.path.join(get_settings_dir(create=True), "backups")
 
 
 def ensure_settings_file(logger: Optional[logging.Logger] = None) -> str:

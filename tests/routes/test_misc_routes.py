@@ -199,6 +199,47 @@ async def test_update_settings_rejects_missing_example_path(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_update_settings_saves_backup_path_and_creates_folder(tmp_path):
+    settings_service = DummySettings()
+    handler = SettingsHandler(
+        settings_service=settings_service,
+        metadata_provider_updater=noop_async,
+        downloader_factory=dummy_downloader_factory,
+    )
+    backup_dir = tmp_path / "custom-backups"
+
+    response = await handler.update_settings(
+        FakeRequest(json_data={"backup_path": str(backup_dir)})  # pyright: ignore[reportArgumentType]
+    )
+    payload = _json_payload(response)
+
+    assert payload["success"] is True
+    assert backup_dir.is_dir()
+    assert settings_service.data["backup_path"] == os.path.abspath(str(backup_dir))
+
+
+@pytest.mark.asyncio
+async def test_update_settings_rejects_backup_path_file(tmp_path):
+    settings_service = DummySettings()
+    handler = SettingsHandler(
+        settings_service=settings_service,
+        metadata_provider_updater=noop_async,
+        downloader_factory=dummy_downloader_factory,
+    )
+    target_file = tmp_path / "not_a_directory"
+    target_file.write_text("blocked", encoding="utf-8")
+
+    response = await handler.update_settings(
+        FakeRequest(json_data={"backup_path": str(target_file)})  # pyright: ignore[reportArgumentType]
+    )
+    payload = _json_payload(response)
+
+    assert payload["success"] is False
+    assert "directory" in payload["error"]
+    assert "backup_path" not in settings_service.data
+
+
+@pytest.mark.asyncio
 async def test_doctor_handler_reports_key_cache_and_ui_issues():
     settings_service = DummySettings({"civitai_api_key": ""})
     invalid_entry = {"file_path": "/tmp/missing.safetensors"}
@@ -705,6 +746,38 @@ async def test_open_backup_location_uses_settings_directory(tmp_path, monkeypatc
     assert response.status == 200
     assert payload["success"] is True
     assert payload["path"] == str(backup_dir)
+    assert calls == [[_expected_opener(), str(backup_dir)]]
+
+
+@pytest.mark.asyncio
+async def test_open_backup_location_uses_configured_folder(tmp_path, monkeypatch):
+    settings_file = tmp_path / "settings.json"
+    settings_file.write_text("{}", encoding="utf-8")
+    backup_dir = tmp_path / "custom-backups"
+    settings = SimpleNamespace(
+        settings_file=str(settings_file),
+        get=lambda key, default=None: str(backup_dir) if key == "backup_path" else default,
+    )
+    handler = FileSystemHandler(settings_service=settings)
+
+    calls = []
+
+    def fake_popen(args):
+        calls.append(args)
+        return MagicMock()
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    monkeypatch.setattr("py.routes.handlers.misc_handlers._is_docker", lambda: False)
+    monkeypatch.setattr("py.routes.handlers.misc_handlers._is_wsl", lambda: False)
+    monkeypatch.setenv("DISPLAY", ":0")
+
+    response = await handler.open_backup_location(FakeRequest())  # pyright: ignore[reportArgumentType]
+    payload = _json_payload(response)
+
+    assert response.status == 200
+    assert payload["success"] is True
+    assert payload["path"] == str(backup_dir)
+    assert backup_dir.is_dir()
     assert calls == [[_expected_opener(), str(backup_dir)]]
 
 

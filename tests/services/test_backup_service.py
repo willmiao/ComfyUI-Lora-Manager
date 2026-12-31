@@ -145,6 +145,50 @@ def test_backup_status_includes_backup_dir(tmp_path, monkeypatch):
     assert status["backupDir"] == str(tmp_path / "backups")
 
 
+def test_backup_dir_follows_configured_setting(tmp_path, monkeypatch):
+    settings_dir, _ = _configure_backup_paths(monkeypatch, tmp_path)
+    settings_file = settings_dir / "settings.json"
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text("{}", encoding="utf-8")
+    first_dir = tmp_path / "first-backups"
+    second_dir = tmp_path / "second-backups"
+    settings = DummySettings(
+        settings_file, values={"backup_path": str(first_dir)}
+    )
+
+    service = backup_service.BackupService(settings_manager=settings)
+
+    assert service.get_backup_dir() == str(first_dir)
+    assert service.get_status()["backupDir"] == str(first_dir)
+    assert first_dir.is_dir()
+
+    settings._values["backup_path"] = str(second_dir)
+
+    assert service.get_status()["backupDir"] == str(second_dir)
+    assert second_dir.is_dir()
+
+    settings._values["backup_path"] = ""
+
+    assert service.get_backup_dir() == str(settings_dir / "backups")
+
+
+@pytest.mark.asyncio
+async def test_create_snapshot_writes_to_configured_backup_dir(tmp_path, monkeypatch):
+    settings_dir, _ = _configure_backup_paths(monkeypatch, tmp_path)
+    settings_file = settings_dir / "settings.json"
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text("{}", encoding="utf-8")
+    custom_dir = tmp_path / "custom-backups"
+    settings = DummySettings(settings_file, values={"backup_path": str(custom_dir)})
+    service = backup_service.BackupService(settings_manager=settings)
+
+    result = await service.create_snapshot(snapshot_type="auto", persist=True)
+
+    archive_path = Path(result["archive_path"])
+    assert archive_path.parent == custom_dir
+    assert archive_path.is_file()
+
+
 @pytest.mark.asyncio
 async def test_model_update_service_migrates_legacy_snapshot_db(tmp_path, monkeypatch):
     legacy_db = tmp_path / "legacy" / "main.sqlite"
