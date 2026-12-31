@@ -4380,7 +4380,6 @@
       "loadWarning": "Could not refresh details. Showing the saved information.",
       "modelNotFoundTitle": "Model not found",
       "modelNotFoundBody": "This model may have been moved, renamed, or deleted. Return to the library to refresh the list, or retry if the file was just restored.",
-      "backToLibrary": "Back to library",
       "loading": "Loading model details",
       "moreExampleActions": "More example actions",
       "negativePrompt": "Negative",

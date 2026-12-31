@@ -4794,7 +4794,7 @@ onBeforeUnmount(() => {
                         @click="backToLibrary"
                       >
                         <ArrowLeft :size="12" :stroke-width="2" aria-hidden="true" />
-                        {{ t('webui.detail.backToLibrary', {}) }}
+                        {{ t('webui.library.backToLibrary', {}) }}
                       </button>
                       <button
                         type="button"

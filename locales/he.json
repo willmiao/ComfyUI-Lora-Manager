@@ -4380,7 +4380,6 @@
             "loadWarning": "[TODO: Translate] Could not refresh details. Showing the saved information.",
             "modelNotFoundTitle": "[TODO: Translate] Model not found",
             "modelNotFoundBody": "[TODO: Translate] This model may have been moved, renamed, or deleted. Return to the library to refresh the list, or retry if the file was just restored.",
-            "backToLibrary": "[TODO: Translate] Back to library",
             "loading": "[TODO: Translate] Loading model details",
             "moreExampleActions": "[TODO: Translate] More example actions",
             "negativePrompt": "[TODO: Translate] Negative",
