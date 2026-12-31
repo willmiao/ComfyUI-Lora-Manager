@@ -230,12 +230,41 @@ function candidateMetaLine(model: LoraModel): string {
   return parts.join(' · ')
 }
 
-/** Compact parent-folder tail for card labels; full path is exposed via title tooltip. */
-function shortPathTail(filePath: string): string {
+/**
+ * Split a path into a stable location label (drive or network share) and a
+ * compact parent-directory tail. Keeping the location label outside the
+ * truncated part lets duplicate cards distinguish copies on different drives.
+ */
+function splitDuplicatePath(filePath: string): { root: string; directory: string } {
   const normalized = String(filePath || '').replace(/\\/g, '/')
   const parts = normalized.split('/').filter(Boolean)
-  if (parts.length <= 3) return `…/${parts.join('/')}`
-  return `…/${parts.slice(-3).join('/')}`
+  parts.pop() // file name is rendered separately
+
+  let root = ''
+  let directoryParts = parts
+  if (/^[A-Za-z]:$/.test(parts[0] || '')) {
+    root = parts[0]!
+    directoryParts = parts.slice(1)
+  } else if (normalized.startsWith('//') && parts.length >= 2) {
+    root = `//${parts[0]}/${parts[1]}`
+    directoryParts = parts.slice(2)
+  } else if (normalized.startsWith('/')) {
+    root = '/'
+    directoryParts = parts
+  }
+
+  const directory = directoryParts.length > 3
+    ? `…/${directoryParts.slice(-3).join('/')}`
+    : directoryParts.join('/')
+  return { root, directory }
+}
+
+function pathRoot(filePath: string): string {
+  return splitDuplicatePath(filePath).root
+}
+
+function shortPathDirectory(filePath: string): string {
+  return splitDuplicatePath(filePath).directory
 }
 
 /** Real filename with extension (backend `file_name` may omit `.safetensors`). */
@@ -747,7 +776,14 @@ onBeforeUnmount(() => {
                 <span class="truncate text-xs font-medium text-ink" :title="displayFileName(model)">{{ displayFileName(model) }}</span>
                 <span class="lm-num-unit flex-none font-mono lm-t-micro tabular-nums text-muted">{{ formatFileSize(model.file_size) }}</span>
               </div>
-              <div data-testid="dup-candidate-path" class="truncate lm-t-micro text-muted" :title="model.file_path">{{ shortPathTail(model.file_path) }}</div>
+              <div data-testid="dup-candidate-location" class="flex min-w-0 items-center gap-1.5">
+                <span
+                  v-if="pathRoot(model.file_path)"
+                  data-testid="dup-candidate-root"
+                  class="inline-flex flex-none items-center rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono lm-t-micro font-semibold leading-none text-ink-soft"
+                >{{ pathRoot(model.file_path) }}</span>
+                <span data-testid="dup-candidate-path" class="min-w-0 truncate lm-t-micro text-muted" :title="model.file_path">{{ shortPathDirectory(model.file_path) }}</span>
+              </div>
               <div
                 v-if="candidateMetaLine(model)"
                 data-testid="dup-candidate-meta"
@@ -772,7 +808,7 @@ onBeforeUnmount(() => {
         type="button"
         data-testid="dup-preview-cleanup"
         :disabled="cleanupSummary.markedCount === 0 || cleanupBusy"
-        class="inline-flex h-[34px] items-center rounded-lg bg-accent px-4 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+        class="inline-flex h-9 w-full items-center justify-center rounded-lg bg-coral px-4 text-xs font-semibold text-coral-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45 sm:w-auto"
         @click="openConfirm()"
       >
         {{ t('webui.duplicates.previewCleanup', { count: cleanupSummary.markedCount }) }}
@@ -838,7 +874,14 @@ onBeforeUnmount(() => {
               </div>
               <div class="min-w-0 flex-1">
                 <div data-testid="dup-confirm-item-name" class="truncate text-xs font-semibold text-ink">{{ item.fileName }}</div>
-                <div data-testid="dup-confirm-item-path" class="mt-0.5 truncate lm-t-micro text-muted" :title="item.path">{{ shortPathTail(item.path) }}</div>
+                <div class="mt-0.5 flex min-w-0 items-center gap-1.5">
+                  <span
+                    v-if="pathRoot(item.path)"
+                    data-testid="dup-confirm-item-root"
+                    class="inline-flex flex-none items-center rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono lm-t-micro font-semibold leading-none text-ink-soft"
+                  >{{ pathRoot(item.path) }}</span>
+                  <span data-testid="dup-confirm-item-path" class="min-w-0 truncate lm-t-micro text-muted" :title="item.path">{{ shortPathDirectory(item.path) }}</span>
+                </div>
               </div>
               <span data-testid="dup-confirm-item-size" class="lm-num-unit flex-none font-mono text-xs tabular-nums text-ink-soft">{{ item.sizeLabel }}</span>
             </li>
@@ -860,7 +903,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dup-confirm-accept"
               :disabled="cleanupBusy"
-              class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+              class="inline-flex h-9 items-center rounded-lg bg-coral px-4 lm-t-label font-semibold text-coral-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
               @click="onConfirmDelete()"
             >
               {{ cleanupBusy ? t('webui.duplicates.cleaningUp', {}) : cleanupSummary.markedCount === 1 ? t('webui.duplicates.confirmDeleteOne', {}) : t('webui.duplicates.confirmDelete', { count: cleanupSummary.markedCount }) }}

@@ -156,14 +156,14 @@ describe('DuplicatesWorkspace', () => {
     expect(candidate('/g2/other.safetensors').dataset.marked).toBe('true')
 
     expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('3 marked')
-    expect(q('[data-testid="dup-preview-cleanup"]').textContent).toContain('Preview cleanup (3)')
+    expect(q('[data-testid="dup-preview-cleanup"]').textContent).toContain('Review & delete (3)')
 
     expect(w.find('a').exists()).toBe(false)
     await w.get('[data-testid="dup-back"]').trigger('click')
     expect(w.emitted('close')).toHaveLength(1)
   })
 
-  it('1b. group header shows 8-char muted hash and candidate cards show short path tails only', async () => {
+  it('1b. group header shows 8-char muted hash and candidate cards show root plus short directory', async () => {
     api.fetchDuplicateGroups.mockResolvedValueOnce({
       groups: [
         {
@@ -186,10 +186,40 @@ describe('DuplicatesWorkspace', () => {
 
     const card = candidate('/models/Flux.1 D/style/a.safetensors')
     const pathEl = card.querySelector('[data-testid="dup-candidate-path"]')!
-    expect(pathEl.textContent?.trim()).toBe('…/Flux.1 D/style/a.safetensors')
+    expect(pathEl.textContent?.trim()).toBe('models/Flux.1 D/style')
     expect(pathEl.getAttribute('title')).toBe('/models/Flux.1 D/style/a.safetensors')
     expect(pathEl.className).not.toContain('font-mono')
+    expect(card.querySelector('[data-testid="dup-candidate-root"]')?.textContent?.trim()).toBe('/')
     expect(card.textContent).not.toContain('/models/Flux.1 D/style/a.safetensors')
+  })
+
+  it('1c. shows drive and network-share labels outside the truncated directory', async () => {
+    api.fetchDuplicateGroups.mockResolvedValueOnce({
+      groups: [
+        {
+          hash: 'h-windows',
+          models: [
+            model('Y:/Civitai_files/Sorted/loras/lili v2.safetensors', 1024),
+            model('Z:/Archive/Deep/Sorted/loras/lili v2-8f50.safetensors', 1024),
+            model('//nas/share/backups/loras/lili v2-copy.safetensors', 1024),
+          ],
+        },
+      ],
+      count: 1,
+    })
+    await mountWorkspace()
+
+    const drive = candidate('Y:/Civitai_files/Sorted/loras/lili v2.safetensors')
+    expect(drive.querySelector('[data-testid="dup-candidate-root"]')?.textContent?.trim()).toBe('Y:')
+    expect(drive.querySelector('[data-testid="dup-candidate-path"]')?.textContent?.trim()).toBe('Civitai_files/Sorted/loras')
+
+    const otherDrive = candidate('Z:/Archive/Deep/Sorted/loras/lili v2-8f50.safetensors')
+    expect(otherDrive.querySelector('[data-testid="dup-candidate-root"]')?.textContent?.trim()).toBe('Z:')
+    expect(otherDrive.querySelector('[data-testid="dup-candidate-path"]')?.textContent?.trim()).toBe('…/Deep/Sorted/loras')
+
+    const share = candidate('//nas/share/backups/loras/lili v2-copy.safetensors')
+    expect(share.querySelector('[data-testid="dup-candidate-root"]')?.textContent?.trim()).toBe('//nas/share')
+    expect(share.querySelector('[data-testid="dup-candidate-path"]')?.textContent?.trim()).toBe('backups/loras')
   })
 
   it('2. strategy change to shortest_path updates keep selection and marked paths', async () => {
@@ -523,7 +553,7 @@ describe('DuplicatesWorkspace', () => {
     expect(q<HTMLButtonElement>('[data-testid="dup-confirm-accept"]').disabled).toBe(false)
   })
 
-  it('7b. Confirm button unifies busy label to Cleaning up… and keeps cobalt accent CTA', async () => {
+  it('7b. Confirm button unifies busy label to Deleting… and uses the destructive CTA', async () => {
     const w = await mountWorkspace()
     let resolveDelete!: (value: unknown) => void
     api.bulkDeleteModelsByPath.mockReturnValueOnce(
@@ -535,13 +565,13 @@ describe('DuplicatesWorkspace', () => {
     await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
     await settle()
     const accept = q<HTMLButtonElement>('[data-testid="dup-confirm-accept"]')
-    expect(accept.textContent?.trim()).toBe('Clean up 3 files')
-    expect(accept.className).toContain('bg-accent')
-    expect(accept.className).toContain('text-accent-ink')
+    expect(accept.textContent?.trim()).toBe('Delete 3 files')
+    expect(accept.className).toContain('bg-coral')
+    expect(accept.className).toContain('text-coral-ink')
 
     accept.click()
     await settle()
-    expect(accept.textContent?.trim()).toBe('Cleaning up…')
+    expect(accept.textContent?.trim()).toBe('Deleting…')
     expect(accept.textContent).not.toContain('staged delete')
     expect(accept.disabled).toBe(true)
 
@@ -595,8 +625,8 @@ describe('DuplicatesWorkspace', () => {
     expect(q('[data-testid="dup-marked-summary"]').textContent?.trim()).toBe('3 marked · 500 B')
     expect(q('[data-testid="dup-marked-summary"]').className).toContain('font-mono')
     expect(document.body.querySelector('[data-testid="dup-marked-count-badge"]')).toBeNull()
-    expect(q<HTMLButtonElement>('[data-testid="dup-preview-cleanup"]').className).toContain('bg-accent')
-    expect(q<HTMLButtonElement>('[data-testid="dup-preview-cleanup"]').className).toContain('text-accent-ink')
+    expect(q<HTMLButtonElement>('[data-testid="dup-preview-cleanup"]').className).toContain('bg-coral')
+    expect(q<HTMLButtonElement>('[data-testid="dup-preview-cleanup"]').className).toContain('text-coral-ink')
 
     // Clicking another card switches the single kept indicator.
     await w.get('[data-testid="dup-candidate"][data-file-path="/g1/copy_b.safetensors"]').trigger('click')
@@ -610,7 +640,7 @@ describe('DuplicatesWorkspace', () => {
     expect(w.findAll('[data-testid="dup-keep-badge"]')).toHaveLength(2)
   })
 
-  it('9. Confirm dialog renders concise subtitle, manifest rows, cobalt CTA and footer with only Cancel + Clean up', async () => {
+  it('9. Confirm dialog renders concise subtitle, manifest rows, destructive CTA and footer with only Cancel + Delete', async () => {
     const w = await mountWorkspace()
 
     groupAction('dup-ignore-group', 'h2').click()
@@ -636,9 +666,9 @@ describe('DuplicatesWorkspace', () => {
     expect(document.body.querySelector('[data-testid="dup-confirm-footer-note"]')).toBeNull()
     expect(q('[data-testid="dup-confirm-dialog"]').textContent).not.toContain('Library refreshes after cleanup')
     const accept = q<HTMLButtonElement>('[data-testid="dup-confirm-accept"]')
-    expect(accept.className).toContain('bg-accent')
-    expect(accept.className).toContain('text-accent-ink')
-    expect(accept.textContent?.trim()).toBe('Clean up 2 files')
+    expect(accept.className).toContain('bg-coral')
+    expect(accept.className).toContain('text-coral-ink')
+    expect(accept.textContent?.trim()).toBe('Delete 2 files')
     const footerButtons = accept.parentElement!.querySelectorAll('button')
     expect(footerButtons).toHaveLength(2)
     expect(footerButtons[0]!.getAttribute('data-testid')).toBe('dup-confirm-cancel')
