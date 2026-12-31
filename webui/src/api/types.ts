@@ -116,6 +116,14 @@ export interface SettingsResponse {
   messages?: unknown[]
 }
 
+export interface LlmProviderProfile {
+  id: string
+  name: string
+  api_base: string
+  model_list_url?: string
+  model_list_auth?: boolean
+}
+
 export interface AppSettings {
   language?: string
   dismissed_banners?: string[]
@@ -140,6 +148,7 @@ export interface AppSettings {
   llm_model?: string
   llm_api_base?: string
   llm_api_key_set?: boolean
+  llm_provider_profiles?: LlmProviderProfile[]
   civitai_api_key_set?: boolean
   huggingface_api_key_set?: boolean
   settings_file?: string

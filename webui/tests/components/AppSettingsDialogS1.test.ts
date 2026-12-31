@@ -449,16 +449,129 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     expect(patch).toMatchObject({ llm_provider: 'ollama', llm_api_base: 'http://localhost:11434/v1', llm_model: 'llama3.2' })
   })
 
-  it('offers TrustedRouter next to OpenRouter and loads its models', async () => {
-    await mountDialog({ llm_provider: 'openai', llm_api_base: 'https://api.openai.com/v1' })
+  it('offers saved provider profiles in the provider list and loads their models', async () => {
+    await mountDialog({
+      llm_provider: 'openai',
+      llm_api_base: 'https://api.openai.com/v1',
+      llm_provider_profiles: [
+        {
+          id: 'trustedrouter',
+          name: 'TrustedRouter',
+          api_base: 'https://api.trustedrouter.com/v1',
+          model_list_url: 'https://api.trustedrouter.com/v1/models?output_modalities=text',
+          model_list_auth: false,
+        },
+      ],
+    })
     const prov = q<HTMLSelectElement>('settings-field-llm_provider')
     const ids = [...prov.options].map((o) => o.value)
-    expect(ids[ids.indexOf('openrouter') + 1]).toBe('trustedrouter')
-    prov.value = 'trustedrouter'
+    expect(ids[ids.indexOf('opencode-go') + 1]).toBe('profile:trustedrouter')
+    expect(ids[ids.length - 1]).toBe('custom')
+    prov.value = 'profile:trustedrouter'
     prov.dispatchEvent(new Event('change', { bubbles: true }))
     await flushPromises()
     expect(q<HTMLInputElement>('settings-field-llm_api_base').value).toBe('https://api.trustedrouter.com/v1')
-    expect(fetchLlmModels).toHaveBeenCalledWith('trustedrouter', 'https://api.trustedrouter.com/v1')
+    expect(fetchLlmModels).toHaveBeenCalledWith('profile:trustedrouter', 'https://api.trustedrouter.com/v1')
+  })
+
+  it('adds, edits and deletes saved provider profiles', async () => {
+    const { ui } = await mountDialog({ llm_provider: 'openai', llm_provider_profiles: [] })
+    expect(exists('settings-card-llm-profiles')).toBe(true)
+    expect(exists('settings-llm-profile-row-my-gateway')).toBe(false)
+
+    q('settings-llm-profile-add').click()
+    await flushPromises()
+    const name = q<HTMLInputElement>('settings-llm-profile-name')
+    name.value = 'My Gateway'
+    name.dispatchEvent(new Event('input', { bubbles: true }))
+    const base = q<HTMLInputElement>('settings-llm-profile-api-base')
+    base.value = 'https://api.gateway.example/v1/'
+    base.dispatchEvent(new Event('input', { bubbles: true }))
+    const listUrl = q<HTMLInputElement>('settings-llm-profile-model-list-url')
+    listUrl.value = 'https://api.gateway.example/v1/models'
+    listUrl.dispatchEvent(new Event('input', { bubbles: true }))
+    q<HTMLInputElement>('settings-llm-profile-model-list-auth').click()
+    await flushPromises()
+    q('settings-llm-profile-save').click()
+    await flushPromises()
+
+    expect(saveAppSettings).toHaveBeenLastCalledWith({
+      llm_provider_profiles: [
+        {
+          id: 'my-gateway',
+          name: 'My Gateway',
+          api_base: 'https://api.gateway.example/v1',
+          model_list_url: 'https://api.gateway.example/v1/models',
+          model_list_auth: true,
+        },
+      ],
+    })
+    expect(ui.settings.llm_provider_profiles).toEqual([
+      {
+        id: 'my-gateway',
+        name: 'My Gateway',
+        api_base: 'https://api.gateway.example/v1',
+        model_list_url: 'https://api.gateway.example/v1/models',
+        model_list_auth: true,
+      },
+    ])
+    expect(exists('settings-llm-profile-row-my-gateway')).toBe(true)
+    expect([...q<HTMLSelectElement>('settings-field-llm_provider').options].map((o) => o.value)).toContain('profile:my-gateway')
+
+    q('settings-llm-profile-edit-my-gateway').click()
+    await flushPromises()
+    const editName = q<HTMLInputElement>('settings-llm-profile-name')
+    expect(editName.value).toBe('My Gateway')
+    editName.value = 'Gateway Two'
+    editName.dispatchEvent(new Event('input', { bubbles: true }))
+    q('settings-llm-profile-save').click()
+    await flushPromises()
+    expect(ui.settings.llm_provider_profiles).toHaveLength(1)
+    expect((ui.settings.llm_provider_profiles as Array<{ name: string }>)[0].name).toBe('Gateway Two')
+    expect(exists('settings-llm-profile-row-my-gateway')).toBe(true)
+
+    q('settings-llm-profile-delete-my-gateway').click()
+    await flushPromises()
+    expect(saveAppSettings).toHaveBeenLastCalledWith({ llm_provider_profiles: [] })
+    expect(ui.settings.llm_provider_profiles).toEqual([])
+    expect(exists('settings-llm-profile-row-my-gateway')).toBe(false)
+  })
+
+  it('rejects an invalid provider profile without saving', async () => {
+    await mountDialog({ llm_provider_profiles: [] })
+    q('settings-llm-profile-add').click()
+    await flushPromises()
+    const name = q<HTMLInputElement>('settings-llm-profile-name')
+    name.value = 'Gateway'
+    name.dispatchEvent(new Event('input', { bubbles: true }))
+    const base = q<HTMLInputElement>('settings-llm-profile-api-base')
+    base.value = 'not-a-url'
+    base.dispatchEvent(new Event('input', { bubbles: true }))
+    q('settings-llm-profile-save').click()
+    await flushPromises()
+    expect(exists('settings-llm-profile-error')).toBe(true)
+    expect(saveAppSettings).not.toHaveBeenCalled()
+  })
+
+  it('deleting the selected profile falls back to Custom', async () => {
+    const { ui } = await mountDialog({
+      llm_provider: 'profile:trustedrouter',
+      llm_api_base: 'https://api.trustedrouter.com/v1',
+      llm_provider_profiles: [
+        {
+          id: 'trustedrouter',
+          name: 'TrustedRouter',
+          api_base: 'https://api.trustedrouter.com/v1',
+          model_list_url: '',
+          model_list_auth: false,
+        },
+      ],
+    })
+    q('settings-llm-profile-delete-trustedrouter').click()
+    await flushPromises()
+    expect(saveAppSettings).toHaveBeenLastCalledWith({ llm_provider_profiles: [], llm_provider: 'custom' })
+    expect(ui.settings.llm_provider).toBe('custom')
+    expect(q<HTMLSelectElement>('settings-field-llm_provider').value).toBe('custom')
   })
 
   it('traps Tab focus inside dialog including secondary discard dialog', async () => {

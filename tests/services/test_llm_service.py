@@ -24,6 +24,7 @@ class MockSettings:
             "llm_api_key": "",
             "llm_api_base": "",
             "llm_model": "",
+            "llm_provider_profiles": [],
         }
         self._data.update(kwargs)
 
@@ -826,35 +827,42 @@ class TestModelCatalog:
         assert all(r == {"openai": ["gpt-4o"]} for r in results)
 
     @pytest.mark.asyncio
-    async def test_trustedrouter_models_come_from_live_list(self):
-        """The public list is fetched once, without credentials."""
+    async def test_profile_model_list_is_fetched_and_cached(self):
+        """A profile's public model list is fetched once, without credentials."""
         response = MockResponse(
             200,
             json_data={
                 "data": [
                     {"id": "anthropic/claude-sonnet-5.5"},
                     {"id": "deepseek/deepseek-v4-flash"},
+                    {"id": "deepseek/deepseek-v4-flash"},
                     {"name": "row without id"},
-                    {
-                        "id": "google/gemini-3.1-flash-image",
-                        "trustedrouter": {"supports_chat": False},
-                    },
+                    {"id": 7},
                 ]
             },
         )
         session = MockGetSession(response)
+        url = "https://gateway.example/v1/models?output_modalities=text"
 
         with mock.patch("aiohttp.ClientSession", return_value=session) as client:
-            models = await llm_module.get_provider_model_ids("trustedrouter")
-            again = await llm_module.get_provider_model_ids("trustedrouter")
+            models = await llm_module.fetch_profile_model_list(url)
+            again = await llm_module.fetch_profile_model_list(url)
 
         assert models == ["anthropic/claude-sonnet-5.5", "deepseek/deepseek-v4-flash"]
         assert again == models
         assert client.call_count == 1
-        assert session.last_url == (
-            "https://api.trustedrouter.com/v1/models?output_modalities=text"
-        )
+        assert session.last_url == url
         assert session.last_headers == {"Accept-Encoding": "gzip, deflate"}
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "url",
+        ["", "ftp://gateway.example/models", "not-a-url", "javascript:alert(1)"],
+    )
+    async def test_profile_model_list_ignores_non_http_urls(self, url):
+        with mock.patch("aiohttp.ClientSession") as client:
+            assert await llm_module.fetch_profile_model_list(url) == []
+        assert client.call_count == 0
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -867,85 +875,256 @@ class TestModelCatalog:
             CorruptJsonResponse(200),
         ],
     )
-    async def test_trustedrouter_models_fall_back_to_catalog(self, response):
-        """When the live list fails, the model catalog is used instead."""
-        llm_module._catalog_cache = {"trustedrouter": ["catalog/model"]}
-
+    async def test_profile_model_list_returns_empty_on_bad_response(self, response):
+        url = "https://gateway.example/v1/models"
         with mock.patch(
             "aiohttp.ClientSession", return_value=MockGetSession(response)
         ):
-            models = await llm_module.get_provider_model_ids("trustedrouter")
+            models = await llm_module.fetch_profile_model_list(url)
 
-        assert models == ["catalog/model"]
+        assert models == []
         assert llm_module._live_models_cache == {}
 
     @pytest.mark.asyncio
-    async def test_failed_live_list_is_retried_only_after_cooldown(self):
-        """A failed live fetch is negatively cached, like the catalog."""
-        llm_module._catalog_cache = {"trustedrouter": ["catalog/model"]}
+    async def test_failed_public_live_list_is_retried_only_after_cooldown(self):
+        """A failed public live fetch is negatively cached, like the catalog."""
+        url = "https://gateway.example/v1/models"
         bad = MockGetSession(MockResponse(503))
         with mock.patch("aiohttp.ClientSession", return_value=bad) as client:
-            await llm_module.get_provider_model_ids("trustedrouter")
-            await llm_module.get_provider_model_ids("trustedrouter")
+            await llm_module.fetch_profile_model_list(url)
+            await llm_module.fetch_profile_model_list(url)
         assert client.call_count == 1
 
-        llm_module._live_models_last_failure["trustedrouter"] -= (
+        llm_module._live_models_last_failure[url] -= (
             llm_module._CATALOG_FAILURE_COOLDOWN + 1
         )
         good = MockGetSession(
             MockResponse(200, json_data={"data": [{"id": "live/model"}]})
         )
         with mock.patch("aiohttp.ClientSession", return_value=good):
-            models = await llm_module.get_provider_model_ids("trustedrouter")
+            models = await llm_module.fetch_profile_model_list(url)
         assert models == ["live/model"]
+
+    @pytest.mark.asyncio
+    async def test_keyed_profile_model_list_sends_key_and_is_not_negatively_cached(self):
+        url = "https://gateway.example/v1/models"
+        bad = MockGetSession(MockResponse(401))
+        with mock.patch("aiohttp.ClientSession", return_value=bad):
+            assert await llm_module.fetch_profile_model_list(url, api_key="wrong") == []
+        assert bad.last_headers["Authorization"] == "Bearer wrong"
+        assert llm_module._live_models_last_failure == {}
+
+        good = MockGetSession(
+            MockResponse(200, json_data={"data": [{"id": "live/model"}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=good):
+            models = await llm_module.fetch_profile_model_list(url, api_key="right")
+        assert models == ["live/model"]
+        assert good.last_headers["Authorization"] == "Bearer right"
 
     @pytest.mark.asyncio
     async def test_concurrent_live_list_fetches_are_deduplicated(self):
         """Concurrent callers share a single in-flight live fetch."""
+        url = "https://gateway.example/v1/models"
         session = MockGetSession(
             SlowResponse(200, json_data={"data": [{"id": "live/model"}]})
         )
         with mock.patch("aiohttp.ClientSession", return_value=session) as client:
             results = await asyncio.gather(
-                *(llm_module.get_provider_model_ids("trustedrouter") for _ in range(3))
+                *(llm_module.fetch_profile_model_list(url) for _ in range(3))
             )
         assert client.call_count == 1
         assert results == [["live/model"]] * 3
 
 
-class TestTrustedRouterRequest:
-    """Tests for the TrustedRouter preset."""
+TRUSTEDROUTER_PROFILE = {
+    "id": "trustedrouter",
+    "name": "TrustedRouter",
+    "api_base": "https://api.trustedrouter.com/v1/",
+    "model_list_url": "https://api.trustedrouter.com/v1/models?output_modalities=text",
+    "model_list_auth": False,
+}
+
+
+class TestProviderProfiles:
+    """Tests for the user-defined provider profile mechanism."""
 
     @staticmethod
-    async def _call(provider):
-        service = LLMService(
-            MockSettings(
-                llm_provider=provider,
-                llm_api_key="sk-test-key",
-                llm_model="deepseek/deepseek-v4-flash",
-            )
-        )
+    def _service(**overrides):
+        values = {
+            "llm_provider": "profile:trustedrouter",
+            "llm_api_key": "sk-test-key",
+            "llm_api_base": "",
+            "llm_model": "deepseek/deepseek-v4-flash",
+            "llm_provider_profiles": [dict(TRUSTEDROUTER_PROFILE)],
+        }
+        values.update(overrides)
+        return LLMService(MockSettings(**values))
+
+    @pytest.mark.asyncio
+    async def test_profile_request_uses_profile_base_url(self):
+        service = self._service()
         session = MockSession(
             MockResponse(200, json_data={"choices": [{"message": {"content": "ok"}}]})
         )
         with mock.patch("aiohttp.ClientSession", return_value=session):
             await service.chat_completion(messages=[{"role": "user", "content": "hi"}])
-        return session
-
-    @pytest.mark.asyncio
-    async def test_uses_preset_url_and_app_title(self):
-        session = await self._call("trustedrouter")
 
         assert session.last_url == "https://api.trustedrouter.com/v1/chat/completions"
         assert session.last_headers == {
             "Content-Type": "application/json",
-            "X-Title": "ComfyUI LoRA Manager",
             "Authorization": "Bearer sk-test-key",
         }
 
     @pytest.mark.asyncio
-    async def test_other_providers_get_no_app_title(self):
-        session = await self._call("openrouter")
+    async def test_profile_without_key_sends_no_authorization(self):
+        service = self._service(llm_api_key="")
+        assert service.is_configured() is True
+        session = MockSession(
+            MockResponse(200, json_data={"choices": [{"message": {"content": "ok"}}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=session):
+            await service.chat_completion(messages=[{"role": "user", "content": "hi"}])
 
+        assert "Authorization" not in session.last_headers
+
+    def test_profile_is_configured_from_profile_base_url(self):
+        service = self._service()
+        assert service.is_configured() is True
+        assert service._resolve_api_base("profile:trustedrouter", "") == (
+            "https://api.trustedrouter.com/v1"
+        )
+
+    def test_missing_profile_is_not_configured(self):
+        service = self._service(llm_provider="profile:gone", llm_provider_profiles=[])
+        assert service.is_configured() is False
+        with pytest.raises(LLMNotConfiguredError):
+            service._ensure_configured()
+
+    def test_explicit_api_base_overrides_profile_base_url(self):
+        service = self._service(llm_api_base="https://proxy.example/v1/")
+        api_base = service._get_config()["api_base"]
+        assert service._resolve_api_base("profile:trustedrouter", api_base) == (
+            "https://proxy.example/v1"
+        )
+
+    @pytest.mark.asyncio
+    async def test_builtin_provider_still_uses_preset_default(self):
+        service = self._service(llm_provider="openrouter")
+        session = MockSession(
+            MockResponse(200, json_data={"choices": [{"message": {"content": "ok"}}]})
+        )
+        with mock.patch("aiohttp.ClientSession", return_value=session):
+            await service.chat_completion(messages=[{"role": "user", "content": "hi"}])
         assert session.last_url == "https://openrouter.ai/api/v1/chat/completions"
         assert "X-Title" not in session.last_headers
+
+    def test_provider_presets_merge_profiles_without_builtin_trustedrouter(self):
+        assert "trustedrouter" not in llm_module.PROVIDER_PRESETS
+        presets = llm_module.get_provider_presets(
+            MockSettings(llm_provider_profiles=[dict(TRUSTEDROUTER_PROFILE)])
+        )
+        assert "trustedrouter" not in presets
+        assert "profile:trustedrouter" in presets
+        entry = presets["profile:trustedrouter"]
+        assert entry["name"] == "TrustedRouter"
+        assert entry["api_base"] == "https://api.trustedrouter.com/v1"
+        assert entry["requires_key"] is False
+        assert entry["model_list_url"] == TRUSTEDROUTER_PROFILE["model_list_url"]
+        assert presets["openai"]["requires_key"] is True
+
+
+class TestProviderProfileNormalization:
+    """Tests for normalize_llm_provider_profiles and the legacy migration."""
+
+    def test_non_list_and_invalid_entries_are_dropped(self):
+        assert llm_module.normalize_llm_provider_profiles(None) == []
+        assert llm_module.normalize_llm_provider_profiles({"name": "x"}) == []
+        profiles = llm_module.normalize_llm_provider_profiles(
+            [
+                "not a dict",
+                {"name": "", "api_base": "https://a.example/v1"},
+                {"name": "No base"},
+                {"name": "Bad base", "api_base": "ftp://a.example/v1"},
+                {"name": "No host", "api_base": "https:///v1"},
+            ]
+        )
+        assert profiles == []
+
+    def test_ids_and_fields_are_normalized(self):
+        profiles = llm_module.normalize_llm_provider_profiles(
+            [
+                {
+                    "name": "My Gateway!",
+                    "api_base": "https://api.gateway.example/v1/",
+                    "model_list_url": "https://api.gateway.example/v1/models",
+                    "model_list_auth": 1,
+                    "unexpected": "ignored",
+                },
+                {
+                    "name": "Another Gateway",
+                    "api_base": "https://api.gateway.example/v1/",
+                    "model_list_url": "javascript:alert(1)",
+                },
+                {
+                    "id": "bad id!",
+                    "name": "Third",
+                    "api_base": "http://localhost:9000/v1",
+                },
+                {
+                    "id": "my-gateway",
+                    "name": "Duplicate",
+                    "api_base": "https://dup.example/v1",
+                },
+            ]
+        )
+        assert [p["id"] for p in profiles] == [
+            "my-gateway",
+            "another-gateway",
+            "third",
+            "my-gateway-2",
+        ]
+        assert profiles[0] == {
+            "id": "my-gateway",
+            "name": "My Gateway!",
+            "api_base": "https://api.gateway.example/v1",
+            "model_list_url": "https://api.gateway.example/v1/models",
+            "model_list_auth": True,
+        }
+        assert profiles[1]["model_list_url"] == ""
+        assert profiles[1]["model_list_auth"] is False
+
+    def test_legacy_trustedrouter_setting_migrates_to_profile(self):
+        settings = {"llm_provider": "trustedrouter"}
+        assert llm_module.migrate_legacy_llm_provider_settings(settings) is True
+        assert settings["llm_provider"] == "profile:trustedrouter"
+        assert settings["llm_api_base"] == "https://api.trustedrouter.com/v1"
+        assert settings["llm_provider_profiles"] == [
+            {
+                "id": "trustedrouter",
+                "name": "TrustedRouter",
+                "api_base": "https://api.trustedrouter.com/v1",
+                "model_list_url": "https://api.trustedrouter.com/v1/models?output_modalities=text",
+                "model_list_auth": False,
+            }
+        ]
+        # Idempotent: nothing left to change on the second run.
+        assert llm_module.migrate_legacy_llm_provider_settings(settings) is False
+
+    def test_legacy_migration_keeps_saved_base_and_existing_profile(self):
+        existing = {
+            "id": "trustedrouter",
+            "name": "My TrustedRouter",
+            "api_base": "https://api.trustedrouter.com/v1",
+            "model_list_url": "",
+            "model_list_auth": False,
+        }
+        settings = {
+            "llm_provider": "trustedrouter",
+            "llm_api_base": "https://custom.example/v1",
+            "llm_provider_profiles": [dict(existing)],
+        }
+        assert llm_module.migrate_legacy_llm_provider_settings(settings) is True
+        assert settings["llm_provider"] == "profile:trustedrouter"
+        assert settings["llm_api_base"] == "https://custom.example/v1"
+        assert settings["llm_provider_profiles"] == [existing]

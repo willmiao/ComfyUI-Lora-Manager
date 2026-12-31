@@ -1055,7 +1055,6 @@
                 "deepseek": "DeepSeek",
                 "groq": "Groq",
                 "openrouter": "OpenRouter",
-                "trustedrouter": "TrustedRouter",
                 "google": "Gemini",
                 "opencode-go": "OpenCode Go",
                 "custom": "Personalizado (compatible con OpenAI)"
@@ -1071,7 +1070,25 @@
             "apiKeySet": "Configurar",
             "model": "Modelo",
             "modelHelp": "El nombre del modelo a usar (p.ej. deepseek-v4-flash, gemini-2.5-flash, gemma4:12b). Consulte a su proveedor para ver los modelos disponibles.",
-            "modelPlaceholder": "Seleccionar un modelo..."
+            "modelPlaceholder": "Seleccionar un modelo...",
+            "profiles": {
+                "title": "[TODO: Translate] Custom provider presets",
+                "help": "[TODO: Translate] Save any OpenAI-compatible endpoint as a named provider preset. Saved presets appear in the Provider list and keep their own base URL and optional model list.",
+                "empty": "[TODO: Translate] No custom provider presets yet.",
+                "add": "[TODO: Translate] Add preset",
+                "edit": "[TODO: Translate] Edit",
+                "save": "[TODO: Translate] Save preset",
+                "name": "[TODO: Translate] Name",
+                "namePlaceholder": "[TODO: Translate] My gateway",
+                "apiBase": "[TODO: Translate] Base URL",
+                "apiBasePlaceholder": "[TODO: Translate] https://api.example.com/v1",
+                "modelListUrl": "[TODO: Translate] Model list URL (optional)",
+                "modelListUrlPlaceholder": "[TODO: Translate] https://api.example.com/v1/models",
+                "modelListUrlHelp": "[TODO: Translate] OpenAI-style /models endpoint used to suggest model names. Leave empty to type model names yourself.",
+                "modelListAuth": "[TODO: Translate] Send API key when loading the model list",
+                "invalid": "[TODO: Translate] Enter a name and a valid http(s) base URL.",
+                "invalidModelListUrl": "[TODO: Translate] The model list URL must start with http:// or https://."
+            }
         }
     },
     "loras": {

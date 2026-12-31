@@ -47,7 +47,8 @@ export function isLlmConfiguredSettings(settings: AppSettings | Record<string, u
   if (typeof settings.llm_configured === 'boolean') return settings.llm_configured
   const provider = String(settings.llm_provider || '').trim().toLowerCase()
   const hasModel = Boolean(settings.llm_model)
-  const hasKey = Boolean(settings.llm_api_key_set) || provider === 'ollama' || provider === 'custom'
+  const keyOptional = provider === 'ollama' || provider === 'custom' || provider.startsWith('profile:')
+  const hasKey = Boolean(settings.llm_api_key_set) || keyOptional
   const hasBase = Boolean(settings.llm_api_base) || provider !== 'custom'
   return hasModel && hasKey && hasBase
 }

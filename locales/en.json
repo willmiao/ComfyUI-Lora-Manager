@@ -1055,7 +1055,6 @@
         "deepseek": "DeepSeek",
         "groq": "Groq",
         "openrouter": "OpenRouter",
-        "trustedrouter": "TrustedRouter",
         "google": "Gemini",
         "opencode-go": "OpenCode Go",
         "custom": "Custom (OpenAI-compatible)"
@@ -1071,7 +1070,25 @@
       "apiKeySet": "Set up",
       "model": "Model",
       "modelHelp": "The model to use. Select from the dropdown (fetched from your provider) or type a custom model name.",
-      "modelPlaceholder": "Select a model..."
+      "modelPlaceholder": "Select a model...",
+      "profiles": {
+        "title": "Custom provider presets",
+        "help": "Save any OpenAI-compatible endpoint as a named provider preset. Saved presets appear in the Provider list and keep their own base URL and optional model list.",
+        "empty": "No custom provider presets yet.",
+        "add": "Add preset",
+        "edit": "Edit",
+        "save": "Save preset",
+        "name": "Name",
+        "namePlaceholder": "My gateway",
+        "apiBase": "Base URL",
+        "apiBasePlaceholder": "https://api.example.com/v1",
+        "modelListUrl": "Model list URL (optional)",
+        "modelListUrlPlaceholder": "https://api.example.com/v1/models",
+        "modelListUrlHelp": "OpenAI-style /models endpoint used to suggest model names. Leave empty to type model names yourself.",
+        "modelListAuth": "Send API key when loading the model list",
+        "invalid": "Enter a name and a valid http(s) base URL.",
+        "invalidModelListUrl": "The model list URL must start with http:// or https://."
+      }
     }
   },
   "loras": {

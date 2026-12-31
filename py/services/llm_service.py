@@ -9,10 +9,13 @@ vLLM, LM Studio, etc.).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
+import re
 import time
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -189,17 +192,18 @@ async def fetch_ollama_models(api_base: str) -> List[str]:
     ]
 
 
-# Providers with a public model list that is more complete than their entry in
-# the model catalog.  Fetched only when the provider is selected.
-_LIVE_MODEL_LIST_URLS: Dict[str, str] = {
-    "trustedrouter": "https://api.trustedrouter.com/v1/models?output_modalities=text",
-}
+# User-defined provider profiles may point at an OpenAI-style ``/models``
+# endpoint.  The resulting list is only used to suggest model names while the
+# user configures a profile; typing any model name stays possible.
 
-# In-memory cache of live model lists, keyed by provider id.
+# In-memory cache of live model lists, keyed by URL (and a digest of the API
+# key when the list needs one).
 _live_models_cache: Dict[str, List[str]] = {}
 
-# Monotonic timestamp of the last failed live fetch per provider.  Like the
-# catalog, failures are negatively cached for ``_CATALOG_FAILURE_COOLDOWN``.
+# Monotonic timestamp of the last failed live fetch.  Like the catalog,
+# failures for public lists are negatively cached for
+# ``_CATALOG_FAILURE_COOLDOWN``.  Keyed lists are not negatively cached: a
+# failure may just mean the saved key is wrong or missing.
 _live_models_last_failure: Dict[str, float] = {}
 
 # Serializes live-list fetches so concurrent callers don't duplicate requests.
@@ -209,85 +213,89 @@ _live_models_lock = asyncio.Lock()
 _LIVE_MODELS_TIMEOUT = aiohttp.ClientTimeout(total=8)
 
 
-def _supports_chat(entry: Dict[str, Any]) -> bool:
-    """Return ``False`` only when the entry is marked as not usable for chat."""
-    details = entry.get("trustedrouter")
-    return not (isinstance(details, dict) and details.get("supports_chat") is False)
+def _live_list_cache_key(url: str, api_key: str) -> str:
+    if not api_key:
+        return url
+    digest = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16]
+    return f"{url}#key={digest}"
 
 
-async def _load_live_model_ids(provider_id: str) -> List[str]:
-    """Return a provider's live model list, or ``[]`` when it is unavailable.
+async def fetch_profile_model_list(url: str, api_key: str = "") -> List[str]:
+    """Fetch a profile's OpenAI-style model list; return ``[]`` on failure.
 
-    Successful lists are cached for the process lifetime.  Failures are
-    negatively cached and concurrent callers share a single request, as in
-    :func:`_load_model_catalog`.
+    The URL comes from the user's provider profile.  The API key is sent only
+    when *api_key* is non-empty (profiles opt in to that separately).
+    Successful lists are cached for the process lifetime and concurrent
+    callers share one request.  Failures for public lists enter the same
+    negative-cache cooldown as the catalog; a keyed failure is never cached so
+    the next key is tried right away.
     """
-    if provider_id in _live_models_cache:
-        return _live_models_cache[provider_id]
+
+    if not url or not _is_http_url(url):
+        return []
+
+    cache_key = _live_list_cache_key(url, api_key)
+    if cache_key in _live_models_cache:
+        return list(_live_models_cache[cache_key])
 
     async with _live_models_lock:
-        if provider_id in _live_models_cache:
-            return _live_models_cache[provider_id]
-        last_failure = _live_models_last_failure.get(provider_id)
-        if (
-            last_failure is not None
-            and time.monotonic() - last_failure < _CATALOG_FAILURE_COOLDOWN
-        ):
-            return []
+        if cache_key in _live_models_cache:
+            return list(_live_models_cache[cache_key])
+        if not api_key:
+            last_failure = _live_models_last_failure.get(cache_key)
+            if (
+                last_failure is not None
+                and time.monotonic() - last_failure < _CATALOG_FAILURE_COOLDOWN
+            ):
+                return []
 
-        models = await _fetch_live_model_ids(provider_id)
+        models = await _fetch_profile_model_list(url, api_key)
         if models:
-            _live_models_cache[provider_id] = models
-        else:
-            _live_models_last_failure[provider_id] = time.monotonic()
+            _live_models_cache[cache_key] = models
+        elif not api_key:
+            _live_models_last_failure[cache_key] = time.monotonic()
         return models
 
 
-async def _fetch_live_model_ids(provider_id: str) -> List[str]:
-    """Fetch a provider's public model list; return ``[]`` on failure.
-
-    The list needs no authentication, so the user's API key is not sent.
-    """
+async def _fetch_profile_model_list(url: str, api_key: str) -> List[str]:
+    headers = dict(_NO_BROTLI_HEADERS)
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     try:
         async with aiohttp.ClientSession(timeout=_LIVE_MODELS_TIMEOUT) as session:
-            async with session.get(
-                _LIVE_MODEL_LIST_URLS[provider_id], headers=_NO_BROTLI_HEADERS
-            ) as resp:
+            async with session.get(url, headers=headers) as resp:
                 if resp.status != 200:
-                    logger.warning(
-                        "Model list for %s returned HTTP %s", provider_id, resp.status
-                    )
+                    logger.warning("Model list for profile returned HTTP %s", resp.status)
                     return []
                 data = await resp.json()
     except (aiohttp.ClientError, asyncio.TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-        logger.warning("Failed to fetch model list for %s: %s", provider_id, exc)
+        logger.warning("Failed to fetch profile model list: %s", exc)
         return []
 
     raw = data.get("data") if isinstance(data, dict) else None
     if not isinstance(raw, list):
-        logger.warning("Model list for %s has an unexpected format", provider_id)
+        logger.warning("Profile model list has an unexpected format")
         return []
 
-    return [
-        entry["id"] for entry in raw
-        if isinstance(entry, dict)
-        and isinstance(entry.get("id"), str)
-        and _supports_chat(entry)
-    ]
+    models: List[str] = []
+    seen: set[str] = set()
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        model_id = entry.get("id")
+        if isinstance(model_id, str) and model_id and model_id not in seen:
+            seen.add(model_id)
+            models.append(model_id)
+    return models
 
 
 async def get_provider_model_ids(provider_id: str) -> List[str]:
-    """Return the list of known model IDs for *provider_id*.
+    """Return the catalog model IDs for the built-in *provider_id*.
 
-    Providers in :data:`_LIVE_MODEL_LIST_URLS` are asked directly, with the
-    catalog as fallback; all others come from the catalog.  The catalog is
-    loaded on first call and cached thereafter.  If the provider is not found
-    an empty list is returned (never raises).
+    The catalog is loaded on first call and cached thereafter.  If the
+    provider is not found an empty list is returned (never raises).
     """
-    if provider_id in _LIVE_MODEL_LIST_URLS:
-        models = await _load_live_model_ids(provider_id)
-        if models:
-            return models
+
     catalog = await _load_model_catalog()
     return catalog.get(provider_id, [])
 
@@ -338,12 +346,6 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         "api_base": "https://openrouter.ai/api/v1",
         "requires_key": True,
     },
-    "trustedrouter": {
-        "name": "TrustedRouter",
-        "api_base": "https://api.trustedrouter.com/v1",
-        "requires_key": True,
-        "headers": {"X-Title": "ComfyUI LoRA Manager"},
-    },
     "google": {
         "name": "Gemini",
         "api_base": "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -363,6 +365,168 @@ _PROVIDER_DEFAULTS: Dict[str, str] = {
     for pid, info in PROVIDER_PRESETS.items()
     if info.get("api_base")
 }
+
+
+# ---------------------------------------------------------------------------
+# User-defined provider profiles
+#
+# Users can save any OpenAI-compatible endpoint as a named provider preset
+# (stored in the ``llm_provider_profiles`` setting).  Profiles are selected
+# with the id ``profile:<profile id>`` so their ids never collide with the
+# built-in preset ids above.  The core keeps no vendor-specific code for them.
+# ---------------------------------------------------------------------------
+
+PROFILE_PROVIDER_PREFIX = "profile:"
+_PROFILE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+_TRUSTEDROUTER_LEGACY_API_BASE = "https://api.trustedrouter.com/v1"
+_TRUSTEDROUTER_LEGACY_PROFILE: Dict[str, Any] = {
+    "id": "trustedrouter",
+    "name": "TrustedRouter",
+    "api_base": _TRUSTEDROUTER_LEGACY_API_BASE,
+    "model_list_url": f"{_TRUSTEDROUTER_LEGACY_API_BASE}/models?output_modalities=text",
+    "model_list_auth": False,
+}
+
+
+def _is_http_url(value: Any) -> bool:
+    """Return ``True`` for an absolute http(s) URL with a host."""
+
+    if not isinstance(value, str):
+        return False
+    raw = value.strip()
+    if not raw:
+        return False
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        return False
+    return parts.scheme.lower() in ("http", "https") and bool(parts.netloc)
+
+
+def _slugify_profile_id(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    slug = slug[:40].strip("-")
+    return slug or "provider"
+
+
+def normalize_llm_provider_profiles(raw: Any) -> List[Dict[str, Any]]:
+    """Validate and normalize the stored provider profile list.
+
+    Invalid entries (no name, non-http base URL) are dropped; unknown fields
+    are ignored.  Missing or duplicate ids get a slug derived from the name.
+    """
+
+    if not isinstance(raw, list):
+        return []
+
+    profiles: List[Dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()[:60]
+        api_base = str(item.get("api_base") or "").strip().rstrip("/")
+        if not name or not _is_http_url(api_base):
+            continue
+
+        profile_id = str(item.get("id") or "").strip().lower()
+        if not _PROFILE_ID_RE.match(profile_id):
+            profile_id = _slugify_profile_id(name)
+        candidate = profile_id
+        suffix = 2
+        while candidate in seen:
+            candidate = f"{profile_id[:36]}-{suffix}"
+            suffix += 1
+        seen.add(candidate)
+
+        model_list_url = str(item.get("model_list_url") or "").strip()
+        if not _is_http_url(model_list_url):
+            model_list_url = ""
+
+        profiles.append(
+            {
+                "id": candidate,
+                "name": name,
+                "api_base": api_base,
+                "model_list_url": model_list_url,
+                "model_list_auth": bool(item.get("model_list_auth", False)),
+            }
+        )
+    return profiles
+
+
+def profile_provider_id(profile_id: str) -> str:
+    return f"{PROFILE_PROVIDER_PREFIX}{profile_id}"
+
+
+def is_profile_provider(provider: str) -> bool:
+    return isinstance(provider, str) and provider.startswith(PROFILE_PROVIDER_PREFIX)
+
+
+def profile_id_from_provider(provider: str) -> str:
+    return provider[len(PROFILE_PROVIDER_PREFIX):] if is_profile_provider(provider) else ""
+
+
+def get_provider_profiles(settings: Any) -> List[Dict[str, Any]]:
+    getter = getattr(settings, "get", None)
+    raw = getter("llm_provider_profiles", []) if callable(getter) else []
+    return normalize_llm_provider_profiles(raw)
+
+
+def get_profile_for_provider(settings: Any, provider: str) -> Optional[Dict[str, Any]]:
+    profile_id = profile_id_from_provider(provider)
+    if not profile_id:
+        return None
+    for profile in get_provider_profiles(settings):
+        if profile["id"] == profile_id:
+            return profile
+    return None
+
+
+def get_provider_presets(settings: Any = None) -> Dict[str, Dict[str, Any]]:
+    """Return the built-in presets plus the user-defined profiles.
+
+    The result has the same shape as :data:`PROVIDER_PRESETS`, keyed by the
+    value stored in ``llm_provider``.  It is embedded in the settings page for
+    the frontend and read by :class:`LLMService` for profile providers.
+    """
+
+    presets: Dict[str, Dict[str, Any]] = {
+        provider_id: dict(info) for provider_id, info in PROVIDER_PRESETS.items()
+    }
+    for profile in get_provider_profiles(settings):
+        presets[profile_provider_id(profile["id"])] = {
+            "name": profile["name"],
+            "api_base": profile["api_base"],
+            "requires_key": False,
+            "model_list_url": profile["model_list_url"],
+            "model_list_auth": profile["model_list_auth"],
+        }
+    return presets
+
+
+def migrate_legacy_llm_provider_settings(settings: Dict[str, Any]) -> bool:
+    """Move the removed hardcoded ``trustedrouter`` preset to a profile.
+
+    Users who saved ``llm_provider: "trustedrouter"`` keep working: an
+    equivalent profile is created in ``llm_provider_profiles`` and the
+    provider value is rewritten to its ``profile:`` id.  Returns ``True`` when
+    *settings* was modified.
+    """
+
+    if not isinstance(settings, dict):
+        return False
+    if settings.get("llm_provider") != "trustedrouter":
+        return False
+
+    profiles = normalize_llm_provider_profiles(settings.get("llm_provider_profiles", []))
+    if not any(p["id"] == _TRUSTEDROUTER_LEGACY_PROFILE["id"] for p in profiles):
+        profiles.append(dict(_TRUSTEDROUTER_LEGACY_PROFILE))
+    settings["llm_provider_profiles"] = profiles
+    settings["llm_provider"] = profile_provider_id(_TRUSTEDROUTER_LEGACY_PROFILE["id"])
+    if not str(settings.get("llm_api_base") or "").strip():
+        settings["llm_api_base"] = _TRUSTEDROUTER_LEGACY_API_BASE
+    return True
 
 # Request timeout for LLM calls (seconds)
 _LLM_TIMEOUT = aiohttp.ClientTimeout(total=120)
@@ -432,9 +596,13 @@ class LLMService:
             "model": self._settings.get("llm_model", ""),
         }
 
-    @staticmethod
-    def _provider_requires_key(provider: str) -> bool:
+    def _profile_for(self, provider: str) -> Optional[Dict[str, Any]]:
+        return get_profile_for_provider(self._settings, provider)
+
+    def _provider_requires_key(self, provider: str) -> bool:
         """Return ``False`` when the given provider id does not need an API key."""
+        if is_profile_provider(provider):
+            return False
         preset = PROVIDER_PRESETS.get(provider, {})
         return bool(preset.get("requires_key", True))
 
@@ -443,25 +611,29 @@ class LLMService:
 
         A provider is considered configured when ``llm_model`` is set,
         an API key is configured for providers that require one (e.g.
-        Ollama does not), and an API base URL is set for providers that
-        have no preset default (e.g. ``custom``).
+        Ollama, ``custom`` and user-defined profiles do not), and an API
+        base URL is available from the request, the profile or the preset
+        defaults.
         """
 
         cfg = self._get_config()
         has_model = bool(cfg["model"])
         has_key = bool(cfg["api_key"]) or not self._provider_requires_key(cfg["provider"])
-        has_base = bool(cfg["api_base"]) or bool(_PROVIDER_DEFAULTS.get(cfg["provider"]))
+        has_base = bool(self._resolve_api_base(cfg["provider"], cfg["api_base"]))
         return has_model and has_key and has_base
 
     def _resolve_api_base(self, provider: str, api_base: str) -> str:
         """Resolve the API base URL for the given provider.
 
         If ``api_base`` is explicitly set (non-empty), it takes priority.
-        Otherwise the default from :data:`PROVIDER_PRESETS` is used.
+        Otherwise the profile's base URL or the preset default is used.
         """
 
         if api_base:
             return api_base.rstrip("/")
+        profile = self._profile_for(provider)
+        if profile:
+            return profile["api_base"].rstrip("/")
         return _PROVIDER_DEFAULTS.get(provider, "").rstrip("/")
 
     def _build_headers(self, api_key: str, provider: str = "") -> Dict[str, str]:
@@ -479,15 +651,15 @@ class LLMService:
         """Validate configuration and return it, or raise.
 
         A provider is considered configured when ``llm_model`` is set,
-        an API key is configured for providers that require one, and
-        an API base URL is set for providers without a preset default.
+        an API key is configured for providers that require one, and an API
+        base URL is available.
         """
 
         cfg = self._get_config()
         has_model = bool(cfg["model"])
         needs_key = self._provider_requires_key(cfg["provider"])
         has_key = bool(cfg["api_key"]) or not needs_key
-        has_base = bool(cfg["api_base"]) or bool(_PROVIDER_DEFAULTS.get(cfg["provider"]))
+        has_base = bool(self._resolve_api_base(cfg["provider"], cfg["api_base"]))
         if not (has_model and has_key and has_base):
             parts = []
             if not has_model:

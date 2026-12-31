@@ -101,6 +101,7 @@ export function createDefaultSettings() {
         download_root_rules: { loras: [], checkpoints: [], unet: [], embeddings: [] },
         enabled_other_sub_types: ['vae', 'upscaler', 'text_encoder'],
         send_to_workflow_exclusions: { node_classes: [], title_patterns: [] },
+        llm_provider_profiles: [],
         // Standalone-only fields populated by GET /api/lm/settings; in plugin
         // mode the backend omits folder_paths/folder_path_schema and these
         // defaults apply.

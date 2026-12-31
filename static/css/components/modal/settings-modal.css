@@ -2159,3 +2159,109 @@ input:checked + .toggle-slider:before {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* User-defined AI provider presets */
+.llm-provider-profiles {
+    padding: 0 12px 4px;
+}
+
+.llm-provider-profiles-empty {
+    padding: 2px 8px 8px;
+    font-size: 0.9em;
+    opacity: 0.7;
+}
+
+.llm-provider-profiles-empty.is-hidden {
+    display: none;
+}
+
+.llm-provider-profile-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-xs);
+    background: var(--lora-surface);
+}
+
+.llm-provider-profile-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.llm-provider-profile-name,
+.llm-provider-profile-base {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.llm-provider-profile-name {
+    font-weight: 600;
+}
+
+.llm-provider-profile-base {
+    font-size: 0.85em;
+    opacity: 0.7;
+}
+
+.llm-provider-profile-row-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.llm-provider-profile-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-xs);
+    background: var(--lora-surface);
+}
+
+.llm-provider-profile-form.is-hidden {
+    display: none;
+}
+
+.llm-provider-profile-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.llm-provider-profile-field label {
+    font-size: 0.9em;
+    opacity: 0.85;
+}
+
+.llm-provider-profile-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9em;
+    cursor: pointer;
+}
+
+.llm-provider-profile-error {
+    margin: 0;
+    font-size: 0.9em;
+}
+
+.llm-provider-profile-error:empty {
+    display: none;
+}
+
+.llm-provider-profile-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}

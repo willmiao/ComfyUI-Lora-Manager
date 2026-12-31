@@ -1015,6 +1015,27 @@ def test_anima_lora_block_remap_mode_is_normalized(
     assert manager.get("anima_lora_block_remap") == expected
 
 
+def test_legacy_trustedrouter_provider_migrates_to_profile(tmp_path, monkeypatch):
+    manager = _create_manager_with_settings(
+        tmp_path,
+        monkeypatch,
+        {"llm_provider": "trustedrouter", "llm_api_key": "sk-test", "llm_model": "m"},
+    )
+
+    assert manager.get("llm_provider") == "profile:trustedrouter"
+    assert manager.get("llm_provider_profiles") == [
+        {
+            "id": "trustedrouter",
+            "name": "TrustedRouter",
+            "api_base": "https://api.trustedrouter.com/v1",
+            "model_list_url": "https://api.trustedrouter.com/v1/models?output_modalities=text",
+            "model_list_auth": False,
+        }
+    ]
+    assert manager.get("llm_api_base") == "https://api.trustedrouter.com/v1"
+    assert manager.get("llm_api_key") == "sk-test"
+
+
 def test_migrate_sanitizes_legacy_libraries(tmp_path, monkeypatch):
     initial = {
         "libraries": {"legacy": "not-a-dict"},

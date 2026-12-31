@@ -166,6 +166,9 @@ class AgentManager {
      * @returns {Promise<boolean>}
      */
     _readProviderRequiresKey(providerId) {
+        if (typeof providerId === 'string' && providerId.startsWith('profile:')) {
+            return false; // saved profiles work with or without an API key
+        }
         const script = document.getElementById('llmProviderPresets');
         if (!script) return true; // safe default
         try {

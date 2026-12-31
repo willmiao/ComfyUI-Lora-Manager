@@ -158,7 +158,6 @@
             ('deepseek', 'settings.aiProvider.providerOptions.deepseek'),
             ('groq', 'settings.aiProvider.providerOptions.groq'),
             ('openrouter', 'settings.aiProvider.providerOptions.openrouter'),
-            ('trustedrouter', 'settings.aiProvider.providerOptions.trustedrouter'),
             ('google', 'settings.aiProvider.providerOptions.google'),
             ('opencode-go', 'settings.aiProvider.providerOptions.opencode-go'),
             ('custom', 'settings.aiProvider.providerOptions.custom'),
@@ -230,6 +229,52 @@
                                onblur="settingsManager.saveInputSetting('llmModel', 'llm_model')"
                                onkeydown="if(event.key === 'Enter') { this.blur(); }" />
                     </div>
+                </div>
+            </div>
+        </div>
+        <div class="setting-item">
+            <div class="setting-row">
+                <div class="setting-info">
+                    <label>{{ t('settings.aiProvider.profiles.title') }}</label>
+                    <i class="fas fa-info-circle info-icon" data-tooltip="{{ t('settings.aiProvider.profiles.help') }}"></i>
+                </div>
+                <div class="setting-control">
+                    <button type="button" class="secondary-btn" id="llmAddProfileBtn" onclick="settingsManager.openLlmProfileForm()">
+                        + {{ t('settings.aiProvider.profiles.add') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div id="llmProviderProfiles" class="llm-provider-profiles">
+            <div id="llmProviderProfilesList" class="llm-provider-profiles-list"></div>
+            <div id="llmProviderProfileEmpty" class="llm-provider-profiles-empty subtle">{{ t('settings.aiProvider.profiles.empty') }}</div>
+            <div id="llmProviderProfileForm" class="llm-provider-profile-form is-hidden">
+                <div class="llm-provider-profile-field">
+                    <label for="llmProfileName">{{ t('settings.aiProvider.profiles.name') }}</label>
+                    <div class="text-input-wrapper">
+                        <input type="text" id="llmProfileName" placeholder="{{ t('settings.aiProvider.profiles.namePlaceholder') }}" autocomplete="off">
+                    </div>
+                </div>
+                <div class="llm-provider-profile-field">
+                    <label for="llmProfileApiBase">{{ t('settings.aiProvider.profiles.apiBase') }}</label>
+                    <div class="text-input-wrapper">
+                        <input type="text" id="llmProfileApiBase" placeholder="{{ t('settings.aiProvider.profiles.apiBasePlaceholder') }}" autocomplete="off">
+                    </div>
+                </div>
+                <div class="llm-provider-profile-field">
+                    <label for="llmProfileModelListUrl">{{ t('settings.aiProvider.profiles.modelListUrl') }} <i class="fas fa-info-circle info-icon" data-tooltip="{{ t('settings.aiProvider.profiles.modelListUrlHelp') }}"></i></label>
+                    <div class="text-input-wrapper">
+                        <input type="text" id="llmProfileModelListUrl" placeholder="{{ t('settings.aiProvider.profiles.modelListUrlPlaceholder') }}" autocomplete="off">
+                    </div>
+                </div>
+                <label class="llm-provider-profile-check">
+                    <input type="checkbox" id="llmProfileModelListAuth">
+                    <span>{{ t('settings.aiProvider.profiles.modelListAuth') }}</span>
+                </label>
+                <p id="llmProfileError" class="llm-provider-profile-error text-error" role="alert"></p>
+                <div class="llm-provider-profile-actions">
+                    <button type="button" class="primary-btn" id="llmProfileSaveBtn" onclick="settingsManager.saveLlmProviderProfile()">{{ t('settings.aiProvider.profiles.save') }}</button>
+                    <button type="button" class="secondary-btn" onclick="settingsManager.closeLlmProfileForm()">{{ t('common.actions.cancel') }}</button>
                 </div>
             </div>
         </div>

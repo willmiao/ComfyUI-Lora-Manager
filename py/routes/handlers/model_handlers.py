@@ -222,7 +222,7 @@ class ModelPageView:
                 )
                 self._template_env._i18n_filter_added = True  # pyright: ignore[reportAttributeAccessIssue]
 
-            from ...services.llm_service import PROVIDER_PRESETS
+            from ...services.llm_service import get_provider_presets
 
             # Provider presets are embedded directly (local, no await needed).
             # Provider model catalogs are fetched asynchronously by the
@@ -241,7 +241,7 @@ class ModelPageView:
                 "folders": [],
                 "t": self._server_i18n.get_translation,
                 "version": self._get_app_version(),
-                "provider_presets_json": json.dumps(PROVIDER_PRESETS),
+                "provider_presets_json": json.dumps(get_provider_presets(self._settings)),
                 "provider_models_json": "{}",
                 "rel_prefix": relative_root_prefix(request.path),
             }

@@ -971,6 +971,235 @@ export class SettingsManager {
         }
     }
 
+    // ── Saved AI provider presets ────────────────────────────────────
+    _refreshLlmProviderPresetFromProfiles() {
+        this._providerPresets = this._providerPresets || {};
+        for (const key of Object.keys(this._providerPresets)) {
+            if (key.startsWith('profile:')) delete this._providerPresets[key];
+        }
+        const profiles = Array.isArray(state.global.settings.llm_provider_profiles)
+            ? state.global.settings.llm_provider_profiles
+            : [];
+        for (const profile of profiles) {
+            if (!profile || !profile.id) continue;
+            this._providerPresets[`profile:${profile.id}`] = {
+                name: profile.name,
+                api_base: profile.api_base || '',
+                requires_key: false,
+                model_list_url: profile.model_list_url || '',
+                model_list_auth: !!profile.model_list_auth,
+            };
+        }
+    }
+
+    _syncLlmProviderOptions() {
+        const select = document.getElementById('llmProvider');
+        if (!select) return;
+        if (!this._llmProviderSelectBaseOptions) {
+            this._llmProviderSelectBaseOptions = Array.from(select.options).map((option) => ({
+                value: option.value,
+                label: option.textContent,
+            }));
+        }
+        const profiles = Array.isArray(state.global.settings.llm_provider_profiles)
+            ? state.global.settings.llm_provider_profiles
+            : [];
+        const current = select.value || state.global.settings.llm_provider || 'openai';
+        const base = this._llmProviderSelectBaseOptions;
+        const customOptions = base.filter((option) => option.value === 'custom');
+        const profileOptions = profiles
+            .filter((profile) => profile && profile.id && profile.name)
+            .map((profile) => ({
+                value: `profile:${profile.id}`,
+                label: profile.name,
+            }));
+        select.innerHTML = '';
+        for (const option of [...base.filter((option) => option.value !== 'custom'), ...profileOptions, ...customOptions]) {
+            const el = document.createElement('option');
+            el.value = option.value;
+            el.textContent = option.label;
+            select.appendChild(el);
+        }
+        select.value = current;
+        if (select.value !== current) {
+            select.value = 'custom';
+        }
+    }
+
+    renderLlmProviderProfiles() {
+        const list = document.getElementById('llmProviderProfilesList');
+        if (!list) return;
+        const empty = document.getElementById('llmProviderProfileEmpty');
+        const profiles = Array.isArray(state.global.settings.llm_provider_profiles)
+            ? state.global.settings.llm_provider_profiles
+            : [];
+        list.innerHTML = '';
+        if (empty) empty.classList.toggle('is-hidden', profiles.length > 0);
+        profiles.forEach((profile) => {
+            const row = document.createElement('div');
+            row.className = 'llm-provider-profile-row';
+            row.dataset.profileId = profile.id;
+
+            const info = document.createElement('div');
+            info.className = 'llm-provider-profile-info';
+            const name = document.createElement('div');
+            name.className = 'llm-provider-profile-name';
+            name.textContent = profile.name;
+            const base = document.createElement('div');
+            base.className = 'llm-provider-profile-base';
+            base.textContent = profile.model_list_url
+                ? `${profile.api_base} · ${profile.model_list_url}`
+                : profile.api_base;
+            info.appendChild(name);
+            info.appendChild(base);
+
+            const actions = document.createElement('div');
+            actions.className = 'llm-provider-profile-row-actions';
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'secondary-btn';
+            editBtn.textContent = translate('settings.aiProvider.profiles.edit', {}, 'Edit');
+            editBtn.addEventListener('click', () => this.openLlmProfileForm(profile.id));
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'secondary-btn';
+            deleteBtn.textContent = translate('common.actions.delete', {}, 'Delete');
+            deleteBtn.addEventListener('click', () => this.deleteLlmProviderProfile(profile.id));
+            actions.appendChild(editBtn);
+            actions.appendChild(deleteBtn);
+
+            row.appendChild(info);
+            row.appendChild(actions);
+            list.appendChild(row);
+        });
+    }
+
+    openLlmProfileForm(profileId = '') {
+        const profiles = Array.isArray(state.global.settings.llm_provider_profiles)
+            ? state.global.settings.llm_provider_profiles
+            : [];
+        const profile = profileId ? profiles.find((p) => p.id === profileId) : null;
+        this._editingLlmProfileId = profile ? profile.id : null;
+        const form = document.getElementById('llmProviderProfileForm');
+        if (!form) return;
+        const nameInput = document.getElementById('llmProfileName');
+        const baseInput = document.getElementById('llmProfileApiBase');
+        const listUrlInput = document.getElementById('llmProfileModelListUrl');
+        const authInput = document.getElementById('llmProfileModelListAuth');
+        if (nameInput) nameInput.value = profile ? profile.name : '';
+        if (baseInput) baseInput.value = profile ? profile.api_base : '';
+        if (listUrlInput) listUrlInput.value = profile ? (profile.model_list_url || '') : '';
+        if (authInput) authInput.checked = profile ? !!profile.model_list_auth : false;
+        this._setLlmProfileError('');
+        form.classList.remove('is-hidden');
+        if (nameInput) nameInput.focus();
+    }
+
+    closeLlmProfileForm() {
+        this._editingLlmProfileId = null;
+        const form = document.getElementById('llmProviderProfileForm');
+        if (form) form.classList.add('is-hidden');
+        this._setLlmProfileError('');
+    }
+
+    _setLlmProfileError(message) {
+        const error = document.getElementById('llmProfileError');
+        if (error) error.textContent = message || '';
+    }
+
+    _isValidHttpUrl(value) {
+        try {
+            const url = new URL(value);
+            return url.protocol === 'http:' || url.protocol === 'https:';
+        } catch (_) {
+            return false;
+        }
+    }
+
+    _slugifyLlmProfileId(name, existingIds) {
+        const slug = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '');
+        const base = slug || 'provider';
+        let candidate = base;
+        let suffix = 2;
+        while (existingIds.has(candidate)) {
+            candidate = `${base.slice(0, 36)}-${suffix}`;
+            suffix += 1;
+        }
+        return candidate;
+    }
+
+    async saveLlmProviderProfile() {
+        const name = (document.getElementById('llmProfileName')?.value || '').trim();
+        const apiBase = (document.getElementById('llmProfileApiBase')?.value || '').trim();
+        const modelListUrl = (document.getElementById('llmProfileModelListUrl')?.value || '').trim();
+        const modelListAuth = !!document.getElementById('llmProfileModelListAuth')?.checked;
+
+        if (!name || !this._isValidHttpUrl(apiBase)) {
+            this._setLlmProfileError(translate('settings.aiProvider.profiles.invalid', {}, 'Enter a name and a valid http(s) base URL.'));
+            return;
+        }
+        if (modelListUrl && !this._isValidHttpUrl(modelListUrl)) {
+            this._setLlmProfileError(translate('settings.aiProvider.profiles.invalidModelListUrl', {}, 'The model list URL must start with http:// or https://.'));
+            return;
+        }
+
+        const profiles = Array.isArray(state.global.settings.llm_provider_profiles)
+            ? state.global.settings.llm_provider_profiles.map((p) => ({ ...p }))
+            : [];
+        const existingIds = new Set(profiles.map((p) => p.id));
+        const editingId = this._editingLlmProfileId;
+        if (editingId) existingIds.delete(editingId);
+        const id = editingId || this._slugifyLlmProfileId(name, existingIds);
+        const entry = {
+            id,
+            name,
+            api_base: apiBase.replace(/\/+$/, ''),
+            model_list_url: modelListUrl,
+            model_list_auth: modelListAuth,
+        };
+        const index = profiles.findIndex((p) => p.id === editingId);
+        if (index >= 0) profiles[index] = entry;
+        else profiles.push(entry);
+
+        try {
+            await this.saveSetting('llm_provider_profiles', profiles);
+        } catch (error) {
+            this._setLlmProfileError(error.message || 'Failed to save preset');
+            return;
+        }
+        this._refreshLlmProviderPresetFromProfiles();
+        this._syncLlmProviderOptions();
+        this.renderLlmProviderProfiles();
+        this.closeLlmProfileForm();
+        showToast('toast.settings.settingsUpdated', { setting: 'AI provider presets' }, 'success');
+    }
+
+    async deleteLlmProviderProfile(profileId) {
+        const profiles = (Array.isArray(state.global.settings.llm_provider_profiles)
+            ? state.global.settings.llm_provider_profiles
+            : []).filter((p) => p.id !== profileId);
+        const providerId = `profile:${profileId}`;
+        let providerReset = false;
+        try {
+            await this.saveSetting('llm_provider_profiles', profiles);
+            if (state.global.settings.llm_provider === providerId) {
+                await this.saveSetting('llm_provider', 'custom');
+                providerReset = true;
+            }
+        } catch (error) {
+            showToast('toast.settings.settingSaveFailed', { message: error.message }, 'error');
+            return;
+        }
+        if (this._editingLlmProfileId === profileId) this.closeLlmProfileForm();
+        this._refreshLlmProviderPresetFromProfiles();
+        this._syncLlmProviderOptions();
+        const select = document.getElementById('llmProvider');
+        if (select) select.value = state.global.settings.llm_provider || 'custom';
+        this.renderLlmProviderProfiles();
+        if (providerReset && this._loadLlmModelPresets) this._loadLlmModelPresets('custom');
+        showToast('toast.settings.settingsUpdated', { setting: 'AI provider presets' }, 'success');
+    }
+
     async _fetchProviderModelsAsync() {
         try {
             const resp = await fetch('/api/lm/llm/provider-models');
@@ -980,7 +1209,7 @@ export class SettingsManager {
                 this._providerModels = data.models;
                 // Refresh model combobox if the settings modal is still open.
                 // Skip when the provider's own live list is shown (Ollama, or
-                // TrustedRouter once loaded) — we must not overwrite it.
+                // a saved profile once loaded) — we must not overwrite it.
                 const llmProviderSelect = document.getElementById('llmProvider');
                 const provider = llmProviderSelect ? llmProviderSelect.value : 'openai';
                 if (this._llmModelCombobox && provider !== 'ollama' && !this._liveModels?.[provider]) {
@@ -1041,6 +1270,7 @@ export class SettingsManager {
                 this._providerPresets = {};
             }
         }
+        this._refreshLlmProviderPresetFromProfiles();
         const modelsScript = document.getElementById('llmProviderModels');
         if (modelsScript) {
             try {
@@ -1056,10 +1286,16 @@ export class SettingsManager {
             this._fetchProviderModelsAsync();
         }
 
+        this._syncLlmProviderOptions();
         const llmProviderSelect = document.getElementById('llmProvider');
         if (llmProviderSelect) {
             llmProviderSelect.value = state.global.settings.llm_provider || 'openai';
+            if (llmProviderSelect.value !== (state.global.settings.llm_provider || 'openai')) {
+                llmProviderSelect.value = 'custom';
+            }
         }
+        this.renderLlmProviderProfiles();
+        this.closeLlmProfileForm();
 
         // Destroy previous combobox instances before creating new ones,
         // since loadSettingsToUI() runs on every modal open.
@@ -1116,26 +1352,28 @@ export class SettingsManager {
                     }
                 } catch (_) {}
                 this._llmModelCombobox.updatePresets([]);
-            } else if (provider === 'trustedrouter') {
-                // Full live list; the server falls back to the model catalog.
-                this._llmModelCombobox.updatePresets(this._providerModels[provider] || []);
+            } else if (provider.startsWith('profile:')) {
+                // Saved profile: ask the server for the profile's model list.
+                const fallback = this._providerModels[provider] || [];
+                this._llmModelCombobox.updatePresets(fallback);
                 try {
-                    const resp = await fetch('/api/lm/llm/models?provider=trustedrouter');
+                    const resp = await fetch(`/api/lm/llm/models?provider=${encodeURIComponent(provider)}`);
                     const data = resp.ok ? await resp.json() : null;
                     if (data?.success && data.models?.length) {
                         this._liveModels[provider] = data.models;
                     }
                 } catch (_) {}
                 if (llmProviderSelect?.value === provider) {
-                    // Read the catalog again: it may have loaded meanwhile.
+                    // Read the fallback again: it may have loaded meanwhile.
                     this._llmModelCombobox?.updatePresets(
-                        this._liveModels[provider] || this._providerModels[provider] || []
+                        this._liveModels[provider] || fallback
                     );
                 }
             } else {
                 this._llmModelCombobox.updatePresets(this._providerModels[provider] || []);
             }
         };
+        this._loadLlmModelPresets = _loadModelPresets;
         _loadModelPresets(llmProviderSelect ? llmProviderSelect.value : 'openai');
 
         // Provider change → auto-fill API Base URL + update model presets

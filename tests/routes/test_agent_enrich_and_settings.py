@@ -132,6 +132,24 @@ async def test_cancel_without_active_run_returns_idle() -> None:
             True,
         ),
         ({"llm_provider": "ollama", "llm_model": "qwen2.5", "llm_api_key": ""}, True),
+        (
+            {
+                "llm_provider": "profile:trustedrouter",
+                "llm_model": "deepseek/deepseek-v4-flash",
+                "llm_api_key": "",
+                "llm_api_base": "",
+                "llm_provider_profiles": [
+                    {
+                        "id": "trustedrouter",
+                        "name": "TrustedRouter",
+                        "api_base": "https://api.trustedrouter.com/v1",
+                        "model_list_url": "",
+                        "model_list_auth": False,
+                    }
+                ],
+            },
+            True,
+        ),
     ],
 )
 async def test_get_settings_exposes_non_secret_llm_configured(
@@ -147,3 +165,174 @@ async def test_get_settings_exposes_non_secret_llm_configured(
     assert body["settings"]["llm_configured"] is expected
     assert "llm_api_key" not in body["settings"]
     assert body["settings"]["llm_api_key_set"] == bool(settings_extra.get("llm_api_key"))
+
+
+class _WritableSettings(dict):
+    def set(self, key: str, value: Any) -> None:
+        self[key] = value
+
+    def delete(self, key: str) -> None:
+        self.pop(key, None)
+
+
+TRUSTEDROUTER_PROFILE_SETTINGS = {
+    "id": "trustedrouter",
+    "name": "TrustedRouter",
+    "api_base": "https://api.trustedrouter.com/v1",
+    "model_list_url": "https://api.trustedrouter.com/v1/models?output_modalities=text",
+    "model_list_auth": False,
+}
+
+
+@pytest.mark.asyncio
+async def test_get_llm_models_for_profile_uses_public_list_without_key() -> None:
+    import json
+
+    settings = _WritableSettings(
+        llm_provider="profile:trustedrouter",
+        llm_api_key="sk-test",
+        llm_provider_profiles=[dict(TRUSTEDROUTER_PROFILE_SETTINGS)],
+    )
+    handler = SettingsHandler(settings_service=settings)
+    with mock.patch(
+        "py.routes.handlers.misc_handlers.fetch_profile_model_list",
+        new=mock.AsyncMock(return_value=["model/a"]),
+    ) as fetch:
+        resp = await handler.get_llm_models(
+            _FakeRequest(query={"provider": "profile:trustedrouter"})
+        )
+
+    assert resp.status == 200
+    assert json.loads(resp.text) == {"success": True, "models": ["model/a"]}
+    fetch.assert_awaited_once_with(
+        "https://api.trustedrouter.com/v1/models?output_modalities=text", api_key=""
+    )
+
+
+@pytest.mark.asyncio
+async def test_get_llm_models_for_profile_sends_saved_key_only_when_opted_in() -> None:
+    import json
+
+    profile = dict(TRUSTEDROUTER_PROFILE_SETTINGS, model_list_auth=True)
+    settings = _WritableSettings(
+        llm_provider="profile:trustedrouter",
+        llm_api_key="sk-test",
+        llm_provider_profiles=[profile],
+    )
+    handler = SettingsHandler(settings_service=settings)
+    with mock.patch(
+        "py.routes.handlers.misc_handlers.fetch_profile_model_list",
+        new=mock.AsyncMock(return_value=[]),
+    ) as fetch:
+        resp = await handler.get_llm_models(
+            _FakeRequest(query={"provider": "profile:trustedrouter"})
+        )
+
+    assert resp.status == 200
+    assert json.loads(resp.text) == {"success": True, "models": []}
+    fetch.assert_awaited_once_with(profile["model_list_url"], api_key="sk-test")
+
+
+@pytest.mark.asyncio
+async def test_get_llm_models_for_unknown_or_urlless_profile_returns_empty() -> None:
+    import json
+
+    profile = dict(TRUSTEDROUTER_PROFILE_SETTINGS, model_list_url="")
+    settings = _WritableSettings(
+        llm_provider="profile:trustedrouter",
+        llm_provider_profiles=[profile],
+    )
+    handler = SettingsHandler(settings_service=settings)
+    with mock.patch(
+        "py.routes.handlers.misc_handlers.fetch_profile_model_list",
+        new=mock.AsyncMock(return_value=[]),
+    ) as fetch:
+        resp = await handler.get_llm_models(
+            _FakeRequest(query={"provider": "profile:trustedrouter"})
+        )
+        missing_resp = await handler.get_llm_models(
+            _FakeRequest(query={"provider": "profile:missing"})
+        )
+
+    assert json.loads(resp.text)["models"] == []
+    assert json.loads(missing_resp.text)["models"] == []
+    assert [call.args for call in fetch.await_args_list] == [("",), ("",)]
+
+
+@pytest.mark.asyncio
+async def test_get_llm_models_for_builtin_provider_reads_catalog() -> None:
+    import json
+
+    settings = _WritableSettings(llm_provider="openai")
+    handler = SettingsHandler(settings_service=settings)
+    with mock.patch(
+        "py.routes.handlers.misc_handlers.get_provider_model_ids",
+        new=mock.AsyncMock(return_value=["gpt-4o"]),
+    ) as lookup:
+        resp = await handler.get_llm_models(_FakeRequest(query={"provider": "openai"}))
+
+    assert json.loads(resp.text) == {"success": True, "models": ["gpt-4o"]}
+    lookup.assert_awaited_once_with("openai")
+
+
+@pytest.mark.asyncio
+async def test_update_settings_validates_and_normalizes_llm_provider_profiles() -> None:
+    import json
+
+    settings = _WritableSettings(llm_provider="openai")
+    handler = SettingsHandler(settings_service=settings)
+
+    resp = await handler.update_settings(
+        _FakeRequest(body={"llm_provider_profiles": "not-a-list"})
+    )
+    assert json.loads(resp.text)["success"] is False
+
+    resp = await handler.update_settings(
+        _FakeRequest(body={"llm_provider_profiles": [{"name": "Broken"}]})
+    )
+    assert json.loads(resp.text)["success"] is False
+    assert settings.get("llm_provider_profiles") is None
+
+    resp = await handler.update_settings(
+        _FakeRequest(
+            body={
+                "llm_provider_profiles": [
+                    {
+                        "name": "My Gateway!",
+                        "api_base": "https://api.gateway.example/v1/",
+                        "model_list_url": "https://api.gateway.example/v1/models",
+                        "unexpected": "ignored",
+                    }
+                ]
+            }
+        )
+    )
+    assert json.loads(resp.text)["success"] is True
+    assert settings.get("llm_provider_profiles") == [
+        {
+            "id": "my-gateway",
+            "name": "My Gateway!",
+            "api_base": "https://api.gateway.example/v1",
+            "model_list_url": "https://api.gateway.example/v1/models",
+            "model_list_auth": False,
+        }
+    ]
+
+
+@pytest.mark.asyncio
+async def test_update_settings_resets_provider_when_its_profile_is_removed() -> None:
+    import json
+
+    settings = _WritableSettings(
+        llm_provider="profile:trustedrouter",
+        llm_provider_profiles=[dict(TRUSTEDROUTER_PROFILE_SETTINGS)],
+    )
+    handler = SettingsHandler(settings_service=settings)
+
+    resp = await handler.update_settings(
+        _FakeRequest(body={"llm_provider_profiles": []})
+    )
+
+    assert json.loads(resp.text)["success"] is True
+    assert settings.get("llm_provider_profiles") == []
+    assert settings.get("llm_provider") == "custom"
