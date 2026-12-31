@@ -56,10 +56,6 @@ function onColorInput(event: Event): void {
       </button>
     </div>
 
-    <p class="mb-2 mt-1 lm-t-note leading-relaxed text-muted">
-      {{ t('header.theme.customAccentHint', {}) }}
-    </p>
-
     <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
       <label
         class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border border-line-strong bg-surface-2"
