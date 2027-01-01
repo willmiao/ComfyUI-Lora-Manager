@@ -931,6 +931,11 @@ def test_png_does_not_pass_webp_method_or_jpeg_subsampling(monkeypatch, tmp_path
         ("style", "root"),
         # A folder that is not in the library still finds the file by name.
         ("moved/detail_v1.5", "v1.5"),
+        # Leading "./", outer slashes and surrounding spaces are noise.
+        ("./flux/style.safetensors", "flux"),
+        ("././flux\\style.safetensors", "flux"),
+        (" /flux/style/ ", "flux"),
+        ("./detail_v1.5", "v1.5"),
         ("unknown", None),
     ],
 )
@@ -951,22 +956,168 @@ def test_cached_model_lookup_picks_the_named_file(name, expected):
     assert (model and model["id"]) == expected
 
 
-def test_uncached_model_hash_lookup_keeps_dots_in_the_name(monkeypatch):
+def test_cached_model_lookup_case_tiers(monkeypatch):
     from types import SimpleNamespace
 
+    raw_data = [
+        {"file_name": "Style", "folder": "Flux", "id": "upper"},
+        {"file_name": "style", "folder": "flux", "id": "exact"},
+    ]
+    scanner = SimpleNamespace(_cache=SimpleNamespace(raw_data=raw_data))
+
+    # Exact casing wins even when a differently-cased entry comes first.
+    monkeypatch.setattr("py.nodes.save_image._CASE_INSENSITIVE_PATHS", True)
+    model = SaveImageLM._get_cached_model_by_name(scanner, "flux/style")
+    assert model["id"] == "exact"
+
+    # On case-insensitive platforms, case-only folder/name differences match
+    # before falling back to a same-basename entry in another folder.
+    model = SaveImageLM._get_cached_model_by_name(scanner, "FLUX/STYLE")
+    assert model["id"] == "upper"
+
+    fallback_scanner = SimpleNamespace(
+        _cache=SimpleNamespace(
+            raw_data=[{"file_name": "style", "folder": "flux", "id": "flux"}]
+        )
+    )
+    model = SaveImageLM._get_cached_model_by_name(fallback_scanner, "other/style")
+    assert model["id"] == "flux"
+
+    # On case-sensitive platforms (Linux), case-only differences are distinct.
+    monkeypatch.setattr("py.nodes.save_image._CASE_INSENSITIVE_PATHS", False)
+    assert (
+        SaveImageLM._get_cached_model_by_name(fallback_scanner, "flux/STYLE") is None
+    )
+    model = SaveImageLM._get_cached_model_by_name(fallback_scanner, "FLUX/style")
+    assert model["id"] == "flux"  # basename fallback remains case-sensitive
+
+
+def test_uncached_model_hash_lookup_keeps_dots_in_the_name(monkeypatch):
+    from types import SimpleNamespace
+    from py.services.model_hash_index import ModelHashIndex
+
+    index = ModelHashIndex()
+    index.add_entry("1" * 64, "D:/loras/detail_v1.safetensors")
+    index.add_entry("2" * 64, "D:/loras/detail_v1.5.safetensors")
+
     monkeypatch.setattr("folder_paths.get_output_directory", lambda: "", raising=False)
-    asked = []
     scanner = SimpleNamespace(
         _cache=SimpleNamespace(raw_data=[]),
-        get_hash_by_filename=lambda name: asked.append(name),
+        get_hash_by_filename=index.get_hash_by_filename,
     )
     monkeypatch.setattr(
         ServiceRegistry, "get_service_sync", lambda _name: scanner
     )
 
-    SaveImageLM()._resolve_model_cache_entry("lora_scanner", "detail_v1.5")
+    node = SaveImageLM()
+    hash_plain, _, _ = node._resolve_model_cache_entry(
+        "lora_scanner", "detail_v1.5"
+    )
+    hash_ext, _, _ = node._resolve_model_cache_entry(
+        "lora_scanner", "detail_v1.5.safetensors"
+    )
 
-    assert asked == ["detail_v1.5"]
+    assert hash_plain == "2" * 64
+    assert hash_ext == "2" * 64
+
+
+def test_uncached_model_hash_fallback_is_basename_only(monkeypatch):
+    """Pin real ModelHashIndex semantics: get_hash_by_filename keys by basename
+    stem only, so folder disambiguation comes from cache hits, not this fallback.
+    """
+    from types import SimpleNamespace
+    from py.services.model_hash_index import ModelHashIndex
+
+    index = ModelHashIndex()
+    index.add_entry("a" * 64, "D:/ckpt/sdxl/model.safetensors")
+    index.add_entry("b" * 64, "D:/ckpt/pony/model.safetensors")
+
+    monkeypatch.setattr("folder_paths.get_output_directory", lambda: "", raising=False)
+    scanner = SimpleNamespace(
+        _cache=SimpleNamespace(raw_data=[]),
+        get_hash_by_filename=index.get_hash_by_filename,
+    )
+    monkeypatch.setattr(
+        ServiceRegistry, "get_service_sync", lambda _name: scanner
+    )
+
+    hash_val, _, _ = SaveImageLM()._resolve_model_cache_entry(
+        "checkpoint_scanner", "pony/model.safetensors"
+    )
+
+    assert hash_val == "b" * 64  # last-indexed basename stem, folder ignored
+
+
+def test_get_checkpoint_hash_uses_cache_before_hash_index(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr("folder_paths.get_output_directory", lambda: "", raising=False)
+    scanner = SimpleNamespace(
+        _cache=SimpleNamespace(
+            raw_data=[
+                {"file_name": "model", "folder": "sdxl", "sha256": "3" * 64},
+                {"file_name": "model", "folder": "pony", "sha256": "4" * 64},
+                {"file_name": "detail_v1", "folder": "", "sha256": "1" * 64},
+                {"file_name": "detail_v1.5", "folder": "", "sha256": "2" * 64},
+            ]
+        ),
+        get_hash_by_filename=lambda _name: "9" * 64,
+    )
+    monkeypatch.setattr(
+        ServiceRegistry,
+        "get_service_sync",
+        lambda name: scanner if name == "checkpoint_scanner" else None,
+    )
+
+    node = SaveImageLM()
+    assert node.get_checkpoint_hash("pony/model.safetensors") == "4" * 64
+    assert node.get_checkpoint_hash("detail_v1.5") == "2" * 64
+    assert node.get_checkpoint_hash("") is None
+
+
+def test_uncached_recipe_checkpoint_fallback_keeps_dots_and_scanner(monkeypatch):
+    from types import SimpleNamespace
+    from py.services.model_hash_index import ModelHashIndex
+
+    monkeypatch.setattr("folder_paths.get_output_directory", lambda: "", raising=False)
+    index = ModelHashIndex()
+    index.add_entry("1" * 64, "D:/ckpt/detail_v1.safetensors")
+    index.add_entry("2" * 64, "D:/ckpt/detail_v1.5.safetensors")
+    checkpoint_scanner = SimpleNamespace(
+        _cache=SimpleNamespace(raw_data=[]),
+        get_hash_by_filename=index.get_hash_by_filename,
+    )
+    recipe_scanner = SimpleNamespace(_checkpoint_scanner=checkpoint_scanner)
+
+    def _unexpected_registry_lookup(_name):
+        raise AssertionError(
+            "recipe fallback should query recipe_scanner's checkpoint scanner"
+        )
+
+    monkeypatch.setattr(
+        ServiceRegistry, "get_service_sync", _unexpected_registry_lookup
+    )
+    node = SaveImageLM()
+    entry = node._build_recipe_checkpoint(
+        recipe_scanner, "  ./pony/detail_v1.5  "
+    )
+
+    assert entry == {
+        "type": "checkpoint",
+        "name": "./pony/detail_v1.5",
+        "file_name": "detail_v1.5",
+        "hash": "2" * 64,
+    }
+
+    # Without a scanner on recipe_scanner, fall back to the registered service.
+    monkeypatch.setattr(
+        ServiceRegistry, "get_service_sync", lambda _name: checkpoint_scanner
+    )
+    entry = node._build_recipe_checkpoint(
+        SimpleNamespace(_checkpoint_scanner=None), "detail_v1.5.safetensors"
+    )
+    assert entry["file_name"] == "detail_v1.5"
+    assert entry["hash"] == "2" * 64
 
 
 def test_saved_metadata_hashes_the_models_that_were_used(monkeypatch):
