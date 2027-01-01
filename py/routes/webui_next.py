@@ -58,6 +58,7 @@ PREVIEW_PAGE_PATHS: frozenset[str] = frozenset(
 # explicit choice sticks while the user navigates. Kept in sync with the
 # frontend helper (webui/src/lib/uiModeSwitch.ts and static/js/components/BrandMenu.js).
 UI_MODE_COOKIE_NAME = "lm_ui_mode"
+UI_MODE_COOKIE_MAX_AGE = 30 * 24 * 60 * 60
 UI_MODES = frozenset({"next", "legacy"})
 # Beta rollout default. Flip to "next" when the new UI becomes the default;
 # remove the cookie/middleware override entirely when the classic UI retires.
@@ -459,15 +460,38 @@ class WebuiNextShellRenderer:
 def resolve_ui_mode(request: web.Request) -> str:
     """Return the active shell mode for this request.
 
-    Only the dedicated preference cookie is honored; URL query parameters are
-    deliberately ignored so old ``?ui=`` links can never bypass the rollout
-    default.
+    Only the dedicated preference cookie is honored here. ``?ui=next|legacy``
+    is handled as a one-shot switch before shell selection: it writes this
+    cookie and redirects to a clean URL without ``ui``.
     """
 
     cookie_mode = request.cookies.get(UI_MODE_COOKIE_NAME)
     if cookie_mode in UI_MODES:
         return cookie_mode
     return DEFAULT_UI_MODE
+
+
+def _ui_mode_switch_response(request: web.Request) -> web.HTTPFound | None:
+    """Turn a valid one-shot ``?ui=next|legacy`` link into a cookie + clean redirect."""
+
+    if request.method != "GET" or request.path not in PREVIEW_PAGE_PATHS:
+        return None
+    mode = request.query.get("ui")
+    if mode not in UI_MODES:
+        return None
+
+    clean_query = [(key, value) for key, value in request.query.items() if key != "ui"]
+    clean_location = str(request.rel_url.with_query(clean_query))
+    response = web.HTTPFound(location=clean_location)
+    response.set_cookie(
+        UI_MODE_COOKIE_NAME,
+        mode,
+        max_age=UI_MODE_COOKIE_MAX_AGE,
+        path="/",
+        samesite="Lax",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 async def _serve_legacy(
@@ -491,6 +515,10 @@ async def _handle_preview_request(
 ) -> web.StreamResponse:
     if request.method not in _PREVIEW_METHODS or request.path not in PREVIEW_PAGE_PATHS:
         return await handler(request)
+
+    switch_response = _ui_mode_switch_response(request)
+    if switch_response is not None:
+        raise switch_response
 
     if resolve_ui_mode(request) != "next":
         return await _serve_legacy(request, handler)

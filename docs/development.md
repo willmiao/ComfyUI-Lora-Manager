@@ -114,7 +114,7 @@ npm run build       # vue-tsc --noEmit + vite build -> ../static/webui
 npm run dev         # Vite dev server on port 5173 proxying to LM_BACKEND (default http://127.0.0.1:8188)
 ```
 
-Production serves `static/webui/` using `static/webui/manifest.json` when the `lm_ui_mode=next` cookie selects the new UI (or `DEFAULT_UI_MODE` is `next`). `static/webui/` is **tracked in git** and its tip on `main` must match `webui` sources because nightly users pull `main` directly. **Ubuntu CI builds and commits `static/webui/` on `main` automatically**; local commits stay source-only:
+Production serves `static/webui/` using `static/webui/manifest.json` when the `lm_ui_mode=next` cookie selects the new UI (or `DEFAULT_UI_MODE` is `next`). Opening a migrated page with `?ui=next` or `?ui=legacy` switches that cookie and redirects to the clean URL (useful as a manual escape link back to Classic). `static/webui/` is **tracked in git** and its tip on `main` must match `webui` sources because nightly users pull `main` directly. **Ubuntu CI builds and commits `static/webui/` on `main` automatically**; local commits stay source-only:
 
 ```bash
 git add webui/src webui/tests
