@@ -2017,7 +2017,7 @@ function clearTriggerCopyTimers(): void {
 }
 
 async function onCopyTriggerWord(word: string): Promise<void> {
-  await copyValue(word, t('webui.detail.triggerWordCopied', { word }))
+  await copyValue(word, t('uiHelpers.clipboard.copied', {}))
 }
 
 function scheduleTriggerWordCopy(word: string): void {
@@ -2197,13 +2197,10 @@ const FIELD_RETURN_SELECTOR: Record<InlineField, string> = {
   modelDescription: '[data-testid="detail-model-description-edit"]',
 }
 
-const triggersExpanded = ref(false)
 const notesExpanded = ref(false)
 const aboutExpanded = ref(false)
 const promptExpanded = ref(false)
 const negativePromptExpanded = ref(false)
-const triggerListEl = ref<HTMLElement | null>(null)
-const triggerOverflow = ref(false)
 const notesBodyEl = ref<HTMLElement | null>(null)
 const notesOverflow = ref(false)
 const aboutBodyEl = ref<HTMLElement | null>(null)
@@ -2312,8 +2309,6 @@ function resetInlineState(force = false): void {
 }
 
 function checkInlineOverflows(): void {
-  const tl = triggerListEl.value
-  triggerOverflow.value = tl ? tl.scrollHeight > tl.clientHeight + 2 : false
   const nb = notesBodyEl.value
   notesOverflow.value = nb ? nb.scrollHeight > nb.clientHeight + 2 : false
   const ab = aboutBodyEl.value
@@ -2873,7 +2868,6 @@ onMounted(() => {
 watch(
   [
     () => detail.value?.triggerWords,
-    triggersExpanded,
     notesExpanded,
     aboutExpanded,
     promptExpanded,
@@ -5410,14 +5404,6 @@ onBeforeUnmount(() => {
                     </h2>
                     <div class="flex items-center gap-0.5">
                       <button
-                        v-if="(triggerOverflow || triggersExpanded) && activeInlineField !== 'triggers'"
-                        type="button"
-                        class="rounded-md px-1.5 py-1 text-xs font-medium text-accent hover:bg-accent-soft"
-                        :aria-expanded="triggersExpanded ? 'true' : 'false'"
-                        data-testid="detail-triggers-expand"
-                        @click="triggersExpanded = !triggersExpanded"
-                      >{{ triggersExpanded ? t('webui.detail.collapse', {}) : t('webui.detail.expandAll', {}) }}</button>
-                      <button
                         v-if="activeInlineField !== 'triggers'"
                         type="button"
                         class="lm-field-edit-btn lm-edit-btn-quiet"
@@ -5531,9 +5517,7 @@ onBeforeUnmount(() => {
                   <template v-else>
                     <div
                       v-if="detail.triggerWords.length"
-                      ref="triggerListEl"
                       class="lm-ov-trig-list"
-                      :class="{ 'is-expanded': triggersExpanded }"
                       data-testid="detail-trigger-list"
                     >
                       <button
@@ -5541,12 +5525,13 @@ onBeforeUnmount(() => {
                         :key="word"
                         type="button"
                         class="lm-trig-chip"
-                        :title="t('modals.model.triggerWords.copyOrEditWord', {})"
+                        :title="word"
+                        :aria-label="`${word} — ${t('modals.model.triggerWords.copyOrEditWord', {})}`"
                         data-testid="detail-trigger-word"
                         @click="scheduleTriggerWordCopy(word)"
                         @dblclick="onTriggerChipDoubleClick(word, index, $event)"
                       >
-                        <span class="truncate">{{ word }}</span>
+                        <span>{{ word }}</span>
                       </button>
                     </div>
                     <p v-else class="mt-1 text-xs text-subtle" data-testid="detail-no-trigger-words">{{ t('modals.model.triggerWords.noTriggerWordsNeeded', {}) }}</p>
@@ -5557,7 +5542,7 @@ onBeforeUnmount(() => {
                 <div v-if="capabilities.triggerMode === 'compact' && activeInlineField !== 'triggers'" class="mt-2.5 flex items-center gap-2 rounded-lg border border-line bg-surface/60 px-3 py-1.5" data-testid="detail-trigger-compact-strip">
                   <span class="shrink-0 text-xs font-medium text-muted">{{ t('modals.model.triggerWords.label', {}) }}</span>
                   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                    <button v-for="word in detail.triggerWords" :key="word" type="button" class="lm-trig-chip" style="height:24px" :title="word" data-testid="detail-trigger-word" @click="onCopyTriggerWord(word)"><span class="truncate">{{ word }}</span></button>
+                    <button v-for="word in detail.triggerWords" :key="word" type="button" class="lm-trig-chip lm-trig-chip-compact" :title="word" :aria-label="`${word} — ${t('modals.model.triggerWords.copyOrEditWord', {})}`" data-testid="detail-trigger-word" @click="onCopyTriggerWord(word)"><span>{{ word }}</span></button>
                   </div>
                   <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('modals.model.triggerWords.edit', {})" :title="t('modals.model.triggerWords.edit', {})" data-testid="detail-edit-triggers" @click="startInlineEdit('triggers', $event.currentTarget)">
                     <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
@@ -6444,31 +6429,30 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 6px;
-  max-height: 62px;
   margin-top: 7px;
-  overflow: hidden;
-}
-.lm-ov-trig-list.is-expanded {
-  max-height: 138px;
-  overflow-y: auto;
-  padding-right: 4px;
-  scrollbar-width: thin;
 }
 .lm-trig-chip {
   display: inline-flex;
-  height: 30px;
+  min-height: 30px;
   max-width: 100%;
   align-items: center;
-  overflow: hidden;
   border: 1px solid var(--lm-line-strong);
   border-radius: 6px;
   background: var(--lm-ground);
-  padding: 0 10px;
+  padding: 4px 10px;
   font-family: var(--font-mono);
   font-size: var(--lm-fs-label);
+  line-height: 1.4;
   color: var(--lm-ink-soft);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: copy;
   transition: border-color 140ms ease, background-color 140ms ease;
+}
+.lm-trig-chip-compact {
+  min-height: 24px;
+  padding: 2px 8px;
 }
 .lm-trig-chip:hover {
   border-color: var(--lm-accent-border);

@@ -256,6 +256,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
 
     // Trigger words.
     expect(qa('detail-trigger-word').map((word) => textOf(word))).toEqual(['elden ring style', 'yoshitaka amano'])
+    expect(qa('detail-trigger-word')[0]!.getAttribute('title')).toBe('elden ring style')
     expect(textOf(q('detail-trigger-words-card'))).not.toContain('Click any word to copy it.')
 
     // Usage tips.
@@ -293,6 +294,22 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(source.getAttribute('target')).toBe('_blank')
     expect(source.getAttribute('rel')).toBe('noopener noreferrer')
     expect(textOf(source)).toContain('View on Civitai')
+  })
+
+  it('renders every trigger word in full with the word itself as the chip tooltip', async () => {
+    const words = [
+      'elden ring style',
+      'a deliberately long trigger phrase that must wrap instead of being cut off with an ellipsis',
+      ...Array.from({ length: 18 }, (_, index) => `trigger-${index + 1}`),
+    ]
+    await mountReady({ civitai: { ...makeDetailMetadata().civitai, trainedWords: words } })
+
+    const chips = qa('detail-trigger-word')
+    expect(chips.map((chip) => textOf(chip))).toEqual(words)
+    expect(chips.every((chip) => chip.getAttribute('title') === textOf(chip))).toBe(true)
+    expect(chips.every((chip) => chip.querySelector('.truncate') === null)).toBe(true)
+    expect(chips[1]!.getAttribute('aria-label')).toContain(words[1]!)
+    expect(qExists('detail-triggers-expand')).toBe(false)
   })
 
   it('only paints the collapse fade over Notes and About when their collapsed text overflows', async () => {
@@ -572,6 +589,8 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(clipboard.copyText).not.toHaveBeenCalledWith('elden ring style')
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style')
+    expect(toastMessages(toast).at(-1)).toBe('Copied to clipboard')
+    expect(toastMessages(toast).at(-1)).not.toContain('elden ring style')
     expect(qExists('detail-copy-all-trigger-words')).toBe(false)
 
     expect(qExists('detail-copy-location')).toBe(false)
