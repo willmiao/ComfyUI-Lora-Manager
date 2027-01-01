@@ -1159,6 +1159,100 @@ async def test_self_update_guard_ignores_zip_and_placeholder_git_dirs(monkeypatc
     (tmp_path / ".git").mkdir()
     assert update_routes.UpdateRoutes._self_update_block_reason(str(tmp_path)) is None
 
+
+@pytest.mark.asyncio
+async def test_check_updates_failure_still_returns_local_context_and_block_info(monkeypatch, tmp_path):
+    repo = _init_real_repo(tmp_path, branch="main")
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+    (tmp_path / "tracked.txt").write_text("dirty source")
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_get_local_version", staticmethod(lambda: "v1.3.4"))
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_get_git_info",
+        staticmethod(lambda: {"short_hash": "abc1234", "branch": "main", "commit_date": "2026-01-01"}),
+    )
+
+    async def _fail_remote(*args, **kwargs):
+        raise update_routes._UpdateCheckFetchError("GitHub rate limit exceeded")
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_fetch_remote_update_info", staticmethod(_fail_remote))
+    data = _raw_body(await update_routes.UpdateRoutes.check_updates(
+        _fake_request(query_params={"nightly": "false"}, app={})
+    ))
+
+    assert data["success"] is False
+    assert "rate limit" in data["error"]
+    assert "latest_version" not in data
+    assert data["current_version"] == "v1.3.4"
+    assert data["has_git"] is True
+    assert data["git_info"]["short_hash"] == "abc1234"
+    assert data["self_update_block"]["code"] == "dirty"
+    assert repo.head.commit is not None
+
+
+@pytest.mark.asyncio
+async def test_perform_and_switch_surface_git_update_failure_detail(monkeypatch, tmp_path):
+    _init_real_repo(tmp_path, branch="main")
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+
+    async def _fail_git(*args, **kwargs):
+        return False, "git fetch failed: simulated network timeout"
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_perform_git_update", staticmethod(_fail_git))
+
+    update_resp = _raw_body(await update_routes.UpdateRoutes.perform_update(_fake_request({"nightly": True})))
+    switch_resp = _raw_body(await update_routes.UpdateRoutes.switch_channel(_fake_request({"channel": "nightly"})))
+
+    assert update_resp["success"] is False
+    assert update_resp["error"] == "git fetch failed: simulated network timeout"
+    assert switch_resp["success"] is False
+    assert switch_resp["error"] == "git fetch failed: simulated network timeout"
+
+
+@pytest.mark.asyncio
+async def test_perform_git_update_giterror_returns_detail(monkeypatch, tmp_path):
+    import sys
+    import types
+
+    class GitError(Exception):
+        pass
+
+    class _Remote:
+        def fetch(self, **kwargs):
+            raise GitError("stderr: could not read from remote repository")
+
+    class _Repo:
+        def __init__(self, path):
+            self.remotes = types.SimpleNamespace(origin=_Remote())
+
+    fake_git = types.SimpleNamespace(
+        Repo=_Repo,
+        exc=types.SimpleNamespace(GitError=GitError),
+    )
+    monkeypatch.setitem(sys.modules, "git", fake_git)
+
+    success, detail = await update_routes.UpdateRoutes._perform_git_update(str(tmp_path), nightly=False)
+
+    assert success is False
+    assert "could not read from remote repository" in detail
+
+
+@pytest.mark.asyncio
+async def test_guard_403_includes_structured_self_update_block(monkeypatch, tmp_path):
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+    monkeypatch.setenv("LORA_MANAGER_DISABLE_SELF_UPDATE", "1")
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_download_and_replace_zip",
+        staticmethod(lambda *args, **kwargs: pytest.fail("blocked update must not download")),
+    )
+
+    resp = await update_routes.UpdateRoutes.perform_update(_fake_request({"nightly": False}))
+    data = _raw_body(resp)
+
+    assert resp.status == 403
+    assert data["self_update_block"]["code"] == "env"
+
 class _ForbiddenGithubDownloader:
     def __init__(self):
         self.urls = []

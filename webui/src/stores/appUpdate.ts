@@ -1,6 +1,10 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { checkAppUpdates, type AppUpdateCheckResult } from '@/api/updater'
+import {
+  checkAppUpdates,
+  type AppUpdateCheckResult,
+  type SelfUpdateBlockInfo,
+} from '@/api/updater'
 import { useUiStore } from '@/stores/ui'
 import { STORAGE_KEYS } from '@/lib/storageKeys'
 import { readStorage, writeStorage } from '@/runtime/theme'
@@ -79,6 +83,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
   const ui = useUiStore()
   const results = ref<Partial<Record<UpdateChannel, AppUpdateCheckResult>>>({})
   const errors = ref<Partial<Record<UpdateChannel, string>>>({})
+  const selfUpdateBlocks = ref<Partial<Record<UpdateChannel, SelfUpdateBlockInfo | null>>>({})
   const checkedAt = ref<Partial<Record<UpdateChannel, number>>>({})
   const checking = reactive<Record<UpdateChannel, boolean>>({ release: false, nightly: false })
   const dialogOpen = ref(false)
@@ -144,6 +149,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
           results.value[channel] = res
           checkedAt.value[channel] = Date.now()
         }
+        selfUpdateBlocks.value[channel] = res?.self_update_block || null
       } catch (error) {
         errors.value[channel] = (error as Error)?.message || 'Could not reach update server'
         delete results.value[channel]
@@ -178,6 +184,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
   return {
     results,
     errors,
+    selfUpdateBlocks,
     checkedAt,
     checking,
     dialogOpen,

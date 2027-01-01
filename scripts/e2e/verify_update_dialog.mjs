@@ -350,7 +350,7 @@ try {
   assert(norm(await page.locator('[data-testid="app-update-recent-commits"]').textContent()).includes(RECENT_COMMITS[0].subject), "commit subject is rendered");
   assert((await page.locator('[data-testid="app-update-github-link"]').getAttribute("href")) === "https://github.com/willmiao/ComfyUI-Lora-Manager/commits/main", "GitHub link points at main history");
   assert(await page.locator('[data-testid="app-update-uptodate-badge"]').isVisible(), "up-to-date badge is shown");
-  assert(await page.locator('[data-testid="app-update-now"]').isDisabled(), "Update now is disabled");
+  assert((await page.locator('[data-testid="app-update-now"]').count()) === 0, "redundant disabled Update now is hidden when up to date");
   await dialogFits("app-update-dialog", "update dialog");
   await screenshot("update-nightly-uptodate");
   await closeUpdateDialog();
@@ -378,8 +378,9 @@ try {
   await page.locator('[data-testid="app-update-now"]:not([disabled])').waitFor({ state: "visible" });
   await page.waitForTimeout(150);
   await page.locator('[data-testid="app-update-now"]').click();
-  await page.locator('[data-testid="app-update-confirm-accept"]').click();
   await page.locator('[data-testid="app-update-reload"]').waitFor({ state: "visible" });
+  assert(await page.locator('[data-testid="app-update-status"]').isVisible(), "release success status is visible without scrolling");
+  assert((await page.locator('[data-testid="app-update-status"]').textContent()).includes(tr("update.completion.restartMessage")), "release success asks for restart");
 
   const storedRaw = await recapKey();
   assert(Boolean(storedRaw), "release recap is saved before reload");
@@ -450,8 +451,8 @@ try {
   assert(norm(await page.locator('[data-testid="app-update-changelog-heading"]').textContent()) === expected.changelog, "behind nightly still shows pending commits");
   assert(norm(await page.locator('[data-testid="app-update-changelog"]').textContent()).includes("fix(recipes): keep imported prompts intact"), "pending nightly commits are shown before updating");
   await page.locator('[data-testid="app-update-now"]').click();
-  await page.locator('[data-testid="app-update-confirm-accept"]').click();
   await page.locator('[data-testid="app-update-reload"]').waitFor({ state: "visible" });
+  assert(await page.locator('[data-testid="app-update-status"]').isVisible(), "nightly success status is visible without scrolling");
 
   const nightlyStored = JSON.parse((await recapKey()) ?? "null");
   assert(nightlyStored && nightlyStored.channel === "nightly" && nightlyStored.toVersion === "main-9f3c2a1", "nightly recap stores the new main version");

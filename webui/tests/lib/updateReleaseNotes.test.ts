@@ -84,7 +84,7 @@ describe('buildReleaseNoteGroups', () => {
     }), true)).toEqual([])
   })
 
-  it('falls back to stable notes when the nightly compare delta is unavailable', () => {
+  it('never substitutes stable notes when the nightly compare delta is unavailable', () => {
     const groups = buildReleaseNoteGroups(result({
       nightly: true,
       latest_version: 'main-9999999',
@@ -94,8 +94,6 @@ describe('buildReleaseNoteGroups', () => {
       releases: [{ version: 'v3.0.0', is_latest: true, changelog: ['Feature A'] }],
     }), true)
 
-    expect(groups).toHaveLength(1)
-    expect(groups[0].version).toBe('v3.0.0')
-    expect(groups[0].nightly).toBe(false)
+    expect(groups).toEqual([])
   })
 })

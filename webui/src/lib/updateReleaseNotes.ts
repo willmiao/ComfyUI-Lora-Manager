@@ -72,12 +72,10 @@ export function buildReleaseNoteGroups(
         items,
       }]
     }
-    // Compare succeeded but every pending commit was an artifact rebuild:
-    // there is no user-facing changelog, so hide the card.
-    if (Number(result.behind_by || 0) > 0) return []
-    // No commit delta available (ZIP install, unknown local hash, compare
-    // failure): keep the legacy fallback of showing the latest stable notes.
-    return stableGroups()
+    // Artifact-only updates, or no commit delta available (ZIP install,
+    // unknown local hash, compare failure): never substitute stable release
+    // notes for a main-branch update; the target hash is in the version card.
+    return []
   }
   return stableGroups()
 }

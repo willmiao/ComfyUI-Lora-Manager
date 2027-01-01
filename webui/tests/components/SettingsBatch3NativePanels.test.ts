@@ -372,7 +372,7 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     expect(String(vi.mocked(assignLocation).mock.calls[0][0])).toContain('_lm_reload=')
   })
 
-  it('AppUpdate dialog runs read-only check on open, only calls switchAppChannel/performAppUpdate after explicit confirm', async () => {
+  it('AppUpdate dialog runs read-only check on open and confirms channel switches before POST', async () => {
     const { ui } = await mountSettings()
     q('settings-nav-about').click()
     await flushPromises()
@@ -396,9 +396,11 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     // Cancel channel switch confirm -> still zero POST
     q('app-update-switch-channel').click()
     await flushPromises()
-    q('app-update-confirm-cancel').click()
+    q('app-update-cancel').click()
     await flushPromises()
     expect(switchAppChannel).not.toHaveBeenCalled()
+    expect(exists('app-update-channel-confirm-accept')).toBe(false)
+    expect(exists('app-update-dialog')).toBe(true)
 
     // Confirm channel switch -> POST once and local channel updated
     q('app-update-switch-channel').click()
@@ -411,22 +413,15 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     expect(ui.settings.update_channel).toBe('nightly')
     expect(exists('app-update-reload')).toBe(true)
 
-    // Perform update Cancel then Confirm
+    // Reopen on release -> Update now runs directly without a second confirm
     ui.setSettings({ ...ui.settings, update_channel: 'release' })
     q('app-update-close').click() // close after success so reload state resets on reopen
     await flushPromises()
     q('settings-open-update').click()
     await flushPromises()
 
-    q('app-update-now').click()
-    await flushPromises()
-    q('app-update-confirm-cancel').click()
-    await flushPromises()
     expect(performAppUpdate).not.toHaveBeenCalled()
-
     q('app-update-now').click()
-    await flushPromises()
-    q('app-update-confirm-accept').click()
     await flushPromises()
     expect(performAppUpdate).toHaveBeenCalledTimes(1)
     expect(performAppUpdate).toHaveBeenCalledWith(false)
@@ -555,7 +550,7 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
 })
 
 describe('Batch 4 follow-up updater self-update guard UI', () => {
-  it('shows git branch install type and disables update actions when server blocks dev checkout update', async () => {
+  it('shows git branch install type and maps a late 403 block into a localized warning without a duplicate error', async () => {
     vi.mocked(checkAppUpdates).mockResolvedValue({
       success: true,
       current_version: '1.3.4',
@@ -577,14 +572,16 @@ describe('Batch 4 follow-up updater self-update guard UI', () => {
     expect(q('app-update-commit').textContent).toContain('d86ac11')
 
     vi.mocked(performAppUpdate).mockRejectedValueOnce(
-      new Error("Self-update is disabled on development git branch 'feature/webui-rewrite'. Please update through an installed release's in-app updater."),
+      Object.assign(new Error("Self-update is disabled on development git branch 'feature/webui-rewrite'."), {
+        selfUpdateBlock: { code: 'branch', branch: 'feature/webui-rewrite' },
+      }),
     )
     q('app-update-now').click()
     await flushPromises()
-    q('app-update-confirm-accept').click()
-    await flushPromises()
 
-    expect(q('app-update-error').textContent).toContain('Self-update is disabled')
+    expect(performAppUpdate).toHaveBeenCalledTimes(1)
+    expect(q('app-update-self-update-block').textContent).toContain('feature/webui-rewrite')
+    expect(exists('app-update-error')).toBe(false)
     expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
   })
 
@@ -643,12 +640,13 @@ describe('Updater nightly display regressions', () => {
     await openUpdateDialog({ update_channel: 'nightly' })
 
     expect(q('app-update-latest-label').textContent).toBe('Latest main')
-    expect(q('app-update-latest-version').textContent).toBe('Up to date (8888888 · 2026-07-28)')
+    expect(q('app-update-latest-version').textContent).toBe('8888888 · 2026-07-28')
     expect(q('app-update-install-type').textContent).toContain('Git')
     expect(q('app-update-commit').textContent).toContain('8888888')
     expect(q('app-update-commit').textContent).toContain('2026-07-27')
     expect(exists('app-update-uptodate-badge')).toBe(true)
-    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
+    expect(exists('app-update-now')).toBe(false)
+    expect(exists('app-update-footer')).toBe(false)
     // Never repeat the tip commit (often a bundle rebuild) as release notes.
     expect(exists('app-update-changelog')).toBe(false)
     expect(exists('app-update-github-link')).toBe(false)
@@ -689,10 +687,10 @@ describe('Updater nightly display regressions', () => {
     } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
     await openUpdateDialog({ update_channel: 'nightly' })
 
-    expect(q('app-update-latest-version').textContent).toBe('Up to date (ee03f66 · 2026-12-28)')
+    expect(q('app-update-latest-version').textContent).toBe('ee03f66 · 2026-12-28')
     expect(exists('app-update-uptodate-badge')).toBe(true)
     expect(exists('app-update-available-badge')).toBe(false)
-    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
+    expect(exists('app-update-now')).toBe(false)
     expect(exists('app-update-changelog')).toBe(false)
     expect(q('app-update-commit').textContent).toContain('79f7eec')
   })
@@ -708,8 +706,9 @@ describe('Updater nightly display regressions', () => {
     } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
     await openUpdateDialog({ update_channel: 'nightly' })
 
-    expect(q('app-update-latest-version').textContent).toBe('3 commits behind main (9999999 · 2026-07-29)')
+    expect(q('app-update-latest-version').textContent).toBe('9999999 · 2026-07-29')
     expect(exists('app-update-available-badge')).toBe(true)
+    expect(q('app-update-available-badge').textContent).toBe('3 commits behind main')
     expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(false)
     expect(q('app-update-changelog').textContent).toContain('commit one')
     expect(q('app-update-changelog').textContent).not.toContain('Feature A')
@@ -732,22 +731,26 @@ describe('Updater nightly display regressions', () => {
     expect(exists('app-update-changelog')).toBe(false)
   })
 
-  it('falls back to stable release notes when nightly commit delta is unavailable', async () => {
+  it('hides stable release notes when nightly commit delta is unavailable', async () => {
     vi.mocked(checkAppUpdates).mockResolvedValue({
       ...nightlyBase,
       latest_version: 'main-9999999',
       update_available: true,
       behind_by: 0,
+      has_git: false,
       changelog: [],
     } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
     await openUpdateDialog({ update_channel: 'nightly' })
 
-    expect(q('app-update-changelog').textContent).toContain('Feature A')
-    const link = q<HTMLAnchorElement>('app-update-github-link')
-    expect(link.href).toBe('https://github.com/willmiao/ComfyUI-Lora-Manager/commits/main')
+    expect(exists('app-update-changelog')).toBe(false)
+    expect(q('app-update-latest-version').textContent).not.toContain('Up to date')
+    expect(exists('app-update-available-badge')).toBe(true)
+    expect(exists('app-update-uptodate-badge')).toBe(false)
+    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(false)
+    expect(exists('app-update-github-link')).toBe(false)
   })
 
-  it('disables Update now when a check reports no update available', async () => {
+  it('omits the redundant update footer when up to date', async () => {
     vi.mocked(checkAppUpdates).mockResolvedValue({
       success: true,
       current_version: 'v1.3.4',
@@ -760,10 +763,11 @@ describe('Updater nightly display regressions', () => {
 
     expect(q('app-update-latest-version').textContent).toBe('v1.3.4')
     expect(exists('app-update-uptodate-badge')).toBe(true)
-    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
+    expect(exists('app-update-now')).toBe(false)
+    expect(exists('app-update-footer')).toBe(false)
   })
 
-  it('toggles update notifications from the dialog footer and persists the preference', async () => {
+  it('toggles update notifications from the version summary and persists the preference', async () => {
     vi.mocked(checkAppUpdates).mockResolvedValue({
       success: true,
       current_version: 'v1.3.4',
@@ -786,6 +790,126 @@ describe('Updater nightly display regressions', () => {
     await flushPromises()
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(localStorage.getItem('lora_manager_show_update_notifications')).toBe('true')
+  })
+
+  it('runs release updates directly from Update now and pins progress and restart guidance above the scroller', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.3.5',
+      update_available: true,
+      nightly: false,
+      has_git: true,
+      git_info: { branch: 'main', short_hash: 'abc1234' },
+    })
+    let finishUpdate: ((value: { success: boolean; message: string; new_version: string }) => void) | null = null
+    vi.mocked(performAppUpdate).mockImplementationOnce(() => new Promise((resolve) => {
+      finishUpdate = resolve
+    }))
+    await openUpdateDialog()
+
+    q('app-update-now').click()
+    await flushPromises()
+
+    expect(performAppUpdate).toHaveBeenCalledTimes(1)
+    expect(exists('app-update-confirm-update')).toBe(false)
+    expect(q('app-update-progress').textContent).toContain('Updating')
+    expect(exists('app-update-available-badge')).toBe(false)
+    expect(exists('app-update-uptodate-badge')).toBe(false)
+    expect(exists('app-update-now')).toBe(false)
+    expect(q<HTMLButtonElement>('app-update-close').disabled).toBe(true)
+    expect(q<HTMLButtonElement>('app-update-notifications').disabled).toBe(true)
+    expect(q<HTMLButtonElement>('app-update-channel-release').disabled).toBe(true)
+    expect(q<HTMLButtonElement>('app-update-cancel').disabled).toBe(true)
+
+    finishUpdate!({ success: true, message: 'Successfully updated to v1.3.5', new_version: 'v1.3.5' })
+    await flushPromises()
+
+    expect(q('app-update-current-version').textContent).toBe('v1.3.5')
+    expect(exists('app-update-updated-badge')).toBe(true)
+    expect(exists('app-update-available-badge')).toBe(false)
+    const status = q('app-update-status')
+    expect(status.textContent).toContain('Successfully updated to v1.3.5')
+    expect(status.textContent).toContain('restart ComfyUI or LoRA Manager')
+    expect(status.textContent).toContain('reload your browser')
+    const scroller = document.querySelector('[data-testid="app-update-dialog"] .overflow-y-auto')!
+    expect(scroller.contains(status)).toBe(false)
+    expect(exists('app-update-reload')).toBe(true)
+  })
+
+  it('shows backend git failure details in a fixed alert above the scroller and keeps Update now retryable', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.3.5',
+      update_available: true,
+      nightly: false,
+      has_git: true,
+    })
+    vi.mocked(performAppUpdate).mockRejectedValueOnce(new Error('git fetch failed: network timeout'))
+    await openUpdateDialog()
+
+    q('app-update-now').click()
+    await flushPromises()
+
+    const error = q('app-update-error')
+    expect(error.textContent).toBe('git fetch failed: network timeout')
+    expect(document.querySelector('[data-testid="app-update-dialog"] .overflow-y-auto')!.contains(error)).toBe(false)
+    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(false)
+    expect(exists('app-update-available-badge')).toBe(false)
+  })
+
+  it('surfaces self-update block reasons from check-updates upfront and disables Update now', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.3.5',
+      update_available: true,
+      nightly: false,
+      has_git: true,
+      self_update_block: { code: 'branch', branch: 'feature/demo' },
+    } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
+    await openUpdateDialog()
+
+    expect(q('app-update-self-update-block').textContent).toContain('feature/demo')
+    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
+    q('app-update-now').click()
+    await flushPromises()
+    expect(performAppUpdate).not.toHaveBeenCalled()
+  })
+
+  it('keeps local install facts visible when a channel check fails', async () => {
+    vi.mocked(checkAppUpdates).mockImplementation(async (nightly: boolean) => {
+      if (nightly) {
+        return {
+          success: false,
+          error: 'GitHub compare API rate limit exceeded',
+          current_version: 'v1.3.4',
+          has_git: true,
+          git_info: { branch: 'main', short_hash: 'abc1234', commit_date: '2026-01-01' },
+          self_update_block: null,
+        } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>
+      }
+      return {
+        success: true,
+        current_version: 'v1.3.4',
+        latest_version: 'v1.3.4',
+        update_available: false,
+        nightly: false,
+        has_git: true,
+        git_info: { branch: 'main', short_hash: 'abc1234', commit_date: '2026-01-01' },
+      } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>
+    })
+    await openUpdateDialog()
+
+    q('app-update-channel-nightly').click()
+    await flushPromises()
+
+    expect(q('app-update-current-version').textContent).toBe('v1.3.4')
+    expect(q('app-update-latest-version').textContent).toBe('—')
+    expect(q('app-update-commit').textContent).toContain('abc1234')
+    expect(q('app-update-error').textContent).toContain('rate limit')
+    expect(q<HTMLButtonElement>('app-update-switch-channel').disabled).toBe(false)
   })
 })
 
@@ -823,8 +947,6 @@ describe('Update recap persisted after updating', () => {
     await openUpdateDialog()
 
     q('app-update-now').click()
-    await flushPromises()
-    q('app-update-confirm-accept').click()
     await flushPromises()
 
     const raw = localStorage.getItem('lora_manager_pending_update_recap')
@@ -874,6 +996,23 @@ describe('Update recap persisted after updating', () => {
 
     q('app-update-channel-nightly').click()
     await flushPromises()
+    q('app-update-switch-channel').click()
+    await flushPromises()
+
+    const confirmButton = q<HTMLButtonElement>('app-update-channel-confirm-accept')
+    expect(confirmButton.textContent).toBe('Confirm switch')
+    expect(exists('app-update-switch-channel')).toBe(false)
+    expect(exists('app-update-confirm-channel')).toBe(false)
+    const cancelButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-testid="app-update-dialog"] button'))
+      .filter((el) => el.textContent?.trim() === 'Cancel')
+    expect(cancelButtons).toHaveLength(1)
+    expect(cancelButtons[0].getAttribute('data-testid')).toBe('app-update-cancel')
+
+    cancelButtons[0].click()
+    await flushPromises()
+    expect(exists('app-update-channel-confirm-accept')).toBe(false)
+    expect(exists('app-update-switch-channel')).toBe(true)
+
     q('app-update-switch-channel').click()
     await flushPromises()
     q('app-update-channel-confirm-accept').click()

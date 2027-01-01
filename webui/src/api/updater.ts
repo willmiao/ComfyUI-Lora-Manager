@@ -14,6 +14,12 @@ export interface RecentMainCommit {
   date?: string
 }
 
+export interface SelfUpdateBlockInfo {
+  code: 'env' | 'branch' | 'dirty' | string
+  branch?: string
+  message?: string
+}
+
 export interface AppUpdateRelease {
   version?: string
   changelog?: unknown
@@ -35,6 +41,7 @@ export interface AppUpdateCheckResult {
   commit_date?: string
   git_info?: { commit_hash?: string; short_hash?: string; branch?: string; commit_date?: string }
   error?: string
+  self_update_block?: SelfUpdateBlockInfo | null
 }
 
 export async function fetchAppVersionInfo(client: HttpClient = defaultHttp): Promise<AppVersionInfo> {
@@ -54,31 +61,48 @@ export async function checkAppUpdates(
 }
 
 /** Performs the actual plugin code update (git checkout or ZIP replace) on the server. */
-export async function performAppUpdate(nightly: boolean): Promise<{ success?: boolean; message?: string; new_version?: string; previous_version?: string; error?: string }> {
+export type AppUpdateRequestError = Error & { selfUpdateBlock?: SelfUpdateBlockInfo }
+
+function updateActionError(
+  data: { error?: string; self_update_block?: SelfUpdateBlockInfo | null } | null,
+  status: number,
+  fallback: string,
+): AppUpdateRequestError {
+  const error = new Error(data?.error || `${fallback} (${status})`) as AppUpdateRequestError
+  if (data?.self_update_block) error.selfUpdateBlock = data.self_update_block
+  return error
+}
+
+interface AppUpdateActionResponse {
+  success?: boolean
+  message?: string
+  new_version?: string
+  previous_version?: string
+  error?: string
+  self_update_block?: SelfUpdateBlockInfo | null
+}
+
+export async function performAppUpdate(nightly: boolean): Promise<AppUpdateActionResponse> {
   const res = await fetch(runtime.url('/api/lm/perform-update'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nightly }),
     credentials: 'same-origin',
   })
-  const data = await res.json().catch(() => null) as { success?: boolean; message?: string; new_version?: string; previous_version?: string; error?: string } | null
-  if (!res.ok || !data || data.success === false) {
-    throw new Error(data?.error || `Update failed (${res.status})`)
-  }
+  const data = await res.json().catch(() => null) as AppUpdateActionResponse | null
+  if (!res.ok || !data || data.success === false) throw updateActionError(data, res.status, 'Update failed')
   return data
 }
 
 /** Switches installed code channel (performs git checkout on server) — never a pure preference toggle. */
-export async function switchAppChannel(channel: 'release' | 'nightly'): Promise<{ success?: boolean; new_version?: string; previous_version?: string; error?: string }> {
+export async function switchAppChannel(channel: 'release' | 'nightly'): Promise<AppUpdateActionResponse> {
   const res = await fetch(runtime.url('/api/lm/switch-channel'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ channel }),
     credentials: 'same-origin',
   })
-  const data = await res.json().catch(() => null) as { success?: boolean; new_version?: string; previous_version?: string; error?: string } | null
-  if (!res.ok || !data || data.success === false) {
-    throw new Error(data?.error || `Channel switch failed (${res.status})`)
-  }
+  const data = await res.json().catch(() => null) as AppUpdateActionResponse | null
+  if (!res.ok || !data || data.success === false) throw updateActionError(data, res.status, 'Channel switch failed')
   return data
 }
