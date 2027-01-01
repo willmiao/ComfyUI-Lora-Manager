@@ -43,6 +43,10 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 
 ## Project-Specific Conventions
 
+### Git History Searches
+
+- This checkout is a blobless partial clone (`[blob:none]`). History-wide pickaxe searches (`git log -S`, `git log -G`) lazy-fetch blobs and can stall for minutes; do not run them for routine context. Use `git log --oneline -n 20`, path-limited history, or the GitHub API instead.
+
 ### Migrations, Backfills, and Startup Work
 
 - Never add a library-wide migration, backfill, or repair that runs automatically on startup when its cost scales with the library (reading or rewriting per-model metadata, scanning example folders, moving/deleting files, or per-row database writes). Prefer lazy binding when a model is next edited, refreshed, or downloaded.
@@ -103,7 +107,8 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 - `locales/en.json` uses 2-space indentation; other locale files use 4-space indentation. Preserve `ensure_ascii=False` and one trailing newline.
 - Edit existing locale values in place and add keys with `scripts/sync_translation_keys.py`; do not serialize an entire locale file for a targeted change.
 - Leave `[TODO: Translate]` placeholders after syncing. Translate only when the feature owner requests it; never add Hebrew or Arabic translations unless their maintainers provide them.
-- Reworded English strings return to the translation queue. Read `docs/i18n-translation-guidelines.md` before translating anything.
+- Default translation scope is the keys added or reworded by the current change, in the 8 maintained locales. A full pending-backlog pass requires an explicit request; run `python scripts/i18n_pending_report.py` first to check the scope.
+- Reworded English strings return to the translation queue. Read `docs/i18n-translation-guidelines.md` (rules and workflow) and `docs/i18n-terminology.md` (per-language terms) before translating anything. Dated pass notes live in `docs/i18n-translation-history.md` and are not updated per pass.
 
 ## UI Verification
 
@@ -111,6 +116,7 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 - For `webui/` UI changes, run `cd webui && npm run build` first and verify the rebuilt `static/webui` bundle served with the `lm_ui_mode=next` cookie, not just jsdom tests or `npm run dev`.
 - Read `docs/testing/ui-verification.md` before browser, headless, or E2E verification.
 - Sandbox live checks with `--settings-path <sandbox>/settings` and model folders under `/tmp`; never write real settings, model libraries, workflows, caches, or other user state.
+- Update dialog and post-update recap flows have a reusable browser check: `node scripts/e2e/verify_update_dialog.mjs --url <sandbox>` (see `docs/testing/ui-verification.md`).
 
 ## Documentation
 
@@ -118,4 +124,6 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 - Architecture: `docs/architecture/overview.md`.
 - UI verification: `docs/testing/ui-verification.md`.
 - Translation: `docs/i18n-translation-guidelines.md`.
+- Translation terminology: `docs/i18n-terminology.md`.
+- Translation history (archive, not updated per pass): `docs/i18n-translation-history.md`.
 - README, Wiki, and in-app Help ownership rules: `docs/development.md`.

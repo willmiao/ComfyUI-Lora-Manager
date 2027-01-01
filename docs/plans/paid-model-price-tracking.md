@@ -228,7 +228,7 @@ extension is GET-only per `AGENTS.md`):
 * Optional, cheap win: include the price in the paid-download error text
   (`py/services/download_manager.py:1987-2031`, `py/services/use_cases/download_model_use_case.py:35`).
 * Strings: add to `locales/en.json`, then `python scripts/sync_translation_keys.py`, then **stop** —
-  do not translate the other locales (see `docs/i18n-translation-guidelines.md` §7).
+  do not translate the other locales (see the workflow in `docs/i18n-translation-guidelines.md`).
 
 ## 5. Phased tasks
 

@@ -9,6 +9,7 @@
     "test:vue": "cd vue-widgets && npx vitest run",
     "test:watch": "vitest",
     "test:coverage": "node scripts/run_frontend_coverage.js",
+    "test:e2e:update-dialog": "node scripts/e2e/verify_update_dialog.mjs",
     "test:e2e:windows-spelling": "node scripts/e2e/windows_spelling/verify.mjs",
     "check:webui-build": "node scripts/check_webui_build.mjs --verify"
   },

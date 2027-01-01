@@ -71,7 +71,7 @@ Implemented changes:
   ("Valid (empty template restores original filenames)"), added
   `confirmRevert`, removed the now-unused `emptyTemplateInfo`. Other locales
   re-synced with `[TODO: Translate]` placeholders — retranslation waits for
-  the feature owner's request per `docs/i18n-translation-guidelines.md` §7.
+  the feature owner's request per the workflow in `docs/i18n-translation-guidelines.md`.
 - Tests: revert / no-record-skip / same-name-skip cases in
   `tests/services/test_use_cases.py`; modal confirm-and-revert and
   cancel paths in

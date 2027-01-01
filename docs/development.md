@@ -15,6 +15,10 @@ git branch -d feature/wildcards-management
 
 Use the actual worktree and branch names for other features. `git branch -d` intentionally refuses to delete an unmerged branch; do not replace it with `-D` unless the unmerged work is deliberately being discarded.
 
+## Git history searches
+
+This checkout is a blobless partial clone (`[blob:none]`). History-wide pickaxe searches (`git log -S`, `git log -G`) lazy-fetch blobs on demand and can stall for minutes; do not use them for routine context. Use `git log --oneline -n 20`, path-limited history, or the GitHub API instead.
+
 ## Backend setup
 
 Install runtime and development dependencies:
@@ -162,6 +166,15 @@ python scripts/sync_translation_keys.py
 ```
 
 Keep the maintained JSON layout. New untranslated values in other locales are expected to remain `[TODO: Translate]` placeholders until the feature owner requests translations. Community-maintained locales (currently `he` and `ar`, see `docs/i18n-translation-guidelines.md`) never get a translation pass: their placeholders are stripped at load time and render as the embedded English.
+
+Translation scope defaults to the keys added or reworded by the current change in the 8 maintained locales. A full pending-backlog pass needs an explicit request; check the scope first with:
+
+```bash
+python scripts/i18n_pending_report.py
+python scripts/i18n_pending_report.py --locale zh-CN
+```
+
+Rules and workflow: `docs/i18n-translation-guidelines.md`; per-language terminology: `docs/i18n-terminology.md`; archived pass notes: `docs/i18n-translation-history.md` (not updated per pass).
 
 ## Windows-only bug reports
 

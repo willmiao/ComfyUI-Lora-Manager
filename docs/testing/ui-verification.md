@@ -49,3 +49,15 @@ If a cross-layer issue needs a live server, use the sandboxed helpers in `script
 - Open dialogs through their `data-testid` hooks (for example `header-support-trigger`, then wait on `support-dialog`); on narrow viewports open `mobile-nav-trigger` first.
 - Cover only the matrix the change needs (primary locale + theme, plus one fallback if locale logic changed). Assert computed styles and `document.fonts` face status programmatically; open screenshots only where visual judgement is required.
 - After cleanup (verify the pidfile command line before killing, delete the sandbox and its server log), ensure the final source has been built once with `cd webui && npm run build` for local verification; leave generated `static/webui/` uncommitted for CI to publish on `main`.
+
+### Update dialog and recap check
+
+`scripts/e2e/verify_update_dialog.mjs` covers the update dialog end to end against a running sandbox server: nightly up-to-date recent commits, the release update recap, and the nightly update recap. It mocks the update check and perform-update endpoints, so no real update is applied, but it writes `language` and `update_channel` to the target server's settings. Point it at a sandbox instance only.
+
+```bash
+# with a sandbox server already running on <port>
+CHROME_PATH=/path/to/chrome node scripts/e2e/verify_update_dialog.mjs \
+  --url http://127.0.0.1:<port> --locale zh-CN --screenshots <out-dir>
+```
+
+Use `--theme dark` for the dark palette, `--headed` to watch it run, or `npm run test:e2e:update-dialog -- --url http://127.0.0.1:<port>`. It requires `playwright-core` from the repo root and a Chrome/Chromium binary (or installed Chrome).
