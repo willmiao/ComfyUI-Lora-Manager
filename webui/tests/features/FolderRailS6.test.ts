@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   scanLoras: vi.fn(),
   refreshLoraUpdates: vi.fn(),
   fetchUnifiedFolderNodes: vi.fn(),
+  fetchAllFolderPaths: vi.fn(),
   deleteFolderByPath: vi.fn(),
   forgetModelFolder: vi.fn(),
 }))
@@ -71,6 +72,7 @@ beforeEach(() => {
   api.scanLoras.mockReset().mockResolvedValue({ success: true })
   api.refreshLoraUpdates.mockReset().mockResolvedValue({ success: true, records: [], events: [] })
   api.fetchUnifiedFolderNodes.mockReset().mockResolvedValue([])
+  api.fetchAllFolderPaths.mockReset().mockResolvedValue([])
   api.deleteFolderByPath.mockReset().mockResolvedValue({ success: true, dry_run: true, model_count: 0, file_count: 0, dir_count: 0, restorable: true })
   api.forgetModelFolder.mockReset().mockResolvedValue({ success: true })
 })
@@ -362,10 +364,8 @@ describe('FolderRail S6 folder context operations', () => {
     expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
   })
 
-  it('5. Show empty folders defaults true (merging unified-tree empty folders) and toggles off with persisted false', async () => {
-    api.fetchUnifiedFolderNodes.mockResolvedValue([
-      { name: 'EmptyOnly', path: 'EmptyOnly', count: 0, children: [{ name: 'NestedEmpty', path: 'EmptyOnly/NestedEmpty', count: 0, children: [] }] },
-    ])
+  it('5. Show empty folders defaults true (merging flat-list empty folders) and toggles off with persisted false', async () => {
+    api.fetchAllFolderPaths.mockResolvedValue(['EmptyOnly', 'EmptyOnly/NestedEmpty'])
     await mountRail('/loras')
     expect(localStorage.getItem('loras_showEmptyFolders')).toBeNull()
     expect(localStorage.getItem('lora_manager_loras_showEmptyFolders')).toBeNull()

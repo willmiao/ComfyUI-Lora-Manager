@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   scanLoras: vi.fn(),
   refreshLoraUpdates: vi.fn(),
   fetchUnifiedFolderNodes: vi.fn(),
+  fetchAllFolderPaths: vi.fn(),
   deleteFolderByPath: vi.fn(),
   forgetModelFolder: vi.fn(),
 }))
@@ -85,6 +86,7 @@ beforeEach(() => {
   api.fetchUnifiedFolderNodes.mockReset().mockResolvedValue([
     { name: 'EmptyDeep', path: 'EmptyDeep', count: 0, children: [] },
   ])
+  api.fetchAllFolderPaths.mockReset().mockResolvedValue(['EmptyDeep'])
   api.deleteFolderByPath.mockReset().mockImplementation(async (_p: string, dryRun: boolean) => ({
     success: true,
     dry_run: dryRun,
@@ -104,9 +106,9 @@ afterEach(() => {
 })
 
 describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
-  it('defaults showEmptyFolders to true when unset and fetches unified tree', async () => {
+  it('defaults showEmptyFolders to true when unset and fetches flat folder list', async () => {
     await mountRail('/loras')
-    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalled()
+    expect(api.fetchAllFolderPaths).toHaveBeenCalled()
     expect(document.querySelector('[data-folder-rel="EmptyDeep"]')).not.toBeNull()
 
     bq('sidebar-view-options').click()
@@ -117,7 +119,7 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
   it('respects explicit false showEmptyFolders preference and turns it back on after inline create', async () => {
     writeStorage('loras_showEmptyFolders', 'false')
     await mountRail('/loras')
-    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalled()
+    expect(api.fetchAllFolderPaths).toHaveBeenCalled()
     expect(document.querySelector('[data-folder-rel="EmptyDeep"]')).toBeNull()
 
     bq('folder-new-root').click()
@@ -139,7 +141,7 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
   it('also respects legacy 0 showEmptyFolders preference', async () => {
     writeStorage('loras_showEmptyFolders', '0')
     await mountRail('/loras')
-    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalled()
+    expect(api.fetchAllFolderPaths).toHaveBeenCalled()
     expect(document.querySelector('[data-folder-rel="EmptyDeep"]')).toBeNull()
   })
 
@@ -156,9 +158,7 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
       success: true,
       root: { count: 4, folders: { Zeta: { count: 2, folders: {} }, Alpha: { count: 2, folders: {} } } },
     })
-    api.fetchUnifiedFolderNodes.mockResolvedValue([
-      { name: 'Middle', path: 'Middle', count: 0, children: [] },
-    ])
+    api.fetchAllFolderPaths.mockResolvedValue(['Middle'])
     await mountRail('/loras')
     const rels = Array.from(document.querySelectorAll('[data-folder-rel]')).map((el) => el.getAttribute('data-folder-rel'))
     expect(rels).toEqual(['Alpha', 'Middle', 'Zeta'])

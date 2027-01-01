@@ -773,6 +773,16 @@ export async function fetchUnifiedFolderNodes(client: HttpClient = defaultHttp, 
   return data?.tree && typeof data.tree === 'object' ? convert(data.tree, '') : []
 }
 
+/** Flat relative folder paths from `/folders?include_empty=1` without nested tree conversion. */
+export async function fetchAllFolderPaths(client: HttpClient = defaultHttp, prefix: string = 'loras'): Promise<string[]> {
+  const data = await client.get<{ folders?: unknown }>(modelApiUrl(prefix, 'folders'), {
+    query: new URLSearchParams({ include_empty: '1' }),
+  })
+  return Array.isArray(data?.folders)
+    ? data.folders.filter((item): item is string => typeof item === 'string' && item.length > 0)
+    : []
+}
+
 export async function createModelFolder(
   absFolderPath: string,
   client: HttpClient = defaultHttp,

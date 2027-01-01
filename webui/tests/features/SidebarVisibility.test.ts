@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   fetchFolderIndex: vi.fn(),
   fetchCollectionOverview: vi.fn(),
   fetchUnifiedFolderNodes: vi.fn(),
+  fetchAllFolderPaths: vi.fn(),
   fetchLoraRoots: vi.fn(),
   fetchPriorityTags: vi.fn(),
   fetchBaseModels: vi.fn(),
@@ -50,6 +51,7 @@ beforeEach(() => {
   api.fetchFolderIndex.mockResolvedValue({ success: true, root: { count: 2, folders: { A: { count: 2, folders: {} } } } })
   api.fetchCollectionOverview.mockResolvedValue({ data: {} })
   api.fetchUnifiedFolderNodes.mockResolvedValue([])
+  api.fetchAllFolderPaths.mockResolvedValue([])
   api.fetchLoraRoots.mockResolvedValue({ roots: ['/m'] })
   api.fetchPriorityTags.mockResolvedValue([])
   api.fetchBaseModels.mockResolvedValue([])

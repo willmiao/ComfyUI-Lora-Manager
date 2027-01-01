@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   fetchFolderIndex: vi.fn(),
   fetchCollectionOverview: vi.fn(),
   fetchUnifiedFolderNodes: vi.fn(),
+  fetchAllFolderPaths: vi.fn(),
   fetchLoraRoots: vi.fn(),
   resolveFolderOnDisk: vi.fn(),
   createModelFolder: vi.fn(),
@@ -87,6 +88,7 @@ beforeEach(() => {
   })
   api.fetchCollectionOverview.mockResolvedValue({ data: {} })
   api.fetchUnifiedFolderNodes.mockResolvedValue([])
+  api.fetchAllFolderPaths.mockResolvedValue([])
   api.fetchLoraRoots.mockResolvedValue({ roots: ['/models/loras'] })
   api.resolveFolderOnDisk.mockImplementation(async (rel: string) => ({
     success: true,
@@ -206,19 +208,20 @@ describe('Folder sidebar Batch 4 polish', () => {
     await mountRail('/loras')
     api.fetchFolderIndex.mockClear()
     api.fetchUnifiedFolderNodes.mockClear()
+    api.fetchAllFolderPaths.mockClear()
 
     // Pure metadata/favorite list invalidations must not touch folder counts query.
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
     await settle(30)
     expect(api.fetchFolderIndex).not.toHaveBeenCalled()
-    expect(api.fetchUnifiedFolderNodes).not.toHaveBeenCalled()
+    expect(api.fetchAllFolderPaths).not.toHaveBeenCalled()
 
     // Explicit structural invalidation on FOLDER_TREE_QUERY_KEY refetches both tree sources.
     const { FOLDER_TREE_QUERY_KEY } = await import('@/api/queryKeys')
     await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
     await settle(30)
     expect(api.fetchFolderIndex).toHaveBeenCalledTimes(1)
-    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalledTimes(1)
+    expect(api.fetchAllFolderPaths).toHaveBeenCalledTimes(1)
   })
 
   it('empty library shows inline New folder action in empty state', async () => {

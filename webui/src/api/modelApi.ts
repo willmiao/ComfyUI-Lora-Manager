@@ -106,6 +106,7 @@ export interface ModelApi {
 
   roots(): Promise<loraApi.LoraRootsResponse>
   unifiedTree(): Promise<FolderNode[]>
+  allFolders(): Promise<string[]>
   baseModels(): Promise<loraApi.BaseModelOption[]>
   modelTypes(limit?: number): Promise<loraApi.ModelTypeFacetOption[]>
   topTags(limit?: number, signal?: AbortSignal): Promise<loraApi.TagFacetOption[]>
@@ -270,6 +271,7 @@ function buildModelApi(prefix: string): ModelApi {
     roots: () => route(loraApi.fetchLoraRoots, [undefined], [prefix]) as Promise<loraApi.LoraRootsResponse>,
     unifiedTree: () =>
       route(loraApi.fetchUnifiedFolderNodes, [undefined], [prefix]) as Promise<FolderNode[]>,
+    allFolders: () => route(loraApi.fetchAllFolderPaths, [undefined], [prefix]) as Promise<string[]>,
     baseModels: () =>
       route(loraApi.fetchBaseModels, [undefined], [prefix]) as Promise<loraApi.BaseModelOption[]>,
     modelTypes: (limit = 20) =>

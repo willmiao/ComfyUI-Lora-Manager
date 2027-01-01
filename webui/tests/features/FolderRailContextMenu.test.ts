@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   scanLoras: vi.fn(),
   refreshLoraUpdates: vi.fn(),
   fetchUnifiedFolderNodes: vi.fn(),
+  fetchAllFolderPaths: vi.fn(),
 }))
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -76,6 +77,7 @@ beforeEach(() => {
   api.scanLoras.mockReset().mockResolvedValue({ success: true })
   api.refreshLoraUpdates.mockReset().mockResolvedValue({ success: true, records: [], events: [] })
   api.fetchUnifiedFolderNodes.mockReset().mockResolvedValue([])
+  api.fetchAllFolderPaths.mockReset().mockResolvedValue([])
 })
 
 afterEach(() => {

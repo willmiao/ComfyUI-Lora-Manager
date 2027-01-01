@@ -4,7 +4,6 @@ import { buildFolderTree, findFolder, folderAncestors } from '@/api/lora'
 import type { ModelApi } from '@/api/modelApi'
 import type { FolderNode } from '@/api/types'
 import {
-  collectFolderPaths,
   compareFolderPaths,
   filterNonEmptyFolderTree,
   mergeExtraFoldersIntoTree,
@@ -34,7 +33,7 @@ export interface UseFolderTreeOptions {
 
 /**
  * Shared folder-tree state for the library sidebar. Model libraries combine a
- * filtered folder-count index with a separate unified tree of empty on-disk
+ * filtered folder-count index with a separate flat list of empty on-disk
  * folders; libraries whose folder-tree payload already includes empty folders
  * (recipes) skip the second query.
  */
@@ -60,9 +59,9 @@ export function useFolderTree(options: UseFolderTreeOptions) {
     storedShowEmpty === null || storedShowEmpty === '' ? true : storedShowEmpty === 'true' || storedShowEmpty === '1',
   )
 
-  const unifiedTreeQuery = useQuery({
-    queryKey: [...folderTreeKey, 'unified'],
-    queryFn: () => modelApi.unifiedTree(),
+  const allFoldersQuery = useQuery({
+    queryKey: [...folderTreeKey, 'all-folders'],
+    queryFn: () => modelApi.allFolders(),
     // Recipes' folder-tree already walks empty on-disk directories, so running
     // both queries would fetch the same tree twice under different cache keys.
     enabled: !profile.folderTreeIncludesEmpty,
@@ -70,7 +69,7 @@ export function useFolderTree(options: UseFolderTreeOptions) {
   })
 
   const serverFolderPaths = computed<Set<string>>(() => {
-    const paths = collectFolderPaths(unifiedTreeQuery.data.value || [])
+    const paths = new Set(allFoldersQuery.data.value || [])
     const walkIndex = (folders: Record<string, unknown> | undefined, prefix: string) => {
       for (const [name, raw] of Object.entries(folders || {})) {
         const rel = prefix ? `${prefix}/${name}` : name
@@ -96,12 +95,12 @@ export function useFolderTree(options: UseFolderTreeOptions) {
   )
 
   const tree = computed<FolderNode[]>(() => {
-    const extraPaths = new Set(localExtraFolders.value)
-    if (Array.isArray(unifiedTreeQuery.data.value)) {
-      for (const p of collectFolderPaths(unifiedTreeQuery.data.value)) extraPaths.add(p)
-    }
-    const merged = mergeExtraFoldersIntoTree(buildFolderTree(folderQuery.data.value?.root), extraPaths)
-    return showEmptyFolders.value ? merged : filterNonEmptyFolderTree(merged)
+    const baseTree = buildFolderTree(folderQuery.data.value?.root)
+    if (!showEmptyFolders.value) return filterNonEmptyFolderTree(baseTree)
+    return mergeExtraFoldersIntoTree(baseTree, [
+      ...localExtraFolders.value,
+      ...(allFoldersQuery.data.value || []),
+    ])
   })
   const rootCount = computed(() => Number(folderQuery.data.value?.root?.count) || 0)
 
@@ -213,12 +212,12 @@ export function useFolderTree(options: UseFolderTreeOptions) {
   function toggleShowEmptyFolders(): void {
     showEmptyFolders.value = !showEmptyFolders.value
     writeStorage(SHOW_EMPTY_STORAGE_KEY, String(showEmptyFolders.value))
-    if (showEmptyFolders.value && !profile.folderTreeIncludesEmpty) void unifiedTreeQuery.refetch()
+    if (showEmptyFolders.value && !profile.folderTreeIncludesEmpty) void allFoldersQuery.refetch()
   }
 
   return {
     folderQuery,
-    unifiedTreeQuery,
+    allFoldersQuery,
     sessionValidFolders,
     localExtraFolders,
     showEmptyFolders,

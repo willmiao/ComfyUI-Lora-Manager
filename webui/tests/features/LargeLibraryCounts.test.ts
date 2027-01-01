@@ -10,6 +10,7 @@ import { setI18nMessagesForTests } from '@/i18n'
 const api = vi.hoisted(() => ({
   fetchFolderIndex: vi.fn(),
   fetchUnifiedFolderNodes: vi.fn(),
+  fetchAllFolderPaths: vi.fn(),
   fetchLoraRoots: vi.fn(),
   fetchCollectionOverview: vi.fn(),
   fetchBaseModels: vi.fn(),
@@ -63,6 +64,7 @@ beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset()
   api.fetchFolderIndex.mockResolvedValue({ success: true, root: deepTree(199_876) })
   api.fetchUnifiedFolderNodes.mockResolvedValue([])
+  api.fetchAllFolderPaths.mockResolvedValue([])
   api.fetchLoraRoots.mockResolvedValue({ roots: ['/models/loras'] })
   api.fetchCollectionOverview.mockResolvedValue({ lora_count: 250_000, checkpoint_count: 12, embedding_count: 34 })
   api.fetchBaseModels.mockResolvedValue([{ name: 'Illustrious', count: 184_500 }])
