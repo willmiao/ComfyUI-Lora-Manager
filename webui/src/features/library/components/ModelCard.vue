@@ -653,7 +653,9 @@ const PREFETCH_DELAY_MS = 200
 const MOTION_WINDOW_MS = 150
 const SETTLE_MOVE_PX = 6
 const EXIT_MOVE_PX = 24
-const CYCLE_CONTROL_SELECTOR = 'button, a, [data-card-control], .lm-card-hover-pill'
+// .lm-card-open spans the whole cover as an activation backdrop, so it is not
+// hover chrome; real controls (pill buttons, links, explicit controls) still pause cycling.
+const CYCLE_CONTROL_SELECTOR = 'button:not(.lm-card-open), a, [data-card-control], .lm-card-hover-pill'
 
 const cycleActive = ref(false)
 const cycleSrc = ref('')

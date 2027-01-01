@@ -278,4 +278,44 @@ describe('ModelCard hover cycling & group versions link', () => {
     expect(cover.classes()).toContain('is-cycling')
     w.unmount()
   })
+
+  it('cycles when events bubble from the full-cover open button while pausing on real controls', async () => {
+    const w = mount(ModelCard, {
+      props: { model: makeCardModel(), settings: makeSettings({ card_preview_cycle: true, card_preview_cycle_interval: 1 }) },
+    })
+    const cover = w.get('[data-testid="card-cover"]')
+    const cardOpen = w.get('[data-testid="card-open"]')
+
+    await cover.trigger('mouseenter', { clientX: 20, clientY: 20 })
+    // Real browser events on the cover hit the full-cover open button, not the wrapper.
+    await cardOpen.trigger('mouseover', { clientX: 20, clientY: 20 })
+    await cardOpen.trigger('pointermove', { clientX: 21, clientY: 20 })
+
+    vi.advanceTimersByTime(210)
+    await flushPromises()
+    expect(apiMock.fetchExampleImageFiles).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(500)
+    await flushPromises()
+    expect(cover.classes()).toContain('is-cycling')
+
+    // Sub-6px hand jitter on the open button must not disarm or stop an active cycle.
+    await cardOpen.trigger('pointermove', { clientX: 22, clientY: 21 })
+    vi.advanceTimersByTime(50)
+    expect(cover.classes()).toContain('is-cycling')
+
+    // Actual action buttons inside the cover still pause cycling.
+    await w.get('[data-testid="card-favorite"]').trigger('mouseover')
+    expect(cover.classes()).not.toContain('is-cycling')
+    vi.advanceTimersByTime(2000)
+    await flushPromises()
+    expect(cover.classes()).not.toContain('is-cycling')
+
+    // Returning from an action button onto the open button re-arms bare-cover dwell.
+    await cardOpen.trigger('mouseover', { clientX: 40, clientY: 40 })
+    await cardOpen.trigger('pointermove', { clientX: 41, clientY: 40 })
+    vi.advanceTimersByTime(710)
+    await flushPromises()
+    expect(cover.classes()).toContain('is-cycling')
+    w.unmount()
+  })
 })
