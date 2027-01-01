@@ -3077,8 +3077,8 @@
         },
         "completion": {
             "successMessage": "¡Actualizado exitosamente a {version}!",
-            "restartMessage": "Por favor reinicia ComfyUI o el gestor de LoRA para aplicar la actualización.",
-            "reloadMessage": "Asegúrate de recargar tu navegador tanto para el gestor de LoRA como para ComfyUI."
+            "restartMessage": "Por favor reinicia ComfyUI o LoRA Manager para aplicar la actualización.",
+            "reloadMessage": "Asegúrate de recargar tu navegador tanto para LoRA Manager como para ComfyUI."
         },
         "nightly": {
             "warning": "Advertencia: Las compilaciones nocturnas pueden contener características experimentales y podrían ser inestables.",
@@ -4070,15 +4070,15 @@
             "checkingUpdates": "Comprobando actualizaciones...",
             "checkAgain": "Comprobar de nuevo",
             "updateNowBtn": "Actualizar ahora",
-            "updateSuccessReload": "[TODO: Translate] Update installed.",
+            "updateSuccessReload": "Actualización instalada.",
             "reloadPageBtn": "Recargar página",
-            "channelSwitchWarning": "[TODO: Translate] Switching channel replaces installed plugin files on disk. Local code changes may be lost.",
+            "channelSwitchWarning": "Cambiar de canal reemplaza los archivos del plugin instalados en el disco. Los cambios locales de código pueden perderse.",
             "switchChannelBtn": "Cambiar de canal ahora",
-            "confirmSwitchBtn": "[TODO: Translate] Confirm switch",
-            "selfUpdateBlockEnv": "[TODO: Translate] In-app update is disabled in this environment.",
-            "selfUpdateBlockBranch": "[TODO: Translate] In-app update is unavailable on development branch {branch}. Update manually with Git, or use a separate clean release install for in-app updates.",
-            "selfUpdateBlockDirty": "[TODO: Translate] In-app update is unavailable because plugin source files have local changes. Commit or revert those changes before updating.",
-            "selfUpdateBlockGeneric": "[TODO: Translate] In-app update is unavailable for this installation.",
+            "confirmSwitchBtn": "Confirmar cambio",
+            "selfUpdateBlockEnv": "La actualización integrada está desactivada en este entorno.",
+            "selfUpdateBlockBranch": "La actualización integrada no está disponible en la rama de desarrollo {branch}. Actualiza manualmente con Git o usa una instalación release limpia separada para actualizaciones integradas.",
+            "selfUpdateBlockDirty": "La actualización integrada no está disponible porque los archivos fuente del plugin tienen cambios locales. Confirma o revierte esos cambios antes de actualizar.",
+            "selfUpdateBlockGeneric": "La actualización integrada no está disponible para esta instalación.",
             "installModeLabel": "Tipo de instalación",
             "zipInstallLabel": "Paquete ZIP",
             "downloadingUpdate": "Actualizando...",

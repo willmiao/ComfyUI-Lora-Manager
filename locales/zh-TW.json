@@ -3077,8 +3077,8 @@
         },
         "completion": {
             "successMessage": "已成功更新至 {version}！",
-            "restartMessage": "請重新啟動 ComfyUI 或 LoRA 管理器以套用更新。",
-            "reloadMessage": "請重新載入瀏覽器以確保 LoRA 管理器與 ComfyUI 都已更新。"
+            "restartMessage": "請重新啟動 ComfyUI 或 LoRA Manager 以套用更新。",
+            "reloadMessage": "請重新載入瀏覽器以確保 LoRA Manager 與 ComfyUI 都已更新。"
         },
         "nightly": {
             "warning": "警告：Nightly 版本可能包含實驗性功能且可能不穩定。",
@@ -4070,15 +4070,15 @@
             "checkingUpdates": "正在檢查更新...",
             "checkAgain": "再次檢查",
             "updateNowBtn": "立即更新",
-            "updateSuccessReload": "[TODO: Translate] Update installed.",
+            "updateSuccessReload": "更新已安裝。",
             "reloadPageBtn": "重新載入頁面",
-            "channelSwitchWarning": "[TODO: Translate] Switching channel replaces installed plugin files on disk. Local code changes may be lost.",
+            "channelSwitchWarning": "切換頻道會取代磁碟上已安裝的外掛檔案。本機程式碼變更可能會遺失。",
             "switchChannelBtn": "立即切換頻道",
-            "confirmSwitchBtn": "[TODO: Translate] Confirm switch",
-            "selfUpdateBlockEnv": "[TODO: Translate] In-app update is disabled in this environment.",
-            "selfUpdateBlockBranch": "[TODO: Translate] In-app update is unavailable on development branch {branch}. Update manually with Git, or use a separate clean release install for in-app updates.",
-            "selfUpdateBlockDirty": "[TODO: Translate] In-app update is unavailable because plugin source files have local changes. Commit or revert those changes before updating.",
-            "selfUpdateBlockGeneric": "[TODO: Translate] In-app update is unavailable for this installation.",
+            "confirmSwitchBtn": "確認切換",
+            "selfUpdateBlockEnv": "目前環境已停用內建更新。",
+            "selfUpdateBlockBranch": "開發分支 {branch} 上無法使用內建更新。請用 Git 手動更新，或使用另一個乾淨的正式版安裝進行內建更新。",
+            "selfUpdateBlockDirty": "外掛原始檔案存在本機變更，無法使用內建更新。更新前請先提交或還原這些變更。",
+            "selfUpdateBlockGeneric": "目前安裝無法使用內建更新。",
             "installModeLabel": "安裝類型",
             "zipInstallLabel": "ZIP 套件",
             "downloadingUpdate": "正在更新...",
