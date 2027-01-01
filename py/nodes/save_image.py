@@ -194,6 +194,11 @@ EMBEDDING_FILE_EXTENSIONS = frozenset(
 # AIR vocabulary uses "embedding" (civitai src/shared/utils/air.ts).
 EMBEDDING_AIR_TYPE = "embedding"
 
+# Case-insensitive cache matching is a Windows-only safety net (NTFS treats
+# paths that differ only in case as the same file). Module-level so tests can
+# exercise both branches on any platform, matching model_scanner.py.
+_CASE_INSENSITIVE_PATHS: bool = os.name == "nt"
+
 logger = logging.getLogger(__name__)
 
 
@@ -201,6 +206,22 @@ logger = logging.getLogger(__name__)
 def _cached_sha256(path: str, _mtime_ns: int, _size: int) -> str:
     """Hash a file once; mtime and size only invalidate the cache entry."""
     return _calculate_sha256_sync(path)
+
+
+def _normalize_model_lookup_name(name: str) -> str:
+    """Normalize separators/prefixes and strip only a real model extension.
+
+    Dots that are part of the model name (``detail_v1.5``) are preserved, while
+    a trailing extension from ``MODEL_FILE_EXTENSIONS`` is removed.
+    """
+    wanted = name.strip().replace("\\", "/")
+    while wanted.startswith("./"):
+        wanted = wanted[2:]
+    wanted = wanted.strip("/")
+    stem, extension = os.path.splitext(wanted)
+    if extension.lower() in MODEL_FILE_EXTENSIONS:
+        wanted = stem
+    return wanted
 
 
 class SaveImageLM:
@@ -328,18 +349,6 @@ class SaveImageLM:
     FUNCTION = "process_image"
     OUTPUT_NODE = True
 
-    def get_lora_hash(self, lora_name):
-        """Get the lora hash from cache"""
-        scanner = ServiceRegistry.get_service_sync("lora_scanner")
-
-        # Use the new direct filename lookup method
-        if scanner is not None:
-            hash_value = scanner.get_hash_by_filename(lora_name)
-            if hash_value:
-                return hash_value
-
-        return None
-
     @staticmethod
     def _get_vae_hash(vae_name: str) -> str:
         """Return the short hash of a VAE file, or "" for built-in or missing ones."""
@@ -354,23 +363,14 @@ class SaveImageLM:
             return ""
 
     def get_checkpoint_hash(self, checkpoint_path):
-        """Get the checkpoint hash from cache"""
-        scanner = ServiceRegistry.get_service_sync("checkpoint_scanner")
-
+        """Get the checkpoint hash from cache, falling back to the hash index."""
         if not checkpoint_path:
             return None
 
-        # Extract basename without extension
-        checkpoint_name = os.path.basename(checkpoint_path)
-        checkpoint_name = os.path.splitext(checkpoint_name)[0]
-
-        # Try direct filename lookup first
-        if scanner is not None:
-            hash_value = scanner.get_hash_by_filename(checkpoint_name)
-            if hash_value:
-                return hash_value
-
-        return None
+        hash_val, _, _ = self._resolve_model_cache_entry(
+            "checkpoint_scanner", checkpoint_path
+        )
+        return hash_val or None
 
     def _resolve_model_cache_entry(self, scanner_type: str, name: str):
         """Resolve model hash, civitai metadata, and base_model from scanner cache.
@@ -749,24 +749,34 @@ class SaveImageLM:
         if cache is None or not name:
             return None
 
-        # Strip a model extension only: the ".5" of "detail_v1.5" is part of the name.
-        wanted = name.replace("\\", "/")
-        stem, extension = os.path.splitext(wanted)
-        if extension.lower() in MODEL_FILE_EXTENSIONS:
-            wanted = stem
-        basename = wanted.rsplit("/", 1)[-1]
+        wanted = _normalize_model_lookup_name(name)
+        basename = wanted.rsplit("/", 1)[-1] if wanted else ""
+        if not basename:
+            return None
 
-        # The same file name can exist in several folders, so the folder decides;
-        # the first one with that name is only used when no folder matches.
-        fallback = None
+        # The same file name can exist in several folders, so the folder decides.
+        # Tiers: exact relative path -> case-insensitive relative path (on
+        # case-insensitive filesystems only) -> first entry with that basename.
+        wanted_folded = wanted.casefold()
+        folded_match = None
+        basename_match = None
         for model in list(getattr(cache, "raw_data", [])):
-            if model.get("file_name") != basename:
+            file_name = model.get("file_name")
+            if not isinstance(file_name, str) or not file_name:
                 continue
-            folder = (model.get("folder") or "").replace("\\", "/")
-            if (f"{folder}/{basename}" if folder else basename) == wanted:
+            folder = (model.get("folder") or "").replace("\\", "/").strip("/")
+            candidate_name = f"{folder}/{file_name}" if folder else file_name
+            if candidate_name == wanted:
                 return model
-            fallback = fallback or model
-        return fallback
+            if (
+                _CASE_INSENSITIVE_PATHS
+                and folded_match is None
+                and candidate_name.casefold() == wanted_folded
+            ):
+                folded_match = model
+            if basename_match is None and file_name == basename:
+                basename_match = model
+        return folded_match or basename_match
 
     def _build_recipe_loras(self, recipe_scanner, lora_stack):
         parsed_entries = parse_lora_syntax(lora_stack or "")
@@ -808,18 +818,24 @@ class SaveImageLM:
             return None
 
         checkpoint_name = checkpoint_raw.strip()
-        file_name = os.path.splitext(os.path.basename(checkpoint_name))[0]
+        wanted_stem = _normalize_model_lookup_name(checkpoint_name)
+        file_name = wanted_stem.rsplit("/", 1)[-1] if wanted_stem else checkpoint_name
         checkpoint_scanner = getattr(recipe_scanner, "_checkpoint_scanner", None)
         checkpoint_info = self._get_cached_model_by_name(
             checkpoint_scanner, checkpoint_name
         )
 
         if not checkpoint_info:
+            scanner = checkpoint_scanner or ServiceRegistry.get_service_sync(
+                "checkpoint_scanner"
+            )
+            get_hash = getattr(scanner, "get_hash_by_filename", None)
+            hash_val = get_hash(checkpoint_name) if callable(get_hash) else None
             return {
                 "type": "checkpoint",
                 "name": checkpoint_name,
                 "file_name": file_name,
-                "hash": self.get_checkpoint_hash(checkpoint_name) or "",
+                "hash": (hash_val or "").lower(),
             }
 
         civitai = checkpoint_info.get("civitai") or {}
