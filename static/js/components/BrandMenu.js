@@ -9,6 +9,18 @@ export function setUiModeCookie(mode) {
 }
 
 /**
+ * Persist a shell preference and reload the current page. Shared by the brand
+ * menu and the classic Settings switch so both entries stay in sync.
+ */
+export function switchUiMode(
+    mode,
+    { navigate = (url) => window.location.assign(url), currentHref = () => window.location.href } = {}
+) {
+    setUiModeCookie(mode);
+    navigate(currentHref());
+}
+
+/**
  * Initialize the brand caret dropdown (New UI slide switch + Settings).
  * Classic pages are always the legacy shell, so the switch opts into the new
  * UI by writing the shared preference cookie and reloading the current page.
@@ -80,8 +92,7 @@ export function initBrandMenu({
         switchButton.disabled = true;
 
         try {
-            setUiModeCookie('next');
-            navigate(currentHref());
+            switchUiMode('next', { navigate, currentHref });
             // Successful navigation unloads the page; keep busy UI in place.
         } catch (error) {
             console.error('Failed to switch UI mode:', error);

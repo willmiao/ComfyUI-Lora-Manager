@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { initBrandMenu, setUiModeCookie } from '../../../static/js/components/BrandMenu.js';
+import { initBrandMenu, setUiModeCookie, switchUiMode } from '../../../static/js/components/BrandMenu.js';
 
 function mountFixture() {
     document.body.innerHTML = `
@@ -108,5 +108,15 @@ describe('BrandMenu (Classic quiet opt-in switcher)', () => {
         expect(ctx.panel.hidden).toBe(true);
         expect(ctx.openSettings).toHaveBeenCalledTimes(1);
         expect(document.cookie).not.toContain('lm_ui_mode=next');
+    });
+
+    it('persists the mode and reloads the current page through the shared helper', () => {
+        const navigate = vi.fn();
+        switchUiMode('next', {
+            navigate,
+            currentHref: () => 'http://localhost:3000/loras?sort=name'
+        });
+        expect(document.cookie).toContain('lm_ui_mode=next');
+        expect(navigate).toHaveBeenCalledWith('http://localhost:3000/loras?sort=name');
     });
 });

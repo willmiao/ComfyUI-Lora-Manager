@@ -377,7 +377,9 @@
     },
     "settings": {
         "webuiUiMode": {
-            "help": "Выберите между новым интерфейсом (Beta) и классическим интерфейсом. Переключение перезагружает страницу LoRA."
+            "help": "Страница будет перезагружена. Действует только в этом браузере.",
+            "switchDiscardTitle": "Перейти на классический интерфейс?",
+            "switchDiscardAccept": "Отменить и перейти"
         },
         "civitaiApiKey": "Ключ API Civitai",
         "civitaiApiKeyPlaceholder": "Введите ваш ключ API Civitai",

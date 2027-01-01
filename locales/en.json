@@ -377,7 +377,9 @@
   },
   "settings": {
     "webuiUiMode": {
-      "help": "Choose between the new UI (Beta) and the classic UI. Switching reloads the LoRA page."
+      "help": "Reloads the page. Applies to this browser only.",
+      "switchDiscardTitle": "Switch to Classic UI?",
+      "switchDiscardAccept": "Discard and switch"
     },
     "civitaiApiKey": "Civitai API key",
     "civitaiApiKeyPlaceholder": "Enter your Civitai API key",

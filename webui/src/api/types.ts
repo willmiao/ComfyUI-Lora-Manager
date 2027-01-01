@@ -1,4 +1,4 @@
-/** API contract types for the LoRA Library slice. See docs/webui-rewrite/contracts.md. */
+/** API contract types for the LoRA Library slice. */
 
 export type LoraSubtype = 'lora' | 'locon' | 'dora' | (string & {})
 

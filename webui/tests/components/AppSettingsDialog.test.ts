@@ -5,6 +5,7 @@ import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
 import { saveAppSettings } from '@/api/lora'
 import { useUiStore } from '@/stores/ui'
 import { setI18nMessagesForTests } from '@/i18n'
+import { UI_MODE_COOKIE, uiModeNavigation } from '@/lib/uiModeSwitch'
 import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -49,6 +50,8 @@ beforeEach(() => {
   setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   localStorage.clear()
   document.body.innerHTML = ''
+  document.cookie = `${UI_MODE_COOKIE}=; path=/; max-age=0`
+  vi.spyOn(uiModeNavigation, 'assign').mockImplementation(() => {})
   vi.mocked(saveAppSettings).mockReset()
 })
 
@@ -56,6 +59,8 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = null
   document.body.innerHTML = ''
+  document.cookie = `${UI_MODE_COOKIE}=; path=/; max-age=0`
+  vi.restoreAllMocks()
 })
 
 describe('AppSettingsDialog', () => {
@@ -128,5 +133,57 @@ describe('AppSettingsDialog', () => {
       expect(btn.className).toContain('hover:bg-hover')
       expect(btn.textContent).not.toContain('Opens in a new tab')
     }
+  })
+
+  it('renders the interface-version switch in General under language with tooltip-only help', async () => {
+    await mountDialog()
+
+    const card = el('settings-ui-mode-card')
+    expect(el('settings-panel-general').contains(card)).toBe(true)
+    expect(el('settings-field-language').compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(card.querySelector('p')).toBeNull()
+    const switchEl = el<HTMLButtonElement>('settings-ui-mode-switch')
+    expect(switchEl.getAttribute('role')).toBe('switch')
+    expect(switchEl.getAttribute('aria-checked')).toBe('true')
+    expect(switchEl.getAttribute('title')).toContain('Applies to this browser only')
+    expect(card.textContent).toContain('New UI')
+    expect(card.textContent).toContain('Beta')
+
+    el('settings-nav-interface').click()
+    await flushPromises()
+    expect(document.querySelector('[data-testid="settings-ui-mode-card"]')).toBeNull()
+    el('settings-nav-general').click()
+    await flushPromises()
+
+    el('settings-ui-mode-switch').click()
+    await flushPromises()
+
+    expect(document.cookie).toContain(`${UI_MODE_COOKIE}=legacy`)
+    expect(uiModeNavigation.assign).toHaveBeenCalledWith(window.location.href)
+  })
+
+  it('asks before switching when the form has unsaved changes', async () => {
+    await mountDialog()
+    const language = el<HTMLSelectElement>('settings-field-language')
+    language.value = 'zh-CN'
+    language.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+
+    el('settings-ui-mode-switch').click()
+    await flushPromises()
+    expect(el('settings-discard-confirm').textContent).toContain('Switch to Classic UI?')
+    expect(document.cookie).not.toContain(`${UI_MODE_COOKIE}=legacy`)
+    expect(uiModeNavigation.assign).not.toHaveBeenCalled()
+
+    el('settings-discard-cancel').click()
+    await flushPromises()
+    expect(document.cookie).not.toContain(`${UI_MODE_COOKIE}=legacy`)
+
+    el('settings-ui-mode-switch').click()
+    await flushPromises()
+    el('settings-discard-accept').click()
+    await flushPromises()
+    expect(document.cookie).toContain(`${UI_MODE_COOKIE}=legacy`)
+    expect(uiModeNavigation.assign).toHaveBeenCalledWith(window.location.href)
   })
 })

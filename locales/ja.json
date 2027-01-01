@@ -377,7 +377,9 @@
     },
     "settings": {
         "webuiUiMode": {
-            "help": "新しい UI（Beta）とクラシック UI から選択します。切り替えると LoRA ページが再読み込みされます。"
+            "help": "ページを再読み込みします。このブラウザにのみ適用されます。",
+            "switchDiscardTitle": "クラシック UI に切り替えますか？",
+            "switchDiscardAccept": "破棄して切り替える"
         },
         "civitaiApiKey": "Civitai APIキー",
         "civitaiApiKeyPlaceholder": "Civitai APIキーを入力してください",

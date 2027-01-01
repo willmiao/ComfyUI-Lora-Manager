@@ -1,5 +1,6 @@
 import { modalManager } from './ModalManager.js';
 import { showToast } from '../utils/uiHelpers.js';
+import { switchUiMode } from '../components/BrandMenu.js';
 import { state, createDefaultSettings } from '../state/index.js';
 import { resetAndReload, getModelApiClient } from '../api/modelApiFactory.js';
 import { 
@@ -3434,6 +3435,15 @@ export class SettingsManager {
             modalManager.showModal('settingsModal');
         }
         this.isOpen = !this.isOpen;
+    }
+
+    switchToNewUi(element) {
+        try {
+            switchUiMode('next');
+        } catch (error) {
+            if (element) element.checked = false;
+            showToast('toast.settings.settingSaveFailed', { message: error?.message || String(error) }, 'error');
+        }
     }
 
     async saveToggleSetting(elementId, settingKey) {

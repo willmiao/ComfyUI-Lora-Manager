@@ -377,7 +377,9 @@
     },
     "settings": {
         "webuiUiMode": {
-            "help": "[TODO: Translate] Choose between the new UI (Beta) and the classic UI. Switching reloads the LoRA page."
+            "help": "[TODO: Translate] Reloads the page. Applies to this browser only.",
+            "switchDiscardTitle": "[TODO: Translate] Switch to Classic UI?",
+            "switchDiscardAccept": "[TODO: Translate] Discard and switch"
         },
         "civitaiApiKey": "مفتاح Civitai API",
         "civitaiApiKeyPlaceholder": "أدخل مفتاح Civitai API",

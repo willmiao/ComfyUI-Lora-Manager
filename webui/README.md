@@ -88,13 +88,7 @@ Implemented and verified against the live API and a sandbox library:
   on open, Esc/backdrop close, viewport clamping and scroll/resize dismissal.
   Kept on the native browser menu in bulk mode.
 
-Still on the classic UI for this slice (tracked in
-`docs/webui-rewrite/README.md`): example-image download sync, advanced filter inspector and saved presets, metadata editing (tags/notes/source),
-Send to ComfyUI, bulk tags/move/delete, bulk right-click menu, download wizard
-in-page, hover preview cycling, card-info display preferences, grouped-mode
-card treatment, translations for new `webui.*` strings, and the remaining
-pages (Recipes, Checkpoints, Embeddings, Other, Workflows, Wildcards,
-Statistics, Settings/Doctor/Help).
+Design rules for the New UI: [`docs/webui-rewrite/design-principles.md`](../docs/webui-rewrite/design-principles.md).
 
 ## Run it
 
@@ -103,13 +97,13 @@ Run through the real server (recommended):
 ```bash
 # from the repository root, with the build already present in static/webui/
 python standalone.py --port 8188
-# open http://127.0.0.1:8188/loras and use the brand menu's New UI [Beta] switch
+# open http://127.0.0.1:8188/loras and use the brand menu's or Settings' New UI [Beta] switch
 ```
 
 The new UI is selected by the single preference cookie `lm_ui_mode=next`
 (`DEFAULT_UI_MODE` in `py/routes/webui_next.py` is `legacy` during Beta). The
-brand-menu switch in either shell writes this cookie and reloads the current
-page; there are no `?ui=` query parameters. In standalone mode, top-level page
+New UI switch in the brand menu or Settings → General (both shells) writes this
+cookie and reloads the current page; there are no `?ui=` query parameters. In standalone mode, top-level page
 navigation from another local origin (for example clicking the link in a
 dashboard on another port) is allowed, while cross-origin API calls and
 embedded frames stay blocked. In ComfyUI plugin mode the same switch works

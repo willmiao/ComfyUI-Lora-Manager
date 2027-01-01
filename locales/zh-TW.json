@@ -377,7 +377,9 @@
     },
     "settings": {
         "webuiUiMode": {
-            "help": "在新介面（Beta）與經典介面之間選擇。切換後會重新載入 LoRA 頁面。"
+            "help": "將重新載入頁面。僅對目前的瀏覽器生效。",
+            "switchDiscardTitle": "切換至經典介面？",
+            "switchDiscardAccept": "捨棄並切換"
         },
         "civitaiApiKey": "Civitai API 金鑰",
         "civitaiApiKeyPlaceholder": "請輸入您的 Civitai API 金鑰",

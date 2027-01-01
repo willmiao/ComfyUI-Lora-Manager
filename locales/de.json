@@ -377,7 +377,9 @@
     },
     "settings": {
         "webuiUiMode": {
-            "help": "Wählen Sie zwischen der neuen Oberfläche (Beta) und der klassischen Oberfläche. Beim Wechsel wird die LoRA-Seite neu geladen."
+            "help": "Die Seite wird neu geladen. Gilt nur in diesem Browser.",
+            "switchDiscardTitle": "Zur klassischen Oberfläche wechseln?",
+            "switchDiscardAccept": "Verwerfen und wechseln"
         },
         "civitaiApiKey": "Civitai API Key",
         "civitaiApiKeyPlaceholder": "Geben Sie Ihren Civitai API Key ein",

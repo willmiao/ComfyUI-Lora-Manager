@@ -7,7 +7,7 @@ This file contains the persistent rules for coding assistants working in this re
 - Plugin entry: `__init__.py`; route registration: `py/lora_manager.py`.
 - Services: `py/services/`; route handlers: `py/routes/handlers/`.
 - Recipe system: `py/recipes/`; custom nodes: `py/nodes/`.
-- Legacy Web UI: `static/js/` and `templates/`; New UI SPA: `webui/src/` (Vue 3 + Vite), built into the git-tracked production bundle `static/webui/` and served on migrated page routes (opt in during Beta via the brand-menu New UI switch, which writes the `lm_ui_mode=next` cookie).
+- Legacy Web UI: `static/js/` and `templates/`; New UI SPA: `webui/src/` (Vue 3 + Vite), built into the git-tracked production bundle `static/webui/` and served on migrated page routes (opt in during Beta via the New UI switch in the brand menu or either shell's Settings, which writes the `lm_ui_mode` cookie).
 - ComfyUI widgets: `web/comfyui/`; Vue source: `vue-widgets/`.
 - Architecture details: `docs/architecture/overview.md`.
 
@@ -72,6 +72,7 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 
 ### New UI SPA (`webui/`)
 
+- **Before any visible UI or copy change, read [docs/webui-rewrite/design-principles.md](docs/webui-rewrite/design-principles.md).** Iron law 1 is a hard gate: no persistent explanatory or teaching copy; visible text is only a label, placeholder, tooltip, or a real error/blocked reason. If deleting the sentence still lets the user finish the task, delete it; if it only helps occasionally, put it in a tooltip.
 - Production serves `static/webui/` (resolved via `static/webui/manifest.json`) when the `lm_ui_mode=next` cookie is set or `DEFAULT_UI_MODE` is `next`, **not** `webui/src/`. `static/webui/` is tracked in git and its tip on `main` must match `webui/` sources because nightly users pull `main` directly. **Ubuntu CI owns `static/webui/` commits on `main`**: commit only `webui/` source and test files locally (plus tests/docs/locales as appropriate), and never commit `static/webui/` in local feature or PR commits. Vite/rolldown JS chunk hashes differ between Windows and Linux builds, so locally built bundles must not be pushed as the canonical bundle.
 - After any change to `webui/**` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `package*.json`, `vite.config.*`, `tsconfig*.json`), run `cd webui && npm run build` before browser verification **and before reporting the task as verified/done**. Local verification leaves `static/webui/` dirty; leave those generated files uncommitted across iterations and leave them unstaged/uncommitted when pushing. Locale JSON files in `locales/` are fetched at runtime and do not require a rebuild on their own.
 - Verify in a real browser against the **rebuilt production bundle** (served by the backend with the `lm_ui_mode=next` cookie). jsdom unit tests and the Vite dev server (`npm run dev`) do not prove the production bundle works. Follow `docs/testing/ui-verification.md` for sandbox isolation rules.

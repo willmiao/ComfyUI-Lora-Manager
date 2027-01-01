@@ -28,6 +28,24 @@
         </div>
     </div>
 
+    <!-- Interface version (browser preference cookie; not a backend setting) -->
+    <div class="setting-item">
+        <div class="setting-row">
+            <div class="setting-info">
+                <label for="webuiUiModeSwitch">
+                    {{ t('webui.settings.uiModeNext') }} ({{ t('webui.settings.uiModeBeta') }})
+                    <i class="fas fa-info-circle info-icon" data-tooltip="{{ t('settings.webuiUiMode.help') }}"></i>
+                </label>
+            </div>
+            <div class="setting-control">
+                <label class="toggle-switch">
+                    <input type="checkbox" id="webuiUiModeSwitch" onchange="settingsManager.switchToNewUi(this)">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+
     <!-- Storage Location -->
     {{ sm.setting_toggle('usePortableSettings', 'use_portable_settings', 'settings.storage.locationLabel', 'settings.storage.locationHelp') }}
 

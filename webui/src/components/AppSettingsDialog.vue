@@ -45,8 +45,10 @@ import { fetchMetadataArchiveStatus, fetchOtherRootsBySubtype, fetchPriorityTagS
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
 import BrandIcon from './icons/BrandIcon.vue'
 import { copyText } from '@/lib/clipboard'
+import { switchWebuiUiMode } from '@/lib/uiModeSwitch'
 import { useUiStore } from '@/stores/ui'
 import { useAppUpdateStore } from '@/stores/appUpdate'
+import { useToastStore } from '@/stores/toasts'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
 import type { ThemeMode } from '@/runtime/theme'
 
@@ -66,6 +68,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const ui = useUiStore()
 const appUpdate = useAppUpdateStore()
+const toastStore = useToastStore()
 const dialogEl = ref<HTMLElement | null>(null)
 const searchInputEl = ref<HTMLInputElement | null>(null)
 const discardCardEl = ref<HTMLElement | null>(null)
@@ -82,6 +85,7 @@ function resetAdvancedOpen(): void {
   for (const section of ADVANCED_SECTIONS) advancedOpen[section] = false
 }
 const saving = ref(false)
+const uiModeSwitching = ref(false)
 const saveError = ref('')
 const failedKeys = ref<string[]>([])
 const discardConfirmOpen = ref(false)
@@ -101,7 +105,7 @@ const profileForm = reactive<LlmProviderProfile>({
   model_list_auth: false,
 })
 const comfyFeedback = ref<{ text: string; ok: boolean } | null>(null)
-const pendingAfterClose = ref<'none' | 'organizer'>('none')
+const pendingAfterClose = ref<'none' | 'organizer' | 'switch-legacy'>('none')
 const showCivitai = ref(false)
 const showHf = ref(false)
 const showLlmKey = ref(false)
@@ -622,6 +626,7 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'llm_api_key', section: 'general', label: t('settings.aiProvider.apiKey', {}) },
   { fieldId: 'llm_provider_profiles', section: 'general', label: t('settings.aiProvider.profiles.title', {}) },
   { fieldId: 'theme_mode', section: 'interface', label: t('header.theme.appearance', {}) },
+  { fieldId: 'webui_ui_mode', section: 'general', label: t('webui.settings.uiModeNext', {}) },
   { fieldId: 'display_density', section: 'interface', label: t('settings.layoutSettings.displayDensity', {}) },
   { fieldId: 'autoplay_video_previews', section: 'interface', label: t('settings.videoSettings.autoplayVideoPreviews', {}) },
   { fieldId: 'card_preview_cycle', section: 'interface', label: t('settings.cardPreview.cycleOnHover', {}) },
@@ -908,10 +913,37 @@ function requestClose(): void {
   emit('close')
 }
 
+async function switchToClassicUi(): Promise<void> {
+  if (uiModeSwitching.value || saving.value) return
+  uiModeSwitching.value = true
+  try {
+    await switchWebuiUiMode('legacy')
+  } catch (error) {
+    uiModeSwitching.value = false
+    const message = (error as Error)?.message || String(error)
+    toastStore.error(t('toast.settings.settingSaveFailed', { message }))
+  }
+}
+
+function onSwitchToClassicUi(): void {
+  if (uiModeSwitching.value || saving.value) return
+  if (isDirty.value) {
+    pendingAfterClose.value = 'switch-legacy'
+    discardConfirmOpen.value = true
+    void nextTick(() => discardCancelEl.value?.focus())
+    return
+  }
+  void switchToClassicUi()
+}
+
 function discardChanges(): void {
   const nextAction = pendingAfterClose.value
   pendingAfterClose.value = 'none'
   discardConfirmOpen.value = false
+  if (nextAction === 'switch-legacy') {
+    void switchToClassicUi()
+    return
+  }
   syncDraft()
   emit('close')
   if (nextAction === 'organizer') void nextTick(() => ui.openFilenameOrganizer())
@@ -2326,6 +2358,37 @@ onBeforeUnmount(() => {
                     </select>
                     <ChevronDown :size="14" :stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
+                </div>
+              </div>
+
+              <div
+                id="settings-field-webui_ui_mode"
+                tabindex="-1"
+                class="mb-3 rounded-[14px] border border-line bg-surface outline-none"
+                :class="fieldRingClass('webui_ui_mode')"
+                data-testid="settings-ui-mode-card"
+              >
+                <div class="flex min-h-[52px] items-center justify-between gap-4 px-[18px] py-2.5">
+                  <div class="flex flex-wrap items-center gap-1.5" :title="t('settings.webuiUiMode.help', {})">
+                    <span class="lm-t-base font-medium text-ink">{{ t('webui.settings.uiModeNext', {}) }}</span>
+                    <span class="inline-flex items-center rounded-[4px] bg-accent-soft px-1.5 py-0.5 lm-t-micro font-semibold leading-none text-accent">
+                      {{ t('webui.settings.uiModeBeta', {}) }}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="'true'"
+                    :aria-label="t('webui.settings.uiModeNext', {})"
+                    :title="t('settings.webuiUiMode.help', {})"
+                    :aria-busy="uiModeSwitching ? 'true' : 'false'"
+                    :disabled="uiModeSwitching || saving"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border border-accent bg-accent transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+                    data-testid="settings-ui-mode-switch"
+                    @click="onSwitchToClassicUi"
+                  >
+                    <span class="absolute left-[2px] top-[2px] size-4 translate-x-4 rounded-full bg-accent-ink shadow-sm transition-transform duration-150" />
+                  </button>
                 </div>
               </div>
 
@@ -3808,11 +3871,13 @@ onBeforeUnmount(() => {
             ref="discardCardEl"
             role="alertdialog"
             aria-modal="true"
-            :aria-label="t('webui.settings.discardTitle', {})"
+            :aria-label="pendingAfterClose === 'switch-legacy' ? t('settings.webuiUiMode.switchDiscardTitle', {}) : t('webui.settings.discardTitle', {})"
             data-testid="settings-discard-confirm"
             class="w-full max-w-[360px] rounded-[14px] border border-line-strong bg-[var(--lm-menu-bg)] p-5 shadow-[var(--lm-menu-shadow)]"
           >
-            <p class="lm-t-dialog font-semibold text-ink">{{ t('webui.settings.discardTitle', {}) }}</p>
+            <p class="lm-t-dialog font-semibold text-ink">
+              {{ pendingAfterClose === 'switch-legacy' ? t('settings.webuiUiMode.switchDiscardTitle', {}) : t('webui.settings.discardTitle', {}) }}
+            </p>
             <div class="mt-4 flex items-center justify-end gap-2.5">
               <button
                 ref="discardCancelEl"
@@ -3826,7 +3891,7 @@ onBeforeUnmount(() => {
                 class="h-[36px] rounded-[9px] bg-danger-solid px-3.5 lm-t-base font-semibold text-danger-solid-ink transition-opacity hover:opacity-90"
                 data-testid="settings-discard-accept"
                 @click="discardChanges"
-              >{{ t('webui.settings.discardConfirm', {}) }}</button>
+              >{{ pendingAfterClose === 'switch-legacy' ? t('settings.webuiUiMode.switchDiscardAccept', {}) : t('webui.settings.discardConfirm', {}) }}</button>
             </div>
           </div>
         </div>

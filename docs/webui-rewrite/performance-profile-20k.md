@@ -149,7 +149,7 @@ Caveat on filtered numbers: P50 figures reflect the **cache-hit pages** of the 3
    - Add a batched window endpoint (e.g. `pages=1,2,3` or `window_start`/`window_count` aligned to TanStack page keys) that computes the filtered list once and returns an array of page slices in one response, cached under one query entry and sliced client-side for `getItemAt`/`fetchItemAt`.
    - Or reduce reset `gridWindowRange` to `{start:0, end:60}` (1 page + 1 prefetch = 2 pages) now that throttle skips intermediate windows during drag.
 2. **Audit New's entry bundle growth and README budget drift.**
-   Entry JS is currently ~1,141 KB minified (**~317.5 KB gzip**) plus lazy `ModelDetailSheet` chunk ~278 KB (**71.3 KB gzip**) and entry CSS ~171 KB (**33.6 KB gzip**). `docs/webui-rewrite/README.md` (line 78) still cites `entry JS gzip 143.8 KB, CSS 16.4 KB` from an earlier slice. FCP is 172 ms vs Classic's 76 ms because New waits for Vue mount. Suggested next steps:
+   Entry JS is currently ~1,141 KB minified (**~317.5 KB gzip**) plus lazy `ModelDetailSheet` chunk ~278 KB (**71.3 KB gzip**) and entry CSS ~171 KB (**33.6 KB gzip**). FCP is 172 ms vs Classic's 76 ms because New waits for Vue mount. Suggested next steps:
    - Split rarely-opened modals (Settings, DownloadWizard, RecipeImportWizard, Support, Doctor) and heavy detail-only modules out of entry; review `useDownloadController.ts` being both statically and dynamically imported (build warning: ineffective dynamic import).
    - Put a lightweight static loading skeleton in the SPA shell HTML so first paint/FCP does not wait for the full entry bundle.
    - Update the README bundle-size row to current measured values or restore a budget check.
@@ -276,4 +276,3 @@ Classic optimizations were frozen by product decision (Classic deep-jump blank s
 As expected, real data card time is unchanged (it still waits for entry JS + API); FCP now reflects the instant static shell paint (~28 ms) instead of waiting for JS mount (~148 ms).
 
 - Tests: `tests/routes/test_webui_next.py` mount assertions updated to `'<div id="app">'` and new test `test_renderer_inlines_boot_skeleton_without_external_assets` added. Full backend `pytest` run: **5,468 passed, 9 skipped, 0 failed**. Raw verification JSON and dark/light/narrow screenshots saved as `/tmp/lm-perf-results/skeleton_verify.json` and `skeleton_dark.png` / `skeleton_light.png` / `skeleton_narrow.png`.
-
