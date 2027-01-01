@@ -53,6 +53,11 @@ _GIT_REMOTE_URL = 'https://github.com/willmiao/ComfyUI-Lora-Manager.git'
 # those carry no user-facing information and are filtered out.
 _WEBUI_BUNDLE_COMMIT_RE = re.compile(r"^chore\(webui\):\s*rebuild static bundle\b", re.IGNORECASE)
 _NIGHTLY_CHANGELOG_LIMIT = 20
+# When a nightly checkout is already up to date, show the most recent main
+# commits instead of leaving the changelog card empty. Fetch extra commits so
+# filtered artifact-only rebuilds still leave a useful list.
+_NIGHTLY_RECENT_LIMIT = 8
+_NIGHTLY_RECENT_FETCH_SIZE = 20
 
 
 def _commit_subject(message: Any) -> str:
@@ -334,6 +339,7 @@ class UpdateRoutes:
             behind_by = remote['behind_by']
             commit_date = remote['commit_date']
             compare_ok = remote['compare_ok']
+            recent_commits = remote.get('recent_commits', [])
             
             # Compare versions
             if nightly:
@@ -369,7 +375,8 @@ class UpdateRoutes:
                 'has_git': has_git,
                 'releases': releases,
                 'behind_by': behind_by,
-                'commit_date': commit_date
+                'commit_date': commit_date,
+                'recent_commits': recent_commits
             }
             
             return web.json_response(response_data)
@@ -404,6 +411,12 @@ class UpdateRoutes:
                 raise nightly_result
             remote_version, changelog, behind_by, commit_date, compare_ok = nightly_result
             releases = [] if isinstance(releases_result, BaseException) else releases_result[2]
+            recent_commits: List[Dict[str, str]] = []
+            if compare_ok and behind_by == 0:
+                # The checkout already has every commit on main. Recent main
+                # history gives the user a "what's new" reference instead of
+                # an empty changelog card.
+                recent_commits = await UpdateRoutes._get_recent_main_commits()
         else:
             remote_version, changelog, releases = await UpdateRoutes._get_remote_version(
                 raise_on_error=True
@@ -411,6 +424,7 @@ class UpdateRoutes:
             behind_by = 0
             commit_date = ''
             compare_ok = False
+            recent_commits = []
 
         return {
             'remote_version': remote_version,
@@ -419,6 +433,7 @@ class UpdateRoutes:
             'behind_by': behind_by,
             'commit_date': commit_date,
             'compare_ok': compare_ok,
+            'recent_commits': recent_commits,
         }
         
     @staticmethod
@@ -472,6 +487,7 @@ class UpdateRoutes:
                 logger.warning("Blocked in-app self-update for %s: %s", plugin_root, block_reason)
                 return web.json_response({'success': False, 'error': block_reason}, status=403)
 
+            previous_version = UpdateRoutes._installed_version_label()
             settings_path = ensure_settings_file(logger)
             settings_backup = None
             if os.path.exists(settings_path):
@@ -498,7 +514,8 @@ class UpdateRoutes:
                 return web.json_response({
                     'success': True,
                     'message': f'Successfully updated to {new_version}',
-                    'new_version': new_version
+                    'new_version': new_version,
+                    'previous_version': previous_version,
                 })
             else:
                 return web.json_response({
@@ -541,6 +558,7 @@ class UpdateRoutes:
                 logger.warning("Blocked in-app channel switch for %s: %s", plugin_root, block_reason)
                 return web.json_response({'success': False, 'error': block_reason}, status=403)
 
+            previous_version = UpdateRoutes._installed_version_label()
             settings_path = ensure_settings_file(logger)
             settings_backup = None
             if os.path.exists(settings_path):
@@ -593,6 +611,7 @@ class UpdateRoutes:
                     'success': True,
                     'channel': channel,
                     'new_version': new_version,
+                    'previous_version': previous_version,
                     'message': f'Switched to {channel} channel'
                 })
             else:
@@ -894,6 +913,63 @@ class UpdateRoutes:
             return "main", [], 0, "", False
 
     @staticmethod
+    async def _get_recent_main_commits() -> List[Dict[str, str]]:
+        """Return the latest user-facing commits on main, newest first.
+
+        Used by the up-to-date nightly view; failures are non-fatal because the
+        version/status comparison already succeeded.
+        """
+        repo_owner = "willmiao"
+        repo_name = "ComfyUI-Lora-Manager"
+        github_url = (
+            f"https://api.github.com/repos/{repo_owner}/{repo_name}/commits"
+            f"?sha=main&per_page={_NIGHTLY_RECENT_FETCH_SIZE}"
+        )
+
+        try:
+            downloader = await get_downloader()
+            success, data = await downloader.make_request(
+                'GET', github_url,
+                custom_headers={'Accept': 'application/vnd.github+json'}
+            )
+            if not success:
+                logger.warning("Failed to fetch recent GitHub commits: %s", data)
+                return []
+            if not isinstance(data, list):
+                return []
+
+            commits: List[Dict[str, str]] = []
+            for entry in data:
+                if not isinstance(entry, dict):
+                    continue
+                commit = entry.get('commit')
+                if not isinstance(commit, dict):
+                    continue
+                subject = _commit_subject(commit.get('message'))
+                if not subject or _is_webui_bundle_commit(subject):
+                    continue
+                short_hash = str(entry.get('sha', '') or '')[:7]
+                if not short_hash:
+                    continue
+                committer = commit.get('committer')
+                date_value = committer.get('date', '') if isinstance(committer, dict) else ''
+                commits.append({
+                    'hash': short_hash,
+                    'subject': subject,
+                    'date': _local_date_from_iso(date_value),
+                })
+                if len(commits) >= _NIGHTLY_RECENT_LIMIT:
+                    break
+            return commits
+
+        except NETWORK_EXCEPTIONS as e:
+            logger.warning("Unable to reach GitHub for recent commits: %s", e)
+            return []
+        except Exception as e:
+            logger.error(f"Error fetching recent GitHub commits: {e}", exc_info=True)
+            return []
+
+    @staticmethod
     def _compare_nightly_versions(local_git_info: Dict[str, str], remote_version: str) -> bool:
         """
         Compare local commit hash with remote main branch
@@ -994,6 +1070,22 @@ class UpdateRoutes:
             logger.error(f"Error during Git update: {e}")
             return False, ""
     
+    @staticmethod
+    def _installed_version_label() -> str:
+        """Describe the currently installed checkout for post-update recaps.
+
+        Nightly checkouts report ``main-<short sha>``; release/tag and ZIP
+        installs report the version recorded in pyproject.toml.
+        """
+        try:
+            git_info = UpdateRoutes._get_git_info()
+            short_hash = str(git_info.get('short_hash') or '')
+            if git_info.get('branch') == 'main' and short_hash not in ('', 'unknown', 'stable'):
+                return f"main-{short_hash}"
+        except Exception:
+            pass
+        return UpdateRoutes._get_local_version()
+
     @staticmethod
     def _get_local_version() -> str:
         """Get local plugin version from pyproject.toml"""

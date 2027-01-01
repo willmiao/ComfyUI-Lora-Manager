@@ -5,6 +5,8 @@ import { t } from '@/i18n'
 import { performAppUpdate, switchAppChannel, type AppUpdateCheckResult } from '@/api/updater'
 import { saveAppSettings } from '@/api/lora'
 import { formatChangelogItemMarkdown } from '@/lib/changelogMarkdown'
+import { buildReleaseNoteGroups, type ReleaseNoteGroup } from '@/lib/updateReleaseNotes'
+import { filterReleaseGroupsAfter, saveUpdateRecap } from '@/lib/updateRecap'
 import { useUiStore } from '@/stores/ui'
 import { useAppUpdateStore, type UpdateChannel } from '@/stores/appUpdate'
 
@@ -85,83 +87,46 @@ const latestStatusText = computed(() => {
   return t('webui.settings.upToDate', {})
 })
 
-interface ReleaseNoteGroup {
-  version: string
-  isLatest: boolean
-  nightly: boolean
-  dateText: string
-  items: string[]
-}
-
-interface RawReleaseEntry {
-  version?: string
-  changelog?: unknown
-  published_at?: string
-  is_latest?: boolean
-}
-
 const releaseNoteGroups = computed<ReleaseNoteGroup[]>(() => {
-  const r = result.value
-  if (!r || r.success === false) return []
-  const toItems = (list: unknown): string[] => {
-    const arr = Array.isArray(list) ? list : list ? [list] : []
-    return arr.map((it) => formatChangelogItemMarkdown(it)).filter((html) => html.length > 0)
-  }
-  const rawReleases = (r as AppUpdateCheckResult & { releases?: RawReleaseEntry[] }).releases
-  const stableGroups = (): ReleaseNoteGroup[] => {
-    if (Array.isArray(rawReleases) && rawReleases.length) {
-      return rawReleases.slice(0, 5).map((rel) => {
-        const dateRaw = String(rel.published_at || '')
-        return {
-          version: String(rel.version || ''),
-          isLatest: Boolean(rel.is_latest),
-          nightly: false,
-          dateText: /^\d{4}-\d{2}-\d{2}/.test(dateRaw) ? dateRaw.slice(0, 10) : '',
-          items: toItems(rel.changelog),
-        }
-      })
-    }
-    const items = toItems(r.changelog)
-    if (!items.length) return []
-    return [{
-      version: String(r.latest_version || ''),
-      isLatest: false,
-      nightly: false,
-      dateText: '',
-      items,
-    }]
-  }
-  if (isNightly.value) {
-    // Nightly shows the pending commits on main. When the checkout is already
-    // up to date there is no changelog to show (never repeat the tip commit).
-    if (r.update_available === false) return []
-    const rawVersion = String(r.latest_version || '')
-    const version = rawVersion.startsWith('main-') ? rawVersion.slice('main-'.length) : rawVersion
-    const items = toItems(r.changelog)
-    if (items.length) {
-      return [{
-        version,
-        isLatest: false,
-        nightly: true,
-        dateText: r.commit_date || '',
-        items,
-      }]
-    }
-    // Compare succeeded but every pending commit was an artifact rebuild:
-    // there is no user-facing changelog, so hide the card.
-    if (Number(r.behind_by || 0) > 0) return []
-    // No commit delta available (ZIP install, unknown local hash, compare
-    // failure): keep the legacy fallback of showing the latest stable notes.
-    return stableGroups()
-  }
-  return stableGroups()
+  return buildReleaseNoteGroups(result.value, isNightly.value).map((group) => ({
+    ...group,
+    items: group.items
+      .map((item) => formatChangelogItemMarkdown(item))
+      .filter((html) => html.length > 0),
+  }))
 })
+
+const recentMainCommits = computed(() => {
+  const r = result.value
+  if (!r || r.success === false || !isNightly.value) return []
+  if (r.update_available !== false) return []
+  const commits = Array.isArray(r.recent_commits) ? r.recent_commits : []
+  return commits
+    .filter((commit) => commit && typeof commit.hash === 'string' && typeof commit.subject === 'string')
+    .map((commit) => ({
+      hash: commit.hash,
+      subject: commit.subject,
+      date: typeof commit.date === 'string' ? commit.date : '',
+    }))
+})
+
+const recentMainVersion = computed(() => {
+  const remote = String(result.value?.latest_version || '')
+  return remote.startsWith('main-') ? remote.slice('main-'.length) : remote
+})
+
+const changelogHeading = computed(() =>
+  recentMainCommits.value.length > 0 && releaseNoteGroups.value.length === 0
+    ? t('update.recentChangesOnMain', {})
+    : t('update.changelog', {}),
+)
 
 const showChangelogCard = computed(() => {
   const r = result.value
   if (!r || r.success === false) return false
-  // Nightly only shows the card when there are actual pending/fallback notes.
-  if (isNightly.value) return releaseNoteGroups.value.length > 0
+  // Nightly shows the card when there are pending/fallback notes or, for an
+  // up-to-date checkout, recent main commits to browse.
+  if (isNightly.value) return releaseNoteGroups.value.length > 0 || recentMainCommits.value.length > 0
   return releaseNoteGroups.value.length > 0 || !checking.value
 })
 
@@ -182,6 +147,38 @@ const changelogGithubUrl = computed(() => {
   if (!latest) return ''
   return `${repo}/releases/tag/${latest.startsWith('v') ? latest : `v${latest}`}`
 })
+
+interface RecapPreview {
+  groups: ReleaseNoteGroup[]
+  githubUrl: string
+}
+
+function captureRecapPreview(): RecapPreview {
+  return {
+    groups: buildReleaseNoteGroups(result.value, isNightly.value)
+      .map((group) => ({ ...group, items: [...group.items] })),
+    githubUrl: changelogGithubUrl.value,
+  }
+}
+
+function persistRecap(
+  targetChannel: UpdateChannel,
+  fromVersion: string,
+  toVersion: string,
+  preview: RecapPreview,
+): void {
+  if (!toVersion) return
+  saveUpdateRecap({
+    channel: targetChannel,
+    fromVersion,
+    toVersion,
+    githubUrl: preview.githubUrl,
+    groups: targetChannel === 'release'
+      ? filterReleaseGroupsAfter(preview.groups, fromVersion)
+      : preview.groups,
+    createdAt: Date.now(),
+  })
+}
 
 function close(): void {
   if (busy.value) return
@@ -269,8 +266,17 @@ async function confirmUpdate(): Promise<void> {
   busy.value = true
   errorText.value = ''
   statusText.value = ''
+  const targetChannel = channel.value
+  const preview = captureRecapPreview()
+  const shownCurrentVersion = String(result.value?.current_version || '')
   try {
-    const res = await performAppUpdate(channel.value === 'nightly')
+    const res = await performAppUpdate(targetChannel === 'nightly')
+    persistRecap(
+      targetChannel,
+      res.previous_version || shownCurrentVersion,
+      res.new_version || String(result.value?.latest_version || ''),
+      preview,
+    )
     statusText.value = res.message || t('webui.settings.updateSuccessReload', {})
     updateDone.value = true
   } catch (e) {
@@ -288,8 +294,16 @@ async function confirmChannelSwitch(): Promise<void> {
   confirmMode.value = null
   busy.value = true
   errorText.value = ''
+  const preview = captureRecapPreview()
+  const shownCurrentVersion = String(result.value?.current_version || '')
   try {
-    await switchAppChannel(target)
+    const res = await switchAppChannel(target)
+    persistRecap(
+      target,
+      res.previous_version || shownCurrentVersion,
+      res.new_version || '',
+      preview,
+    )
     ui.setSettings({ ...ui.settings, update_channel: target })
     try {
       await saveAppSettings({ update_channel: target })
@@ -350,7 +364,7 @@ onBeforeUnmount(() => {
         @keydown.stop
       >
         <div class="flex items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
-          <h3 id="app-update-dialog-title" class="lm-t-dialog font-semibold text-ink-strong">{{ t('webui.settings.updatesTitle', {}) }}</h3>
+          <h3 id="app-update-dialog-title" class="lm-t-dialog font-semibold text-ink-strong" data-testid="app-update-title">{{ t('update.tabs.updates', {}) }}</h3>
           <button type="button" class="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink disabled:opacity-50" :disabled="busy" :aria-label="t('common.actions.close', {})" data-testid="app-update-close" @click="close">
             <X :size="16" :stroke-width="1.8" />
           </button>
@@ -421,10 +435,22 @@ onBeforeUnmount(() => {
           <!-- Release notes: sanitized inline markdown grouped by release version -->
           <div v-if="showChangelogCard" class="rounded-[12px] border border-line bg-surface px-4 py-3" data-testid="app-update-changelog">
             <div class="mb-3 flex items-center justify-between gap-3">
-              <span class="lm-t-label font-medium text-muted">{{ t('update.changelog', {}) }}</span>
+              <span class="lm-t-label font-medium text-muted" data-testid="app-update-changelog-heading">{{ changelogHeading }}</span>
               <a v-if="changelogGithubUrl" :href="changelogGithubUrl" target="_blank" rel="noopener noreferrer" class="lm-t-label text-accent hover:underline" data-testid="app-update-github-link">{{ t('update.viewOnGitHub', {}) }}</a>
             </div>
-            <div v-if="!releaseNoteGroups.length" class="lm-t-label text-muted">{{ t('update.noChangelogAvailable', {}) }}</div>
+            <div v-if="!releaseNoteGroups.length && !recentMainCommits.length" class="lm-t-label text-muted">{{ t('update.noChangelogAvailable', {}) }}</div>
+            <div v-else-if="recentMainCommits.length" class="space-y-2" data-testid="app-update-recent-commits">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="lm-t-base font-medium text-ink-soft">{{ t('update.latestMain', {}) }} · <span class="font-mono font-medium text-ink">{{ recentMainVersion }}</span></span>
+                <span v-if="result?.commit_date" class="lm-t-label text-subtle">{{ result.commit_date }}</span>
+              </div>
+              <ul class="lm-prose list-disc space-y-2 pl-4 text-ink-soft marker:text-subtle">
+                <li v-for="commit in recentMainCommits" :key="commit.hash" class="flex items-baseline justify-between gap-3" data-testid="app-update-recent-commit">
+                  <span class="min-w-0">{{ commit.subject }}</span>
+                  <span class="lm-t-label shrink-0 whitespace-nowrap font-mono text-subtle">{{ commit.hash }}<template v-if="commit.date"> · {{ commit.date }}</template></span>
+                </li>
+              </ul>
+            </div>
             <div v-else class="space-y-5">
               <section v-for="(group, gi) in releaseNoteGroups" :key="group.version + '-' + gi" class="space-y-2" :data-testid="`app-update-release-${gi}`">
                 <div class="flex flex-wrap items-center gap-2">

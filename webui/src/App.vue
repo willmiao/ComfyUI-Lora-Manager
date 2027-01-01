@@ -17,6 +17,7 @@ import { useToastStore } from '@/stores/toasts'
 import { useBannersStore } from '@/stores/banners'
 import { useAppUpdateStore } from '@/stores/appUpdate'
 import { fetchSettings } from '@/api/lora'
+import { consumeUpdateRecap, type UpdateRecap } from '@/lib/updateRecap'
 import {
   handleAgentProgressMessage,
   isLlmConfiguredSettings,
@@ -46,6 +47,7 @@ const HelpDialog = defineAsyncComponent(() => import('@/components/settings/Help
 const DoctorPanelDialog = defineAsyncComponent(() => import('@/components/settings/DoctorPanelDialog.vue'))
 const LogsDialog = defineAsyncComponent(() => import('@/components/LogsDialog.vue'))
 const AppUpdateDialog = defineAsyncComponent(() => import('@/components/settings/AppUpdateDialog.vue'))
+const UpdateRecapDialog = defineAsyncComponent(() => import('@/components/settings/UpdateRecapDialog.vue'))
 const SupportDialog = defineAsyncComponent(() => import('@/components/support/SupportDialog.vue'))
 const ExtensionDialog = defineAsyncComponent(() => import('@/components/support/ExtensionDialog.vue'))
 const AgentEnrichSetupDialog = defineAsyncComponent(() => import('@/features/library/components/AgentEnrichSetupDialog.vue'))
@@ -91,6 +93,11 @@ const supportDialogMounted = useEverTrue(computed(() => ui.supportDialogOpen))
 const extensionDialogMounted = useEverTrue(computed(() => ui.extensionDialogOpen))
 const appUpdate = useAppUpdateStore()
 const appUpdateDialogMounted = useEverTrue(computed(() => appUpdate.dialogOpen))
+const updateRecap = ref<UpdateRecap | null>(null)
+
+function closeUpdateRecap(): void {
+  updateRecap.value = null
+}
 const banners = useBannersStore()
 const tasks = useTaskStore()
 const queryClient = useQueryClient()
@@ -209,6 +216,7 @@ const taskCancelPrefixes = new Map<string, string>()
 
 onMounted(() => {
   ui.init()
+  updateRecap.value = consumeUpdateRecap()
   startupGate.startLiveUpdates()
   startupGate.syncDockTask(currentPageType.value || null)
   void banners.checkVersionMismatch()
@@ -404,6 +412,7 @@ onBeforeUnmount(() => {
     <AppSettingsDialog v-if="settingsDialogMounted" :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
     <HelpDialog v-if="helpDialogMounted" :open="ui.helpDialogOpen" @close="ui.closeHelp()" />
     <AppUpdateDialog v-if="appUpdateDialogMounted" :open="appUpdate.dialogOpen" @close="appUpdate.closeDialog()" />
+    <UpdateRecapDialog v-if="updateRecap" :recap="updateRecap" @close="closeUpdateRecap" />
     <DoctorPanelDialog
       v-if="doctorDialogMounted"
       :open="ui.doctorDialogOpen"

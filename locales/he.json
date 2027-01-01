@@ -3053,6 +3053,10 @@
         "showNotifications": "הצג התראות עדכון",
         "latestBadge": "אחרון",
         "latestMain": "ענף main",
+        "recentChangesOnMain": "[TODO: Translate] Recent changes on main",
+        "recapTitle": "[TODO: Translate] What's new",
+        "recapNowOn": "[TODO: Translate] You're now on",
+        "recapDismiss": "[TODO: Translate] Got it",
         "channel": "ערוץ עדכון",
         "channels": {
             "release": "Release",
@@ -4052,7 +4056,6 @@
             "docWiki": "[TODO: Translate] Wiki & user guide",
             "docReleases": "[TODO: Translate] Release notes",
             "docIssues": "[TODO: Translate] Report an issue",
-            "updatesTitle": "[TODO: Translate] Application updates",
             "channelLabel": "[TODO: Translate] Update channel",
             "channelRelease": "[TODO: Translate] Release (stable)",
             "channelNightly": "[TODO: Translate] Nightly",

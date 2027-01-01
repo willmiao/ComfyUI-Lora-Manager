@@ -3053,6 +3053,10 @@
     "showNotifications": "Show update notifications",
     "latestBadge": "Latest",
     "latestMain": "Latest main",
+    "recentChangesOnMain": "Recent changes on main",
+    "recapTitle": "What's new",
+    "recapNowOn": "You're now on",
+    "recapDismiss": "Got it",
     "channel": "Update Channel",
     "channels": {
       "release": "Release",
@@ -4052,7 +4056,6 @@
       "docWiki": "Wiki & user guide",
       "docReleases": "Release notes",
       "docIssues": "Report an issue",
-      "updatesTitle": "Application updates",
       "channelLabel": "Update channel",
       "channelRelease": "Release (stable)",
       "channelNightly": "Nightly",

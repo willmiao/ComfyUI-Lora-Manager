@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   loraSearchPrefs: 'loras_search_prefs',
   showUpdateNotifications: 'show_update_notifications',
   nightlyUpdateNotifyDate: 'nightly_notify_date',
+  updateRecap: 'pending_update_recap',
 } as const
 
 /** Page-scoped legacy localStorage keys (`loras_*`, `checkpoints_*`, `embeddings_*`, ...). */

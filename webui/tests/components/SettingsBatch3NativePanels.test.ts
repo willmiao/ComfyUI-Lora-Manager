@@ -380,6 +380,7 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     await flushPromises()
 
     expect(exists('app-update-dialog')).toBe(true)
+    expect(q('app-update-title').textContent).toBe('Updates')
     expect(vi.mocked(checkAppUpdates).mock.calls[0][0]).toBe(false)
     expect(q('app-update-current-version').textContent).toBe('1.3.4')
     expect(q('app-update-latest-version').textContent).toBe('1.4.0')
@@ -653,6 +654,29 @@ describe('Updater nightly display regressions', () => {
     expect(exists('app-update-github-link')).toBe(false)
   })
 
+  it('shows recent main commits when nightly is up to date', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      ...nightlyBase,
+      latest_version: 'main-8888888',
+      recent_commits: [
+        { hash: '8888888', subject: 'fix: newest change', date: '2026-07-28' },
+        { hash: '7777777', subject: 'feat: earlier change', date: '2026-07-27' },
+      ],
+    } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
+    await openUpdateDialog({ update_channel: 'nightly' })
+
+    expect(q('app-update-changelog-heading').textContent).toBe('Recent changes on main')
+    expect(exists('app-update-recent-commits')).toBe(true)
+    const list = q('app-update-recent-commits')
+    expect(list.textContent).toContain('fix: newest change')
+    expect(list.textContent).toContain('8888888')
+    expect(list.textContent).toContain('2026-07-27')
+    expect(list.querySelectorAll('li').length).toBe(2)
+    expect(exists('app-update-uptodate-badge')).toBe(true)
+    expect(q<HTMLAnchorElement>('app-update-github-link').href).toBe('https://github.com/willmiao/ComfyUI-Lora-Manager/commits/main')
+    expect(q('app-update-changelog').textContent).not.toContain('Feature A')
+  })
+
   it('treats a local-ahead nightly checkout as up to date without a changelog', async () => {
     vi.mocked(checkAppUpdates).mockResolvedValue({
       ...nightlyBase,
@@ -762,6 +786,110 @@ describe('Updater nightly display regressions', () => {
     await flushPromises()
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(localStorage.getItem('lora_manager_show_update_notifications')).toBe('true')
+  })
+})
+
+describe('Update recap persisted after updating', () => {
+  async function openUpdateDialog(initial: Record<string, unknown> = {}) {
+    await mountSettings(initial)
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-update').click()
+    await flushPromises()
+  }
+
+  it('stores only newer releases for a release update', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.3.5',
+      update_available: true,
+      nightly: false,
+      has_git: true,
+      git_info: { branch: 'detached', short_hash: 'abc1234' },
+      changelog: ['**New** feature'],
+      releases: [
+        { version: 'v1.3.5', is_latest: true, published_at: '2026-12-20T10:00:00Z', changelog: ['**New** feature'] },
+        { version: 'v1.3.4', is_latest: false, published_at: '2026-12-10T10:00:00Z', changelog: ['Previous feature'] },
+        { version: 'v1.3.3', is_latest: false, published_at: '2026-12-01T10:00:00Z', changelog: ['Older feature'] },
+      ],
+    })
+    vi.mocked(performAppUpdate).mockResolvedValueOnce({
+      success: true,
+      message: 'Successfully updated to v1.3.5',
+      new_version: 'v1.3.5',
+      previous_version: 'v1.3.4',
+    })
+    await openUpdateDialog()
+
+    q('app-update-now').click()
+    await flushPromises()
+    q('app-update-confirm-accept').click()
+    await flushPromises()
+
+    const raw = localStorage.getItem('lora_manager_pending_update_recap')
+    expect(raw).toBeTruthy()
+    const recap = JSON.parse(raw!)
+    expect(recap.channel).toBe('release')
+    expect(recap.fromVersion).toBe('v1.3.4')
+    expect(recap.toVersion).toBe('v1.3.5')
+    expect(recap.groups).toHaveLength(1)
+    expect(recap.groups[0].version).toBe('v1.3.5')
+    expect(recap.groups[0].items).toEqual(['**New** feature'])
+    expect(recap.githubUrl).toBe('https://github.com/willmiao/ComfyUI-Lora-Manager/releases/tag/v1.3.5')
+    expect(exists('app-update-reload')).toBe(true)
+  })
+
+  it('stores the pending nightly commits shown before a channel switch', async () => {
+    vi.mocked(checkAppUpdates).mockImplementation(async (nightly: boolean) => {
+      if (nightly) {
+        return {
+          success: true,
+          current_version: 'v1.3.4',
+          latest_version: 'main-9999999',
+          update_available: true,
+          nightly: true,
+          behind_by: 2,
+          commit_date: '2026-07-29',
+          changelog: ['feat: pending change'],
+          has_git: true,
+          git_info: { branch: 'detached', short_hash: 'abc1234' },
+        } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>
+      }
+      return {
+        success: true,
+        current_version: 'v1.3.4',
+        latest_version: 'v1.3.4',
+        update_available: false,
+        nightly: false,
+        has_git: true,
+      }
+    })
+    vi.mocked(switchAppChannel).mockResolvedValueOnce({
+      success: true,
+      new_version: 'main-9999999',
+      previous_version: 'v1.3.4',
+    })
+    await openUpdateDialog()
+
+    q('app-update-channel-nightly').click()
+    await flushPromises()
+    q('app-update-switch-channel').click()
+    await flushPromises()
+    q('app-update-channel-confirm-accept').click()
+    await flushPromises()
+
+    const raw = localStorage.getItem('lora_manager_pending_update_recap')
+    expect(raw).toBeTruthy()
+    const recap = JSON.parse(raw!)
+    expect(recap.channel).toBe('nightly')
+    expect(recap.fromVersion).toBe('v1.3.4')
+    expect(recap.toVersion).toBe('main-9999999')
+    expect(recap.groups).toHaveLength(1)
+    expect(recap.groups[0].version).toBe('9999999')
+    expect(recap.groups[0].nightly).toBe(true)
+    expect(recap.groups[0].items).toEqual(['feat: pending change'])
+    expect(recap.githubUrl).toBe('https://github.com/willmiao/ComfyUI-Lora-Manager/compare/abc1234...9999999')
   })
 })
 

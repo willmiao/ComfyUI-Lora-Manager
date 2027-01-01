@@ -604,6 +604,111 @@ async def test_get_nightly_version_filters_bundle_only_commits(monkeypatch):
     assert compare_ok is True
 
 
+class _RecentCommitsDownloader:
+    """Returns recent main commits plus a tip commit payload."""
+
+    commit_sha = "8888888"
+    commit_date = "2026-07-28T12:00:00Z"
+
+    def __init__(self):
+        self.urls = []
+
+    async def make_request(self, method, url, **kwargs):
+        self.urls.append(url)
+        if "/commits?" in url:
+            return True, [
+                {
+                    "sha": "abcdef1234567890",
+                    "commit": {
+                        "message": "fix: newest change\n\nbody",
+                        "committer": {"date": "2026-07-29T12:00:00Z"},
+                    },
+                },
+                {
+                    "sha": "1111111234567890",
+                    "commit": {
+                        "message": "chore(webui): rebuild static bundle",
+                        "committer": {"date": "2026-07-29T11:00:00Z"},
+                    },
+                },
+                {
+                    "sha": "2222222234567890",
+                    "commit": {
+                        "message": "feat: earlier change",
+                        "committer": {"date": "2026-07-28T12:00:00Z"},
+                    },
+                },
+            ]
+        if "/releases" in url:
+            return True, []
+        if "/compare/" in url:
+            return True, {"status": "identical", "ahead_by": 0, "behind_by": 0}
+        return True, {
+            "sha": self.commit_sha,
+            "commit": {
+                "message": "chore(webui): rebuild static bundle",
+                "committer": {"date": self.commit_date},
+            },
+        }
+
+
+@pytest.mark.asyncio
+async def test_get_recent_main_commits_filters_bundle_rebuilds(monkeypatch):
+    downloader = _RecentCommitsDownloader()
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(downloader))
+
+    commits = await update_routes.UpdateRoutes._get_recent_main_commits()
+
+    assert commits == [
+        {"hash": "abcdef1", "subject": "fix: newest change", "date": "2026-07-29"},
+        {"hash": "2222222", "subject": "feat: earlier change", "date": "2026-07-28"},
+    ]
+    assert any("sha=main" in url and "per_page=20" in url for url in downloader.urls)
+
+
+@pytest.mark.asyncio
+async def test_get_recent_main_commits_failure_returns_empty(monkeypatch, caplog):
+    caplog.set_level(logging.WARNING)
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(OfflineDownloader()))
+
+    commits = await update_routes.UpdateRoutes._get_recent_main_commits()
+
+    assert commits == []
+    assert "Failed to fetch recent GitHub commits" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_check_updates_nightly_up_to_date_includes_recent_commits(monkeypatch, tmp_path):
+    monkeypatch.setattr(update_routes, "get_downloader", lambda: _stub_downloader(_RecentCommitsDownloader()))
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_get_local_version", staticmethod(lambda: "v1.0.0"))
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_get_git_info",
+        staticmethod(lambda: {
+            "commit_hash": "abcdef1234567890",
+            "short_hash": "abcdef1",
+            "branch": "main",
+            "commit_date": "2026-07-29",
+        }),
+    )
+    routes_file = tmp_path / "py" / "routes" / "update_routes.py"
+    routes_file.parent.mkdir(parents=True)
+    routes_file.write_text("")
+    monkeypatch.setattr(update_routes, "__file__", str(routes_file))
+    (tmp_path / ".git").mkdir()
+
+    resp = await update_routes.UpdateRoutes.check_updates(_fake_request(query_params={"nightly": "true"}))
+    data = _raw_body(resp)
+
+    assert data["success"] is True
+    assert data["update_available"] is False
+    assert data["behind_by"] == 0
+    assert data["recent_commits"] == [
+        {"hash": "abcdef1", "subject": "fix: newest change", "date": "2026-07-29"},
+        {"hash": "2222222", "subject": "feat: earlier change", "date": "2026-07-28"},
+    ]
+
+
 class _LocalAheadDownloader:
     commit_sha = "5555555"
     commit_date = "2026-07-27T12:00:00Z"
@@ -948,6 +1053,51 @@ async def test_self_update_guard_blocks_env_opt_out(monkeypatch, tmp_path):
     assert r1.status == 403 and r2.status == 403
     assert "Self-update is disabled" in _raw_body(r1)["error"]
     assert "Self-update is disabled" in _raw_body(r2)["error"]
+
+
+@pytest.mark.asyncio
+async def test_perform_update_returns_previous_version(monkeypatch, tmp_path):
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_installed_version_label",
+        staticmethod(lambda: "v1.3.4"),
+    )
+
+    async def _fake_zip(*args, **kwargs):
+        return True, "v1.4.0"
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_download_and_replace_zip", staticmethod(_fake_zip))
+
+    resp = await update_routes.UpdateRoutes.perform_update(_fake_request({"nightly": False}))
+    data = _raw_body(resp)
+
+    assert data["success"] is True
+    assert data["new_version"] == "v1.4.0"
+    assert data["previous_version"] == "v1.3.4"
+
+
+@pytest.mark.asyncio
+async def test_switch_channel_returns_previous_version(monkeypatch, tmp_path):
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        update_routes.UpdateRoutes,
+        "_installed_version_label",
+        staticmethod(lambda: "main-abcdef1"),
+    )
+
+    async def _fake_zip(*args, **kwargs):
+        return True, "v2.0.0"
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_download_and_replace_zip", staticmethod(_fake_zip))
+
+    resp = await update_routes.UpdateRoutes.switch_channel(_fake_request({"channel": "release"}))
+    data = _raw_body(resp)
+
+    assert data["success"] is True
+    assert data["channel"] == "release"
+    assert data["new_version"] == "v2.0.0"
+    assert data["previous_version"] == "main-abcdef1"
 
 
 @pytest.mark.asyncio
