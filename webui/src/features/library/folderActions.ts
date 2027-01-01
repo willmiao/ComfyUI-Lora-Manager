@@ -112,38 +112,74 @@ export function joinRelativeSubfolder(parentRel: string, leafName: string): stri
 
 import type { FolderNode } from '@/api/types'
 
+// Reuse Collator instances: passing options to localeCompare on every comparison
+// constructs/re-initializes collation state inside the JS engines.
+const folderNameBaseCollator = new Intl.Collator(undefined, { sensitivity: 'base' })
+const folderNameTieCollator = new Intl.Collator(undefined)
+
+function compareFolderNames(a: string, b: string): number {
+  return folderNameBaseCollator.compare(a, b) || folderNameTieCollator.compare(a, b)
+}
+
 function compareFolderNodes(a: FolderNode, b: FolderNode): number {
-  return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.name.localeCompare(b.name)
+  return compareFolderNames(a.name, b.name)
 }
 
 export function compareFolderPaths(a: string, b: string): number {
-  return a.localeCompare(b, undefined, { sensitivity: 'base' }) || a.localeCompare(b)
+  return compareFolderNames(a, b)
 }
 
-/** Merge extra folder paths (incl. empty folders absent from model-count index) into a sorted FolderNode tree. */
-export function mergeExtraFoldersIntoTree(nodes: FolderNode[], extraPaths: string[]): FolderNode[] {
-  const clone = (list: FolderNode[]): FolderNode[] =>
-    list
-      .map((n) => ({ ...n, children: clone(n.children || []) }))
-      .sort(compareFolderNodes)
-  const root = clone(nodes || [])
-  const sorted = [...new Set((extraPaths || []).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, undefined, { sensitivity: 'base' }) || a.localeCompare(b),
-  )
-  for (const rel of sorted) {
-    const segs = rel.split('/').filter(Boolean)
+/**
+ * Merge extra folder paths (incl. empty folders absent from model-count index) into a sorted FolderNode tree.
+ * Indexed by path per sibling level and sorted once per level at the end, never re-sorted per insertion (#1317).
+ */
+export function mergeExtraFoldersIntoTree(
+  nodes: FolderNode[],
+  extraPaths: Iterable<string> | null | undefined,
+): FolderNode[] {
+  const mapsByList = new WeakMap<FolderNode[], Map<string, FolderNode>>()
+  const siblingLists: FolderNode[][] = []
+
+  const cloneLevel = (list: FolderNode[]): FolderNode[] => {
+    const cloned = (list || []).map((node) => {
+      const children = cloneLevel(node.children || [])
+      return { ...node, children }
+    })
+    const byPath = new Map<string, FolderNode>()
+    for (const node of cloned) {
+      if (!byPath.has(node.path)) byPath.set(node.path, node)
+    }
+    mapsByList.set(cloned, byPath)
+    siblingLists.push(cloned)
+    return cloned
+  }
+
+  const root = cloneLevel(nodes || [])
+  const seenExtra = new Set<string>()
+  for (const raw of extraPaths || []) {
+    if (!raw || seenExtra.has(raw)) continue
+    seenExtra.add(raw)
+    const segs = raw.split('/').filter(Boolean)
+    if (!segs.length) continue
     let list = root
     let curPath = ''
     for (const seg of segs) {
       curPath = curPath ? `${curPath}/${seg}` : seg
-      let found = list.find((n) => n.path === curPath)
+      const byPath = mapsByList.get(list)!
+      let found = byPath.get(curPath)
       if (!found) {
         found = { name: seg, path: curPath, count: 0, children: [] }
         list.push(found)
-        list.sort(compareFolderNodes)
+        byPath.set(curPath, found)
+        mapsByList.set(found.children, new Map())
+        siblingLists.push(found.children)
       }
       list = found.children
     }
+  }
+
+  for (const list of siblingLists) {
+    if (list.length > 1) list.sort(compareFolderNodes)
   }
   return root
 }

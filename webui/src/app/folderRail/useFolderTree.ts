@@ -96,11 +96,11 @@ export function useFolderTree(options: UseFolderTreeOptions) {
   )
 
   const tree = computed<FolderNode[]>(() => {
-    const extras = [...localExtraFolders.value]
+    const extraPaths = new Set(localExtraFolders.value)
     if (Array.isArray(unifiedTreeQuery.data.value)) {
-      for (const p of collectFolderPaths(unifiedTreeQuery.data.value)) extras.push(p)
+      for (const p of collectFolderPaths(unifiedTreeQuery.data.value)) extraPaths.add(p)
     }
-    const merged = mergeExtraFoldersIntoTree(buildFolderTree(folderQuery.data.value?.root), extras)
+    const merged = mergeExtraFoldersIntoTree(buildFolderTree(folderQuery.data.value?.root), extraPaths)
     return showEmptyFolders.value ? merged : filterNonEmptyFolderTree(merged)
   })
   const rootCount = computed(() => Number(folderQuery.data.value?.root?.count) || 0)
