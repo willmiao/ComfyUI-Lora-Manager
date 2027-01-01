@@ -10,7 +10,7 @@ import folder_paths  # pyright: ignore[reportMissingImports]
 from ..services.service_registry import ServiceRegistry
 from ..metadata_collector.metadata_processor import MetadataProcessor
 from ..metadata_collector import get_metadata
-from ..utils.constants import CARD_PREVIEW_WIDTH
+from ..utils.constants import CARD_PREVIEW_WIDTH, MODEL_FILE_EXTENSIONS
 from ..utils.exif_utils import ExifUtils
 from ..utils.file_utils import _calculate_sha256_sync
 from ..utils.utils import calculate_recipe_fingerprint, sanitize_folder_name
@@ -381,8 +381,7 @@ class SaveImageLM:
 
         entry = self._get_cached_model_by_name(scanner, name)
         if entry is None:
-            basename = os.path.splitext(os.path.basename(name))[0]
-            hash_val = scanner.get_hash_by_filename(basename)
+            hash_val = scanner.get_hash_by_filename(name)
             return (hash_val or "").lower(), {}, ""
 
         hash_val = (entry.get("sha256") or "").lower()
@@ -750,16 +749,24 @@ class SaveImageLM:
         if cache is None or not name:
             return None
 
-        candidates = [
-            name,
-            os.path.basename(name),
-            os.path.splitext(os.path.basename(name))[0],
-        ]
+        # Strip a model extension only: the ".5" of "detail_v1.5" is part of the name.
+        wanted = name.replace("\\", "/")
+        stem, extension = os.path.splitext(wanted)
+        if extension.lower() in MODEL_FILE_EXTENSIONS:
+            wanted = stem
+        basename = wanted.rsplit("/", 1)[-1]
+
+        # The same file name can exist in several folders, so the folder decides;
+        # the first one with that name is only used when no folder matches.
+        fallback = None
         for model in list(getattr(cache, "raw_data", [])):
-            file_name = model.get("file_name")
-            if file_name in candidates:
+            if model.get("file_name") != basename:
+                continue
+            folder = (model.get("folder") or "").replace("\\", "/")
+            if (f"{folder}/{basename}" if folder else basename) == wanted:
                 return model
-        return None
+            fallback = fallback or model
+        return fallback
 
     def _build_recipe_loras(self, recipe_scanner, lora_stack):
         parsed_entries = parse_lora_syntax(lora_stack or "")
