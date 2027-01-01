@@ -96,7 +96,7 @@ async function settle(): Promise<void> {
 
 async function mountPanel(
   props: Partial<InstanceType<typeof RichVersionsPanel>['$props']> = {},
-  options: { versionGrouping?: string; settings?: Record<string, unknown> } = {},
+  options: { versionGrouping?: string; settings?: Record<string, unknown>; queryClient?: QueryClient } = {},
 ) {
   pinia = createPinia()
   setActivePinia(pinia)
@@ -106,7 +106,7 @@ async function mountPanel(
       ...(options.versionGrouping !== undefined ? { version_grouping: options.versionGrouping } : {}),
     }
   }
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+  const queryClient = options.queryClient ?? new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
   const wrapper = mount(RichVersionsPanel, {
     props: { modelId: 42, currentVersionId: 101, baseModel: 'FLUX.1 D', ...props },
     global: { plugins: [pinia, [VueQueryPlugin, { queryClient }]] },
@@ -886,6 +886,32 @@ describe('RichVersionsPanel F02/F03', () => {
     await settle()
     const afterIgnore = wrapper.emitted('update-availability')!
     expect(afterIgnore[afterIgnore.length - 1]).toEqual([true])
+  })
+
+  it('invalidates list and updates-count caches on ignore even when model-level hasUpdate is unchanged', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined)
+    // Keep model-level hasUpdate true (e.g. another base still has updates).
+    api.setModelUpdateIgnored.mockResolvedValueOnce(makeRecord({ hasUpdate: true, shouldIgnore: true }))
+    api.setVersionUpdateIgnored.mockResolvedValueOnce(makeRecord({ hasUpdate: true }))
+
+    const wrapper = await mountPanel(
+      { apiPrefix: 'checkpoints' },
+      { versionGrouping: 'any', queryClient },
+    )
+    invalidateSpy.mockClear()
+
+    await wrapper.get('[data-testid="versions-ignore-model"]').trigger('click')
+    await settle()
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['checkpoints', 'list'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['checkpoints', 'updates-count'] })
+
+    invalidateSpy.mockClear()
+    await wrapper.get('[data-testid="version-more"][data-version-id="102"]').trigger('click')
+    await wrapper.get('[data-testid="version-ignore"][data-version-id="102"]').trigger('click')
+    await settle()
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['checkpoints', 'list'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['checkpoints', 'updates-count'] })
   })
 
   it('emits replacement local file path (preferring same baseModel) on deleted-local', async () => {

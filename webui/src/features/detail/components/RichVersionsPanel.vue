@@ -469,6 +469,7 @@ async function toggleIgnoreModel(): Promise<void> {
     const next = await modelApi.setModelUpdateIgnored(id, !record.value.shouldIgnore)
     if (next) record.value = next
     else await load(false)
+    await invalidateUpdateQueries()
   } catch (err) {
     toast.error(
       err instanceof Error
@@ -488,6 +489,7 @@ async function toggleIgnoreVersion(v: UpdateVersionItem): Promise<void> {
     const next = await modelApi.setVersionUpdateIgnored(id, v.versionId, !v.shouldIgnore)
     if (next) record.value = next
     else await load(false)
+    await invalidateUpdateQueries()
   } catch (err) {
     toast.error(
       err instanceof Error
@@ -497,6 +499,13 @@ async function toggleIgnoreVersion(v: UpdateVersionItem): Promise<void> {
   } finally {
     busyAction.value = false
   }
+}
+
+async function invalidateUpdateQueries(): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: modelListPrefixKey(props.apiPrefix) }),
+    queryClient.invalidateQueries({ queryKey: [props.apiPrefix || 'loras', 'updates-count'] }),
+  ])
 }
 
 function toggleVersionMenu(versionId: number): void {
