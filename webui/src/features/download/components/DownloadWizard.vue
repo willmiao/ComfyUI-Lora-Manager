@@ -2,16 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { Check, ExternalLink, Folder as FolderIcon, FolderPlus, Image as ImageIcon, Info, X } from '@lucide/vue'
 import {
-  createModelFolder,
+  fetchCivitaiDownloadVersions,
   fetchCivitaiVersionById,
-  fetchCivitaiVersionsWithSource,
   fetchDownloadRouting,
-  fetchLoraRoots,
   fetchModelSourceFiles,
-  fetchUnifiedFolderNodes,
-  resolveFolderOnDisk,
   type DownloadRoutingDecision,
 } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
+import { fetchOtherRootsBySubtype, fetchRootList } from '@/api/settingsExtras'
 import type { FolderNode } from '@/api/types'
 import FolderTree from '@/components/FolderTree.vue'
 import {
@@ -19,16 +17,22 @@ import {
   defaultFileForVersion,
   defaultPrimaryRemainingFile,
   defaultSelectedFileIdsForVersion,
+  downloadWizardDefaultRootKey,
+  downloadWizardRoutingModelType,
   fileRoutingGroup,
   filterWeightFiles,
+  findDownloadRootOption,
   insertPastedUrls,
   isDownloadAllowedVersion,
   isFileAlreadyInLibrary,
   isFileCheckboxDisabled,
   isVersionSelectableForBatch,
+  libraryPrefixForCivitaiType,
   needsFileStepForVersion,
+  normalizeDownloadWizardPrefix,
   parseDownloadBatchUrls,
   remainingWeightFiles,
+  resolveDownloadRootSelection,
   resolveLinkedFile,
   sanitizeRelativeSubfolder,
   selectedExternalFilenamesFor,
@@ -40,6 +44,7 @@ import {
   type VersionFile,
   type WizardVersion,
 } from '@/features/download/downloadWizard'
+import type { DownloadWizardPrefix } from '@/features/download/downloadWizard'
 import { buildReviewDownloadJobs, filesForVersionPlan } from '@/features/download/downloadPlan'
 import { batchSummaryState, downloadWizardState, type DownloadJobSpec } from '@/features/download/downloadUiState'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
@@ -70,19 +75,37 @@ interface ReviewItem {
   selectedExternalFilename: string
   selectedExternalFilenames: string[]
   skipFileStep?: boolean
+  targetLibrary?: DownloadWizardPrefix | null
+  foreignLibraryReason?: string
 }
 
-const LS_USE_DEFAULT_PATH = 'use_default_path_loras'
+const USE_DEFAULT_PATH_KEY_PREFIX = 'use_default_path_'
+
+/** Read the classic UI preference (`lora_manager_use_default_path_<pageType>`). */
+function readStoredUseDefaultPath(prefix: string): boolean | null {
+  const raw = readStorage(`${USE_DEFAULT_PATH_KEY_PREFIX}${prefix}`)
+  if (raw === null) return null
+  const normalized = raw.trim().toLowerCase()
+  if (normalized === 'true' || normalized === '1') return true
+  if (normalized === 'false' || normalized === '0') return false
+  return null
+}
 
 const toast = useToastStore()
 const ui = useUiStore()
 const civitaiHost = computed(() => civitaiHostFromSettings(ui.settings))
+const wizardPrefix = computed<DownloadWizardPrefix>(() => normalizeDownloadWizardPrefix(downloadWizardState.apiPrefix))
+const resolvedTargetPrefix = ref<DownloadWizardPrefix | null>(null)
+const activePrefix = computed<DownloadWizardPrefix>(() => resolvedTargetPrefix.value || wizardPrefix.value)
+const wizardApi = computed(() => createModelApi(activePrefix.value))
 const urlText = ref('')
 const urlErrors = ref<Array<{ line: string; error: string }>>([])
 const destination = reactive({ useDefaultPath: false, rootPath: '', subfolder: '' })
 const roots = ref<string[]>([])
 const rootTouched = ref(false)
 const routing = ref<DownloadRoutingDecision | null>(null)
+const routingOverride = ref<boolean | null>(null)
+const otherSubType = ref<string | null>(null)
 const destinationLoading = ref(false)
 let destEpoch = 0
 let folderResolveSeq = 0
@@ -261,7 +284,7 @@ function itemPlanJobs(item: ReviewItem): DownloadJobSpec[] {
 }
 
 const readyReviewItems = computed(() =>
-  reviewItems.value.filter((it) => it.enabled && !it.loading && !it.error),
+  reviewItems.value.filter((it) => it.enabled && !it.loading && !it.error && !it.foreignLibraryReason),
 )
 
 const activeSelectedItems = computed(() =>
@@ -297,16 +320,7 @@ function isItemFileSelectionEmpty(item: ReviewItem): boolean {
   return currentItemFileIds(item).length === 0
 }
 
-const availableRoots = computed<string[]>(() => {
-  const list = [...roots.value]
-  if (routing.value?.resolved_root && !list.includes(routing.value.resolved_root)) {
-    list.unshift(routing.value.resolved_root)
-  }
-  if (destination.rootPath && !list.includes(destination.rootPath)) {
-    list.push(destination.rootPath)
-  }
-  return list
-})
+const availableRoots = computed<string[]>(() => roots.value)
 
 const subfolderClean = computed(() => sanitizeRelativeSubfolder(destination.subfolder))
 
@@ -474,12 +488,35 @@ const currentStepIndex = computed(() => visibleSteps.value.findIndex((s) => s.ke
 
 const backDisabled = computed(() => step.value === 'urls')
 
-function modelTypeForVersion(v: WizardVersion | null | undefined): string {
-  const tVal = String((v as { modelType?: unknown } | undefined)?.modelType || v?.type || (v?.model as { type?: string } | undefined)?.type || '').toLowerCase()
-  if (tVal.includes('checkpoint')) return 'checkpoint'
-  if (tVal.includes('unet') || tVal.includes('diffusion')) return 'unet'
-  if (tVal.includes('other')) return 'other'
-  return 'lora'
+function libraryBadgeLabel(prefix: DownloadWizardPrefix): string {
+  switch (prefix) {
+    case 'checkpoints':
+      return t('checkpoints.modelTypes.checkpoint', {})
+    case 'embeddings':
+      return t('webui.stats.embeddingsLabel', {})
+    case 'other':
+      return t('header.navigation.other', {})
+    default:
+      return t('webui.library.nouns.singular.lora', {})
+  }
+}
+
+function formatReviewLoadError(error: unknown): string {
+  const body = (error as { body?: unknown } | undefined)?.body as { reason?: string } | undefined
+  if (body?.reason === 'other_models_disabled' || body?.reason === 'other_sub_type_disabled') {
+    return t('webui.download.wizard.otherDisabledHint', {})
+  }
+  const message = (error as Error | undefined)?.message || ''
+  if (message.includes('Model type mismatch')) {
+    return t('modals.download.errors.modelTypeMismatch', {})
+  }
+  return message || t('webui.download.wizard.loadModelError', {})
+}
+
+function fetchVersionByIdForWizard(versionId: string) {
+  return activePrefix.value === 'loras'
+    ? fetchCivitaiVersionById(versionId)
+    : fetchCivitaiVersionById(versionId, undefined, activePrefix.value)
 }
 
 async function loadReviewItems(): Promise<void> {
@@ -503,8 +540,11 @@ async function loadReviewItems(): Promise<void> {
           return
         }
         if (item.parsed.modelId) {
-          const raw = await fetchCivitaiVersionsWithSource(item.parsed.modelId, item.parsed.source)
-          item.versions = raw as unknown as WizardVersion[]
+          const resolved = await fetchCivitaiDownloadVersions(item.parsed.modelId)
+          item.versions = resolved.versions as unknown as WizardVersion[]
+          item.targetLibrary = resolved.library
+            ? normalizeDownloadWizardPrefix(resolved.library)
+            : libraryPrefixForCivitaiType(resolved.modelType)
           const explicitMatch = item.parsed.modelVersionId
             ? item.versions.find((v) => String(v.id) === String(item.parsed.modelVersionId))
             : undefined
@@ -533,14 +573,21 @@ async function loadReviewItems(): Promise<void> {
           }
           item.title = resolveModelTitle(item, chosen || explicitMatch || item.versions[0])
         } else if (item.parsed.modelVersionId) {
-          const raw = await fetchCivitaiVersionById(item.parsed.modelVersionId)
+          const raw = await fetchVersionByIdForWizard(item.parsed.modelVersionId)
           item.parsed.modelId = raw.modelId != null ? String(raw.modelId) : undefined
           const rawVersion = raw as unknown as WizardVersion
+          const rawType =
+            (raw as { modelType?: unknown }).modelType ||
+            (raw as { model?: { type?: unknown } }).model?.type ||
+            rawVersion.type
+          item.targetLibrary = libraryPrefixForCivitaiType(rawType)
           let versions: WizardVersion[] = [rawVersion]
-          // Enrich direct /api/download/models/<vid> links with full model version list (downloadedFiles, modelTags, existsLocally).
+          // Enrich direct /api/download/models/<vid> links with full model version list and authoritative target library.
           if (item.parsed.modelId) {
             try {
-              const list = (await fetchCivitaiVersionsWithSource(item.parsed.modelId, item.parsed.source)) as unknown as WizardVersion[]
+              const resolved = await fetchCivitaiDownloadVersions(item.parsed.modelId)
+              if (resolved.library) item.targetLibrary = normalizeDownloadWizardPrefix(resolved.library)
+              const list = resolved.versions as unknown as WizardVersion[]
               if (Array.isArray(list) && list.length) {
                 versions = [rawVersion, ...list.filter((v) => Number(v.id) !== Number(rawVersion.id))]
               }
@@ -570,12 +617,35 @@ async function loadReviewItems(): Promise<void> {
           if (linked.error) item.error = linked.error
         }
       } catch (e) {
-        item.error = (e as Error)?.message || t('webui.download.wizard.loadModelError', {})
+        item.error = formatReviewLoadError(e)
       } finally {
         if (generation === loadGeneration) item.loading = false
       }
     }),
   )
+  if (generation !== loadGeneration) return
+  // Single target library per batch: the first resolved Civitai item's library wins
+  // (input order, independent of network completion order).
+  const target = reviewItems.value.find((it) => it.targetLibrary)?.targetLibrary || null
+  resolvedTargetPrefix.value = target
+  if (target) {
+    destination.useDefaultPath = downloadWizardState.initialFolder
+      ? false
+      : (readStoredUseDefaultPath(activePrefix.value) ?? false)
+    for (const it of reviewItems.value) {
+      it.foreignLibraryReason = ''
+      if (it.targetLibrary && it.targetLibrary !== target) {
+        // Exclude foreign-library items via control state (toggle off + disabled), never via a hidden error filter.
+        it.enabled = false
+        it.selectedVersionId = null
+        it.selectedVersionIds = []
+        it.selectedFile = null
+        it.selectedFileIds = []
+        it.filesByVersion = {}
+        it.foreignLibraryReason = t('modals.download.errors.mixedLibraryBatch', { type: libraryBadgeLabel(it.targetLibrary) })
+      }
+    }
+  }
 }
 
 function markVisited(s: StepKey): void {
@@ -592,6 +662,7 @@ function handleUrlsNext(): void {
   }
   // Classic partial-batch rule: syntax-invalid lines show as warnings while valid URLs proceed.
   urlErrors.value = errors
+  resolvedTargetPrefix.value = null
   reviewItems.value = items.map((parsed) => ({
     key: parsed.rawUrl,
     parsed: { ...parsed },
@@ -609,6 +680,8 @@ function handleUrlsNext(): void {
     selectedExternalFilename: '',
     selectedExternalFilenames: [],
     skipFileStep: Boolean(downloadWizardState.skipFileStep),
+    targetLibrary: null,
+    foreignLibraryReason: '',
   }))
   step.value = 'review'
   markVisited('review')
@@ -641,54 +714,119 @@ function handleUrlsNext(): void {
   })
 }
 
-async function prepareDestination(): Promise<void> {
+const autoIsDiffusion = computed(() => {
+  if (activePrefix.value !== 'checkpoints') return false
+  if (typeof routing.value?.is_diffusion_model === 'boolean') return routing.value.is_diffusion_model
   const firstCivitai = activeSelectedItems.value.find((it) => it.parsed.family === 'civitai')
+  const v = firstCivitai ? selectedVersionFor(firstCivitai) : null
+  return Boolean(v?.files?.some((f) => f.type === 'UNet' || f.type === 'Diffusion Model'))
+})
+
+const effectiveIsDiffusion = computed(() =>
+  activePrefix.value === 'checkpoints' ? (routingOverride.value ?? autoIsDiffusion.value) : false,
+)
+
+async function prepareDestination(): Promise<void> {
+  routingOverride.value = null
+  otherSubType.value = null
+  await populateDestinationOptions()
+}
+
+async function populateDestinationOptions(refreshTree = false): Promise<void> {
   const myEpoch = ++destEpoch
+  const prefix = activePrefix.value
   destinationLoading.value = true
-  let payload: Parameters<typeof fetchDownloadRouting>[0]
+  const firstCivitai = activeSelectedItems.value.find((it) => it.parsed.family === 'civitai')
+
   if (firstCivitai) {
     const v = selectedVersionFor(firstCivitai)
     const plannedIds = currentItemFileIds(firstCivitai).map(String)
     const plannedTypes = v
       ? filterWeightFiles(v).filter((f) => plannedIds.includes(String(f.id))).map((f) => f.type || 'Model')
       : []
-    payload = {
-      model_type: modelTypeForVersion(v),
-      base_model: v?.baseModel || '',
-      file_types: plannedTypes.length ? plannedTypes : (v ? filterWeightFiles(v).map((f) => f.type || 'Model') : ['Model']),
-      tags: v && Array.isArray(v.modelTags) ? v.modelTags : [],
-      selected_file_type: plannedTypes[0] || null,
-      ...(v ? { version_info: v as unknown as Record<string, unknown> } : {}),
+    try {
+      const res = await fetchDownloadRouting({
+        model_type: downloadWizardRoutingModelType(prefix),
+        base_model: v?.baseModel || '',
+        file_types: plannedTypes.length ? plannedTypes : (v ? filterWeightFiles(v).map((f) => f.type || 'Model') : ['Model']),
+        tags: v && Array.isArray(v.modelTags) ? v.modelTags : [],
+        selected_file_type: plannedTypes[0] || null,
+        ...(v ? { version_info: v as unknown as Record<string, unknown> } : {}),
+      })
+      if (myEpoch !== destEpoch || !downloadWizardState.open) return
+      routing.value = res
+    } catch {
+      if (myEpoch !== destEpoch || !downloadWizardState.open) return
+      routing.value = null
     }
   } else {
-    payload = { model_type: 'lora', base_model: '', file_types: ['Model'] }
+    // Classic skips routing lookup when there is no Civitai version metadata (e.g. HF/ModelScope URLs).
+    routing.value = null
   }
+
+  otherSubType.value = prefix === 'other' ? (routing.value?.sub_type || null) : null
+
   try {
-    const res = await fetchDownloadRouting(payload)
+    let nextRoots: string[] = []
+    if (prefix === 'checkpoints') {
+      nextRoots = await fetchRootList(effectiveIsDiffusion.value ? 'unet' : 'checkpoints')
+    } else if (prefix === 'other' && otherSubType.value) {
+      const grouped = await fetchOtherRootsBySubtype()
+      nextRoots = grouped[otherSubType.value] || []
+    } else {
+      nextRoots = (await wizardApi.value.roots()).roots || []
+    }
     if (myEpoch !== destEpoch || !downloadWizardState.open) return
-    routing.value = res
+    roots.value = nextRoots
   } catch {
     if (myEpoch !== destEpoch || !downloadWizardState.open) return
-    routing.value = null
+    roots.value = []
   } finally {
     if (myEpoch === destEpoch) destinationLoading.value = false
   }
+
   if (myEpoch !== destEpoch || !downloadWizardState.open) return
-  if (rootTouched.value) return
-  if (routing.value?.resolved_root) {
-    destination.rootPath = routing.value.resolved_root
-  } else if (!destination.rootPath) {
-    destination.rootPath = roots.value[0] || ''
+  if (!rootTouched.value) {
+    const settings = (ui.settings || {}) as Record<string, unknown>
+    let defaultRoot = ''
+    if (prefix === 'other') {
+      const otherDefaults = (settings.default_other_roots || {}) as Record<string, unknown>
+      defaultRoot = otherSubType.value ? String(otherDefaults[otherSubType.value] || '') : ''
+    } else {
+      defaultRoot = String(settings[downloadWizardDefaultRootKey(prefix, effectiveIsDiffusion.value)] || '')
+    }
+    const preferred = findDownloadRootOption(roots.value, routing.value?.resolved_root) ?? defaultRoot
+    destination.rootPath = resolveDownloadRootSelection(roots.value, preferred) || roots.value[0] || ''
   }
-  if (!folderTree.value.length) {
-    fetchUnifiedFolderNodes()
-      .then((nodes) => {
-        folderTree.value = nodes
-        folderTreeExpanded.value = new Set()
-        if (subfolderClean.value) dlFolderTreeRef.value?.reveal(subfolderClean.value)
-      })
-      .catch(() => { folderTree.value = [] })
+
+  if (refreshTree || !folderTree.value.length) {
+    try {
+      const nodes = await wizardApi.value.unifiedTree()
+      if (myEpoch !== destEpoch || !downloadWizardState.open) return
+      folderTree.value = nodes
+      folderTreeExpanded.value = new Set()
+      if (subfolderClean.value) dlFolderTreeRef.value?.reveal(subfolderClean.value)
+    } catch {
+      folderTree.value = []
+    }
   }
+}
+
+async function handleRoutingOverrideChange(isDiffusion: boolean): Promise<void> {
+  if (activePrefix.value !== 'checkpoints') return
+  const overridden = isDiffusion !== autoIsDiffusion.value
+  routingOverride.value = overridden ? isDiffusion : null
+  if (overridden && destination.useDefaultPath) {
+    // Classic turns off default paths for this session without touching the saved preference.
+    destination.useDefaultPath = false
+  }
+  rootTouched.value = false
+  await populateDestinationOptions(true)
+}
+
+function toggleUseDefaultPath(): void {
+  destination.useDefaultPath = !destination.useDefaultPath
+  writeStorage(`${USE_DEFAULT_PATH_KEY_PREFIX}${activePrefix.value}`, destination.useDefaultPath ? 'true' : 'false')
 }
 
 function handleNext(event?: MouseEvent): void {
@@ -859,6 +997,9 @@ function resetWizard(): void {
   reviewItems.value = []
   routing.value = null
   roots.value = []
+  routingOverride.value = null
+  otherSubType.value = null
+  resolvedTargetPrefix.value = null
   folderTree.value = []
   newFolderName.value = ''
   newFolderOpen.value = false
@@ -868,27 +1009,21 @@ function resetWizard(): void {
   visitedSteps.value = new Set(['urls'])
   destination.useDefaultPath = downloadWizardState.initialFolder
     ? false
-    : readStorage(LS_USE_DEFAULT_PATH) === '1'
+    : (readStoredUseDefaultPath(activePrefix.value) ?? false)
   destination.rootPath = ''
   destination.subfolder = downloadWizardState.initialFolder
     ? sanitizeRelativeSubfolder(downloadWizardState.initialFolder)
     : ''
   step.value = 'urls'
   rootTouched.value = false
-  fetchLoraRoots()
-    .then((r) => {
-      roots.value = r.roots || []
-      if (!destination.rootPath) destination.rootPath = roots.value[0] || ''
+  const initialRootsPromise = activePrefix.value === 'checkpoints' ? fetchRootList('checkpoints') : wizardApi.value.roots().then((r) => r.roots || [])
+  initialRootsPromise
+    .then((list) => {
+      roots.value = list
+      if (!destination.rootPath) destination.rootPath = list[0] || ''
     })
     .catch(() => {})
 }
-
-watch(
-  () => destination.useDefaultPath,
-  (val) => {
-    if (downloadWizardState.open) writeStorage(LS_USE_DEFAULT_PATH, val ? '1' : '0')
-  },
-)
 
 watch(
   () => destination.rootPath,
@@ -922,7 +1057,7 @@ async function selectTreeFolder(rel: string): Promise<void> {
   }
   if (!rel) return
   try {
-    const res = await resolveFolderOnDisk(rel)
+    const res = await wizardApi.value.resolveFolder(rel)
     if (seq !== folderResolveSeq || !downloadWizardState.open) return
     const candidates = Array.isArray(res?.candidates) ? res.candidates : []
     const nonSymlink = candidates.filter((c) => c && c.folder_path && !c.is_symlink)
@@ -968,13 +1103,13 @@ async function onCreateWizardFolder(): Promise<void> {
   createFolderBusy.value = true
   createFolderError.value = ''
   try {
-    await createModelFolder(absPath)
+    await wizardApi.value.createFolder(absPath)
     destination.subfolder = targetRel
     destination.useDefaultPath = false
     newFolderName.value = ''
     newFolderOpen.value = false
     toast.success(t('webui.folder.created', {}))
-    folderTree.value = await fetchUnifiedFolderNodes()
+    folderTree.value = await wizardApi.value.unifiedTree()
     dlFolderTreeRef.value?.reveal(targetRel)
   } catch (error) {
     createFolderError.value = (error as Error)?.message || t('webui.bulk.moveCreateFolderFailed', {})
@@ -1220,6 +1355,11 @@ onBeforeUnmount(() => {
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
                     <span class="truncate text-sm font-semibold text-ink-strong">{{ item.title }}</span>
+                    <span
+                      v-if="item.targetLibrary && item.targetLibrary !== wizardPrefix"
+                      class="lm-badge lm-badge-muted shrink-0"
+                      data-testid="dl-target-library-badge"
+                    >{{ libraryBadgeLabel(item.targetLibrary) }}</span>
                     <a
                       :href="item.parsed.rawUrl"
                       target="_blank"
@@ -1236,17 +1376,22 @@ onBeforeUnmount(() => {
                     {{ sharedItemBaseModel(item) }}
                   </p>
                 </div>
-                <label class="relative mt-1 inline-flex h-[17px] w-[30px] flex-none cursor-pointer items-center" :title="t('webui.download.wizard.includeLabel')">
+                <label
+                  class="relative mt-1 inline-flex h-[17px] w-[30px] flex-none items-center"
+                  :class="item.foreignLibraryReason ? 'cursor-not-allowed' : 'cursor-pointer'"
+                  :title="item.foreignLibraryReason || t('webui.download.wizard.includeLabel')"
+                >
                   <input
                     type="checkbox"
                     class="peer sr-only"
                     :checked="item.enabled"
+                    :disabled="Boolean(item.foreignLibraryReason)"
                     :aria-label="t('webui.download.wizard.includeLabel')"
                     data-testid="dl-item-enabled"
                     :data-key="item.key"
                     @change="toggleItemEnabled(item, $event)"
                   />
-                  <span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-full bg-surface-3 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent after:absolute after:left-[2px] after:top-[2px] after:size-[13px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[13px]"></span>
+                  <span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-full bg-surface-3 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-disabled:opacity-80 after:absolute after:left-[2px] after:top-[2px] after:size-[13px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[13px]"></span>
                 </label>
               </div>
 
@@ -1254,6 +1399,7 @@ onBeforeUnmount(() => {
                 {{ t('common.status.loading', {}) }}
               </div>
               <p v-if="item.error" data-testid="dl-review-error" class="mt-2 text-xs text-danger">{{ item.error }}</p>
+              <p v-if="item.foreignLibraryReason" data-testid="dl-excluded-reason" class="mt-2 text-xs text-muted">{{ item.foreignLibraryReason }}</p>
               <p
                 v-if="item.enabled && !item.loading && !item.error && item.parsed.family === 'civitai' && item.versions.length && !selectedVersionsOf(item).length"
                 data-testid="dl-select-version-hint"
@@ -1488,9 +1634,44 @@ onBeforeUnmount(() => {
               >{{ t('common.actions.change', {}) }}</button>
             </div>
 
+            <!-- Checkpoint vs Diffusion Model routing override (checkpoints page only, matches classic UI) -->
+            <div
+              v-if="activePrefix === 'checkpoints'"
+              class="flex items-center justify-between gap-3"
+              :title="t('modals.download.routingOverride.tooltip', {})"
+            >
+              <span class="lm-t-label font-medium text-ink-soft">{{ t('modals.download.routingOverride.label', {}) }}</span>
+              <div
+                role="group"
+                class="inline-flex rounded-lg border border-line bg-surface-2 p-0.5"
+                :aria-label="t('modals.download.routingOverride.label', {})"
+              >
+                <button
+                  type="button"
+                  data-testid="dl-routing-checkpoint"
+                  :aria-pressed="!effectiveIsDiffusion ? 'true' : 'false'"
+                  :class="[
+                    'h-7 rounded-md px-2.5 lm-t-label font-medium transition-colors',
+                    !effectiveIsDiffusion ? 'bg-accent text-accent-ink' : 'text-ink-soft hover:text-ink',
+                  ]"
+                  @click="handleRoutingOverrideChange(false)"
+                >{{ t('checkpoints.modelTypes.checkpoint', {}) }}</button>
+                <button
+                  type="button"
+                  data-testid="dl-routing-diffusion"
+                  :aria-pressed="effectiveIsDiffusion ? 'true' : 'false'"
+                  :class="[
+                    'h-7 rounded-md px-2.5 lm-t-label font-medium transition-colors',
+                    effectiveIsDiffusion ? 'bg-accent text-accent-ink' : 'text-ink-soft hover:text-ink',
+                  ]"
+                  @click="handleRoutingOverrideChange(true)"
+                >{{ t('checkpoints.modelTypes.diffusion_model', {}) }}</button>
+              </div>
+            </div>
+
             <!-- Root selector: ALWAYS visible & enabled, independent of default-path switch -->
             <div class="flex items-center justify-between gap-3">
-              <label class="lm-t-label font-medium text-ink-soft" for="dl-root-select">{{ t('webui.download.wizard.rootLabel') }}</label>
+              <label class="lm-t-label font-medium text-ink-soft" for="dl-root-select">{{ t('modals.download.selectTypeRoot', { type: libraryBadgeLabel(activePrefix) }) }}</label>
               <select
                 id="dl-root-select"
                 v-model="destination.rootPath"
@@ -1516,7 +1697,7 @@ onBeforeUnmount(() => {
                   'relative h-[17px] w-[30px] flex-none rounded-full transition-colors',
                   destination.useDefaultPath ? 'bg-accent' : 'border border-line-strong bg-surface-3',
                 ]"
-                @click="destination.useDefaultPath = !destination.useDefaultPath"
+                @click="toggleUseDefaultPath"
               >
                 <span
                   :class="[

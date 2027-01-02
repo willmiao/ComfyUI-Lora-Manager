@@ -55,14 +55,14 @@ from ...services.websocket_progress_callback import (
 from ...services.download_queue_service import DownloadQueueService
 from ...services.errors import RateLimitError, ResourceNotFoundError
 from ...services.civitai_version_enrichment import (
-    enrich_versions_with_usage_control,
+    enrich_versions_with_local_library_state,
+    match_downloaded_files,
 )
 from ...utils.civitai_utils import (
     ADVANCED_LICENSE_PERMISSION_KEYS,
     resolve_license_payload,
 )
 from ...utils.file_utils import calculate_sha256
-from ...utils.legacy_checkpoint import get_source_sha256
 from ...utils.metadata_manager import MetadataManager
 from ...utils.paid_access import is_early_access_deadline_active
 from ...utils.preview_selection import normalize_preview_source, preview_source_for_url
@@ -3025,82 +3025,18 @@ class ModelCivitaiHandler:
                     status=400,
                 )
 
-            # The model-level response omits usageControl, which tells the
-            # download review whether a version is Generation-Only. Enrich
-            # before returning the list so those versions are disabled there
-            # instead of failing after the download starts.
-            await enrich_versions_with_usage_control(metadata_provider, versions)
-
-            cache = await self._service.scanner.get_cached_data()
-            version_index = cache.version_index
-            downloaded_version_ids: set[int] = set()
-            try:
-                history_service = await ServiceRegistry.get_downloaded_version_history_service()
-                downloaded_version_ids = set(
-                    await history_service.get_downloaded_version_ids(
-                        self._service.model_type,
-                        int(model_id),
-                    )
-                )
-            except Exception as exc:  # pragma: no cover - defensive logging
-                self._logger.debug(
-                    "Failed to load download history for CivitAI versions: %s",
-                    exc,
-                )
-
-            # Model-level tags travel with each version so the download
-            # location step can preview download_root_rules tag matches.
-            model_tags = response.get("tags") or []
-            model_name = response.get("name") or ""
-
-            for version in versions:
-                version["modelTags"] = model_tags
-                version["modelName"] = model_name
-                version["modelType"] = model_type
-                version_id = None
-                version_id_raw = version.get("id")
-                if version_id_raw is not None:
-                    try:
-                        version_id = int(str(version_id_raw))
-                    except (TypeError, ValueError):
-                        version_id = None
-
-                cache_entry = (
-                    version_index.get(version_id)
-                    if (version_id is not None and version_index)
-                    else None
-                )
-                version["existsLocally"] = cache_entry is not None
-                version["hasBeenDownloaded"] = (
-                    version_id in downloaded_version_ids if version_id is not None else False
-                )
-                if cache_entry and isinstance(cache_entry, Mapping):
-                    local_path = cache_entry.get("file_path")
-                    if local_path:
-                        version["localPath"] = local_path
-                else:
-                    version.pop("localPath", None)
-
-                # Per-file downloaded state so multi-file versions can show
-                # which individual files are already in the library (#1058)
-                local_entries: List[Any] = []
-                if version_id is not None and cache:
-                    files_getter = getattr(cache, "get_files_by_version_id", None)
-                    if files_getter is not None:
-                        local_entries = files_getter(version_id)
-                    elif cache_entry is not None:
-                        local_entries = [cache_entry]
-                version["downloadedFiles"] = self._match_downloaded_files(
-                    version, local_entries
-                )
-
-                model_file = (
-                    self._find_model_file(version.get("files", []))
-                    if isinstance(version.get("files"), Iterable)
-                    else None
-                )
-                if model_file and isinstance(model_file, Mapping):
-                    version["modelSizeKB"] = model_file.get("sizeKB")
+            await enrich_versions_with_local_library_state(
+                metadata_provider,
+                versions,
+                model_id=model_id,
+                model_type=model_type,
+                model_tags=response.get("tags") or [],
+                model_name=response.get("name") or "",
+                scanner=self._service.scanner,
+                internal_model_type=self._service.model_type,
+                find_model_file=self._find_model_file,
+                logger_override=self._logger,
+            )
             return web.json_response(versions)
         except Exception as exc:
             self._logger.error(
@@ -3112,62 +3048,8 @@ class ModelCivitaiHandler:
     def _match_downloaded_files(
         version: Mapping[str, Any], local_entries: List[Any]
     ) -> List[Dict[str, Any]]:
-        """Map local library entries back to individual files of a version.
-
-        Matching follows rule D2 (#1058): SHA256 is authoritative when the
-        local entry carries one (for a converted legacy checkpoint also the
-        hash of the file it was downloaded as); otherwise fall back to
-        extension-less file name equality. Returns ``[{fileId, fileName, filePath}]``.
-        """
-        files = version.get("files")
-        if not isinstance(files, list) or not local_entries:
-            return []
-
-        by_hash: Dict[str, Mapping[str, Any]] = {}
-        by_name: Dict[str, Mapping[str, Any]] = {}
-        for file_info in files:
-            if not isinstance(file_info, Mapping):
-                continue
-            sha = str(
-                (file_info.get("hashes") or {}).get("SHA256") or ""
-            ).strip().lower()
-            if sha:
-                by_hash.setdefault(sha, file_info)
-            name = str(file_info.get("name") or "").strip()
-            if name:
-                by_name.setdefault(os.path.splitext(name)[0], file_info)
-
-        downloaded: List[Dict[str, Any]] = []
-        seen_keys: set = set()
-        for entry in local_entries:
-            if not isinstance(entry, Mapping):
-                continue
-            matched: Optional[Mapping[str, Any]] = None
-            local_hash = str(entry.get("sha256") or "").strip().lower()
-            if local_hash:
-                matched = by_hash.get(local_hash) or by_hash.get(
-                    get_source_sha256(entry)
-                )
-            if matched is None:
-                local_name = str(entry.get("file_name") or "").strip()
-                if local_name:
-                    matched = by_name.get(local_name)
-            if matched is None:
-                continue
-
-            file_id = matched.get("id")
-            dedupe_key = file_id if file_id is not None else matched.get("name")
-            if dedupe_key in seen_keys:
-                continue
-            seen_keys.add(dedupe_key)
-            downloaded.append(
-                {
-                    "fileId": file_id,
-                    "fileName": matched.get("name"),
-                    "filePath": entry.get("file_path"),
-                }
-            )
-        return downloaded
+        """Map local library entries back to individual files of a version."""
+        return match_downloaded_files(version, local_entries)
 
     async def get_civitai_model_by_version(self, request: web.Request) -> web.Response:
         try:

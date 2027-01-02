@@ -2135,7 +2135,9 @@
                 "linkedFileNotFound": "未在所要求的模型版本中找到檔案 {fileId}。",
                 "linkedFileNotWeightFile": "檔案 {fileId} 不是可下載的模型檔案。",
                 "mixedSources": "無法在同一批次中混合使用 Civitai 和 Hugging Face / ModelScope URL。",
-                "noModelFiles": "在此倉庫中未找到模型檔案。"
+                "noModelFiles": "在此倉庫中未找到模型檔案。",
+                "modelTypeMismatch": "[TODO: Translate] This model is not supported on this page. Please switch to the appropriate page to download this model type.",
+                "mixedLibraryBatch": "[TODO: Translate] Targets the {type} library. Download it in a separate batch."
             },
             "status": {
                 "preparing": "準備下載中...",

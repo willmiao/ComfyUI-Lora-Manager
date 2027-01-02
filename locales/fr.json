@@ -2135,7 +2135,9 @@
                 "linkedFileNotFound": "Le fichier {fileId} est introuvable dans la version de modèle demandée.",
                 "linkedFileNotWeightFile": "Le fichier {fileId} n’est pas un fichier de modèle téléchargeable.",
                 "mixedSources": "Impossible de mélanger les URL Civitai et Hugging Face / ModelScope dans le même lot.",
-                "noModelFiles": "Aucun fichier de modèle trouvé dans ce dépôt."
+                "noModelFiles": "Aucun fichier de modèle trouvé dans ce dépôt.",
+                "modelTypeMismatch": "[TODO: Translate] This model is not supported on this page. Please switch to the appropriate page to download this model type.",
+                "mixedLibraryBatch": "[TODO: Translate] Targets the {type} library. Download it in a separate batch."
             },
             "status": {
                 "preparing": "Préparation du téléchargement...",

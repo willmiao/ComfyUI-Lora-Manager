@@ -2135,7 +2135,9 @@
                 "linkedFileNotFound": "要求されたモデルバージョンにファイル {fileId} が見つかりません。",
                 "linkedFileNotWeightFile": "ファイル {fileId} はダウンロード可能なモデルファイルではありません。",
                 "mixedSources": "同じバッチ内でCivitaiとHugging Face / ModelScopeのURLを混在させることはできません。",
-                "noModelFiles": "このリポジトリにモデルファイルが見つかりませんでした。"
+                "noModelFiles": "このリポジトリにモデルファイルが見つかりませんでした。",
+                "modelTypeMismatch": "[TODO: Translate] This model is not supported on this page. Please switch to the appropriate page to download this model type.",
+                "mixedLibraryBatch": "[TODO: Translate] Targets the {type} library. Download it in a separate batch."
             },
             "status": {
                 "preparing": "ダウンロードを準備中...",

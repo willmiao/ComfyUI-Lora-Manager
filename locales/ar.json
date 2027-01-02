@@ -2135,7 +2135,9 @@
                 "linkedFileNotFound": "الملف {fileId} غير موجود في إصدار النموذج المطلوب.",
                 "linkedFileNotWeightFile": "الملف {fileId} ليس ملف نموذج قابلًا للتنزيل.",
                 "mixedSources": "لا يمكن الجمع بين روابط Civitai وروابط Hugging Face / ModelScope في الدفعة نفسها.",
-                "noModelFiles": "لم يتم العثور على ملفات نموذج في هذا المستودع."
+                "noModelFiles": "لم يتم العثور على ملفات نموذج في هذا المستودع.",
+                "modelTypeMismatch": "[TODO: Translate] This model is not supported on this page. Please switch to the appropriate page to download this model type.",
+                "mixedLibraryBatch": "[TODO: Translate] Targets the {type} library. Download it in a separate batch."
             },
             "status": {
                 "preparing": "جارٍ تحضير التنزيل...",

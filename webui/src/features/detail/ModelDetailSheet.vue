@@ -2089,7 +2089,7 @@ function onRichVersionOpenWizard(version: UpdateVersionItem, target: 'review' | 
   const url = buildCivitaiModelUrl(modelId, version.versionId, civitaiHostFromSettings(props.settings)) || ''
   const folder = detail.value?.folder || ''
   const modelName = detail.value?.modelName || detail.value?.title || ''
-  downloadWizardState.openForVersion(url, folder, target, modelName)
+  downloadWizardState.openForVersion(url, folder, target, modelName, apiPrefix.value)
 }
 
 function onRichVersionsBatchDownload(versionIds: number[]): void {
@@ -2100,7 +2100,7 @@ function onRichVersionsBatchDownload(versionIds: number[]): void {
     .filter((url): url is string => Boolean(url))
   const folder = detail.value?.folder || ''
   const modelName = detail.value?.modelName || detail.value?.title || ''
-  downloadWizardState.openMultiVersions(urls, folder, modelName)
+  downloadWizardState.openMultiVersions(urls, folder, modelName, apiPrefix.value)
 }
 
 async function onRichVersionDeleted(filePath: string, replacementFilePath?: string): Promise<void> {

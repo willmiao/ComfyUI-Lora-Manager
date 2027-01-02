@@ -2068,7 +2068,7 @@ function openExampleSettingsPage(): void {
 }
 
 function openDownloadWizard(): void {
-  downloadWizardState.openWithUrls('', filters.value.folder || '')
+  downloadWizardState.openWithUrls('', filters.value.folder || '', undefined, apiPrefix)
 }
 
 watch(

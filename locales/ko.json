@@ -2135,7 +2135,9 @@
                 "linkedFileNotFound": "요청한 모델 버전에서 파일 {fileId}을(를) 찾을 수 없습니다.",
                 "linkedFileNotWeightFile": "파일 {fileId}은(는) 다운로드 가능한 모델 파일이 아닙니다.",
                 "mixedSources": "동일한 배치에서 Civitai와 Hugging Face / ModelScope URL을 혼합할 수 없습니다.",
-                "noModelFiles": "이 저장소에서 모델 파일을 찾을 수 없습니다."
+                "noModelFiles": "이 저장소에서 모델 파일을 찾을 수 없습니다.",
+                "modelTypeMismatch": "[TODO: Translate] This model is not supported on this page. Please switch to the appropriate page to download this model type.",
+                "mixedLibraryBatch": "[TODO: Translate] Targets the {type} library. Download it in a separate batch."
             },
             "status": {
                 "preparing": "다운로드 준비 중...",

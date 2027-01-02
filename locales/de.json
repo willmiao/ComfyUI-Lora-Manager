@@ -2135,7 +2135,9 @@
                 "linkedFileNotFound": "Die Datei {fileId} wurde in der angeforderten Modellversion nicht gefunden.",
                 "linkedFileNotWeightFile": "Die Datei {fileId} ist keine herunterladbare Modelldatei.",
                 "mixedSources": "Civitai- und Hugging Face-/ModelScope-URLs können nicht in derselben Charge gemischt werden.",
-                "noModelFiles": "In diesem Repository wurden keine Modelldateien gefunden."
+                "noModelFiles": "In diesem Repository wurden keine Modelldateien gefunden.",
+                "modelTypeMismatch": "[TODO: Translate] This model is not supported on this page. Please switch to the appropriate page to download this model type.",
+                "mixedLibraryBatch": "[TODO: Translate] Targets the {type} library. Download it in a separate batch."
             },
             "status": {
                 "preparing": "Download wird vorbereitet...",

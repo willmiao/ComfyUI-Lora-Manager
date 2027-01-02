@@ -2135,7 +2135,9 @@
         "linkedFileNotFound": "File {fileId} was not found in the requested model version.",
         "linkedFileNotWeightFile": "File {fileId} is not a downloadable model file.",
         "mixedSources": "Cannot mix Civitai and Hugging Face / ModelScope URLs in the same batch.",
-        "noModelFiles": "No model files found in this repository."
+        "noModelFiles": "No model files found in this repository.",
+        "modelTypeMismatch": "This model is not supported on this page. Please switch to the appropriate page to download this model type.",
+        "mixedLibraryBatch": "Targets the {type} library. Download it in a separate batch."
       },
       "status": {
         "preparing": "Preparing download...",

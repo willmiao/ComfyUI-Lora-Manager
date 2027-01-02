@@ -10,6 +10,7 @@ import enCatalog from '../../../locales/en.json'
 
 const api = vi.hoisted(() => ({
   fetchLoraRoots: vi.fn(),
+  fetchCivitaiDownloadVersions: vi.fn(),
   fetchCivitaiVersionsWithSource: vi.fn(),
   fetchCivitaiVersionById: vi.fn(),
   fetchModelSourceFiles: vi.fn(),
@@ -54,6 +55,10 @@ beforeEach(() => {
   downloadWizardState.initialUrls = ''
   api.fetchLoraRoots.mockReset().mockResolvedValue({ roots: ['/models/loras'] })
   api.fetchCivitaiVersionsWithSource.mockReset().mockResolvedValue(VERSIONS)
+  api.fetchCivitaiDownloadVersions.mockReset().mockImplementation(async (modelId: string) => ({
+    library: 'loras',
+    versions: await api.fetchCivitaiVersionsWithSource(modelId, undefined),
+  }))
   api.fetchDownloadRouting.mockReset().mockResolvedValue({ success: true, root_kind: 'lora', resolved_root: '/models/loras' })
 })
 

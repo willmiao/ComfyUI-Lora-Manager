@@ -2135,7 +2135,9 @@
                 "linkedFileNotFound": "הקובץ {fileId} לא נמצא בגרסת המודל המבוקשת.",
                 "linkedFileNotWeightFile": "הקובץ {fileId} אינו קובץ מודל שניתן להורדה.",
                 "mixedSources": "לא ניתן לערבב כתובות URL של Civitai ו-Hugging Face / ModelScope באותה קבוצה.",
-                "noModelFiles": "לא נמצאו קבצי מודל במאגר זה."
+                "noModelFiles": "לא נמצאו קבצי מודל במאגר זה.",
+                "modelTypeMismatch": "[TODO: Translate] This model is not supported on this page. Please switch to the appropriate page to download this model type.",
+                "mixedLibraryBatch": "[TODO: Translate] Targets the {type} library. Download it in a separate batch."
             },
             "status": {
                 "preparing": "מכין הורדה...",

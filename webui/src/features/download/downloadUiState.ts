@@ -37,28 +37,32 @@ export const downloadWizardState = reactive({
   open: false,
   initialUrls: '',
   initialFolder: '',
+  apiPrefix: 'loras' as string,
   autoAdvance: '' as '' | 'review' | 'files' | 'destination',
   skipFileStep: false as boolean,
   initialModelName: '' as string,
-  openWithUrls(urls: string, folder = '', target?: 'review' | 'files' | 'destination') {
+  openWithUrls(urls: string, folder = '', target?: 'review' | 'files' | 'destination', apiPrefix = 'loras') {
     this.initialUrls = urls
     this.initialFolder = folder
+    this.apiPrefix = apiPrefix || 'loras'
     this.autoAdvance = target || ''
     this.skipFileStep = false
     this.initialModelName = ''
     this.open = true
   },
-  openForVersion(url: string, folder = '', target: 'review' | 'files' | 'destination' = 'review', modelName = '') {
+  openForVersion(url: string, folder = '', target: 'review' | 'files' | 'destination' = 'review', modelName = '', apiPrefix = 'loras') {
     this.initialUrls = url
     this.initialFolder = folder
+    this.apiPrefix = apiPrefix || 'loras'
     this.autoAdvance = target
     this.skipFileStep = false
     this.initialModelName = modelName
     this.open = true
   },
-  openMultiVersions(urls: string | string[], folder = '', modelName = '') {
+  openMultiVersions(urls: string | string[], folder = '', modelName = '', apiPrefix = 'loras') {
     this.initialUrls = Array.isArray(urls) ? urls.join('\n') : urls
     this.initialFolder = folder
+    this.apiPrefix = apiPrefix || 'loras'
     this.autoAdvance = 'destination'
     this.skipFileStep = true
     this.initialModelName = modelName
@@ -66,6 +70,7 @@ export const downloadWizardState = reactive({
   },
   close() {
     this.open = false
+    this.apiPrefix = 'loras'
     this.autoAdvance = ''
     this.skipFileStep = false
     this.initialModelName = ''

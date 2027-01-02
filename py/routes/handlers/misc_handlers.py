@@ -5866,6 +5866,7 @@ class MiscHandlerSet:
             "cancel_agent_skill": self.agent_handler.cancel_agent_skill,
             # Download routing handler
             "get_download_routing": self.download_routing.get_download_routing,
+            "get_civitai_download_versions": self.download_routing.get_civitai_download_versions,
             # Sidecar migration handler
             "migrate_sidecars": self.sidecar_migration.migrate_sidecars,
             # First-run welcome page handlers

@@ -20,6 +20,75 @@ export interface ParsedDownloadBatch {
   errors: Array<{ line: string; error: string }>
 }
 
+export type DownloadWizardPrefix = 'loras' | 'checkpoints' | 'embeddings' | 'other'
+
+/** Restrict a page/resource kind to a model library prefix that has a download modal endpoint. */
+export function normalizeDownloadWizardPrefix(value: unknown): DownloadWizardPrefix {
+  const s = String(value || '').trim()
+  if (s === 'checkpoints' || s === 'embeddings' || s === 'other') return s
+  return 'loras'
+}
+
+/** Map a Civitai model-level `type` to its target library prefix (null if unsupported by download). */
+export function libraryPrefixForCivitaiType(civitaiType: unknown): DownloadWizardPrefix | null {
+  const tVal = String(civitaiType || '').trim().toLowerCase()
+  if (!tVal) return null
+  if (tVal === 'lora' || tVal === 'locon' || tVal === 'dora') return 'loras'
+  if (tVal === 'checkpoint' || tVal === 'unet') return 'checkpoints'
+  if (tVal === 'textualinversion') return 'embeddings'
+  if (['vae', 'upscaler', 'textencoder', 'clip', 'clipvision', 'controlnet', 'other'].includes(tVal)) return 'other'
+  return null
+}
+
+/** `model_type` sent to `/api/lm/download/routing`, matching classic DownloadManager page semantics. */
+export function downloadWizardRoutingModelType(prefix: DownloadWizardPrefix): string {
+  switch (prefix) {
+    case 'checkpoints':
+      return 'checkpoint'
+    case 'embeddings':
+      return 'embedding'
+    case 'other':
+      return 'other'
+    default:
+      return 'lora'
+  }
+}
+
+/** Settings key for the default download root of a library prefix (classic DownloadManager rule). */
+export function downloadWizardDefaultRootKey(prefix: DownloadWizardPrefix, isDiffusion: boolean): string {
+  const singular = isDiffusion ? 'unet' : prefix.replace(/s$/, '')
+  return `default_${singular}_root`
+}
+
+function normalizeRootIdentity(path: string): string {
+  if (typeof path !== 'string') return ''
+  const candidate = path.trim()
+  if (!candidate) return ''
+  const normalized = candidate.replace(/\\/g, '/').split('/').reduce<string[]>((acc, seg) => {
+    if (!seg || seg === '.') return acc
+    if (seg === '..' && acc.length && acc[acc.length - 1] !== '..') acc.pop()
+    else acc.push(seg)
+    return acc
+  }, []).join('/')
+  return normalized.length >= 2 && normalized[1] === ':' ? normalized.toLowerCase() : normalized
+}
+
+/** Port of classic `utils/rootPaths.js` findRootOption. */
+export function findDownloadRootOption(roots: string[], wanted: unknown): string | null {
+  if (!Array.isArray(roots) || typeof wanted !== 'string' || !wanted.trim()) return null
+  if (roots.includes(wanted)) return wanted
+  const identity = normalizeRootIdentity(wanted)
+  return roots.find((root) => normalizeRootIdentity(root) === identity) ?? null
+}
+
+/** Port of classic `utils/rootPaths.js` resolveRootSelection. */
+export function resolveDownloadRootSelection(roots: string[], preferredRoot: unknown): string {
+  const options = Array.isArray(roots) ? roots : []
+  const match = findDownloadRootOption(options, preferredRoot)
+  if (match !== null) return match
+  return typeof preferredRoot === 'string' && preferredRoot.trim() ? '' : options[0] || ''
+}
+
 const CIVITAI_DOWNLOAD_HOSTS = new Set(['civitai.com', 'civitai.red', 'civitai.green'])
 const CIVARCHIVE_HOSTS = new Set(['civitaiarchive.com', 'civarchive.com'])
 const HF_HOSTS = new Set(['huggingface.co', 'www.huggingface.co', 'hf.co'])

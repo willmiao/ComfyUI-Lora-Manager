@@ -145,7 +145,9 @@ class MiscRoutes:
         base_model = BaseModelHandlerSet()
         model_source_handler = ModelSourceHandler()
         agent_handler = AgentHandler()
-        download_routing = DownloadRoutingHandler()
+        download_routing = DownloadRoutingHandler(
+            metadata_provider_factory=self._metadata_provider_factory
+        )
         sidecar_migration = SidecarMigrationHandler()
         trigger_gloss = TriggerGlossHandler()
         first_run = FirstRunHandler()

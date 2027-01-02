@@ -28,6 +28,7 @@ import { batchSummaryState, downloadWizardState } from '@/features/download/down
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry, type TaskStatus } from '@/stores/tasks'
+import { profileForRoutePath } from '@/features/library/modelLibraryProfile'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -118,7 +119,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
 })
 function openWizardFromTaskCenter(): void {
-  downloadWizardState.openWithUrls('')
+  const prefix = typeof window !== 'undefined' ? profileForRoutePath(window.location.pathname)?.apiPrefix : ''
+  downloadWizardState.openWithUrls('', '', undefined, prefix || 'loras')
   emit('close')
 }
 </script>

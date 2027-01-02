@@ -125,6 +125,12 @@ MISC_ROUTE_DEFINITIONS: tuple[RouteDefinition, ...] = (
     RouteDefinition(
         "POST", "/api/lm/download/routing", "get_download_routing"
     ),
+    # Library-agnostic CivitAI version lookup for the New UI download wizard
+    RouteDefinition(
+        "GET",
+        "/api/lm/download/civitai/versions/{model_id}",
+        "get_civitai_download_versions",
+    ),
     # Sidecar storage layout migration (GET supported for the extension)
     RouteDefinition(
         "POST", "/api/lm/sidecars/migrate", "migrate_sidecars"

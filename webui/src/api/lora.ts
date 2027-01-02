@@ -1073,6 +1073,31 @@ export async function fetchCivitaiVersionsWithSource(
   return data
 }
 
+export interface CivitaiDownloadVersionsResponse {
+  success?: boolean
+  library?: string
+  modelType?: string
+  versions: CivitaiVersion[]
+}
+
+/** Library-agnostic Civitai version lookup: backend resolves the target model library from Civitai's type. */
+export async function fetchCivitaiDownloadVersions(
+  modelId: number | string,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<CivitaiDownloadVersionsResponse> {
+  const data = await client.get<Partial<CivitaiDownloadVersionsResponse> | { error?: string }>(
+    `/api/lm/download/civitai/versions/${encodeURIComponent(String(modelId))}`,
+    { signal },
+  )
+  const list = data && 'versions' in data && Array.isArray(data.versions) ? data.versions : null
+  if (!list) {
+    throw new Error((data && 'error' in data && data.error) || 'Could not load model versions')
+  }
+  const record = data as Partial<CivitaiDownloadVersionsResponse>
+  return { success: record.success, library: record.library, modelType: record.modelType, versions: list }
+}
+
 export async function fetchCivitaiVersionById(
   versionId: number | string,
   client: HttpClient = defaultHttp,

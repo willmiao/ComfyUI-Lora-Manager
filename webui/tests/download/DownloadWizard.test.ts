@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import DownloadWizard from '@/features/download/components/DownloadWizard.vue'
 import {
+  fetchCivitaiDownloadVersions,
   fetchCivitaiVersionById,
   fetchCivitaiVersionsWithSource,
   fetchDownloadRouting,
@@ -21,6 +22,7 @@ vi.mock('@/api/lora', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/lora')>()
   return {
     ...original,
+    fetchCivitaiDownloadVersions: vi.fn(),
     fetchCivitaiVersionsWithSource: vi.fn(),
     fetchCivitaiVersionById: vi.fn(),
     fetchModelSourceFiles: vi.fn(),
@@ -124,6 +126,10 @@ beforeEach(() => {
     resolved_root: '/models/loras',
   })
   vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue([singleFileVersion] as never)
+  vi.mocked(fetchCivitaiDownloadVersions).mockReset().mockImplementation(async (modelId) => ({
+    library: 'loras',
+    versions: await vi.mocked(fetchCivitaiVersionsWithSource)(modelId, undefined),
+  }))
   vi.mocked(fetchCivitaiVersionById).mockResolvedValue({})
   vi.mocked(fetchModelSourceFiles).mockResolvedValue([])
   vi.mocked(runBatchDownloadJobs).mockResolvedValue(null)
