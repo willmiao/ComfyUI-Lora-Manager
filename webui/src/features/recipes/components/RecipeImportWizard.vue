@@ -750,15 +750,19 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
           <!-- Step 2: Review -->
           <div v-else-if="step === 'review'" class="space-y-3" data-testid="import-review-step">
-            <ul class="grid grid-cols-1 gap-2.5 sm:grid-cols-2" data-testid="import-review-list">
+            <ul class="grid grid-cols-1 gap-2.5" data-testid="import-review-list">
               <li
                 v-for="c in candidates"
                 :key="c.key"
-                class="rounded-xl border p-3 transition-opacity"
+                class="rounded-xl border p-3.5 transition-opacity"
                 :class="c.enabled ? 'border-line bg-surface' : 'border-dashed border-line bg-surface opacity-60'"
                 data-testid="import-review-card"
                 :data-enabled="c.enabled ? 'true' : 'false'"
               >
+                <div
+                  class="grid grid-cols-1 items-start gap-3"
+                  :class="(candidateCheckpoint(c) || (c.analysis.loras || []).length) ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-4' : ''"
+                >
                 <div class="flex items-start gap-3">
                   <!-- Thumb -->
                   <div class="relative h-[74px] w-[56px] flex-none overflow-hidden rounded-lg border border-line bg-surface-2">
@@ -849,7 +853,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                 <!-- Matched checkpoint & LoRAs review with per-item exclude control -->
                 <div
                   v-if="candidateCheckpoint(c) || (c.analysis.loras || []).length"
-                  class="mt-2.5 space-y-1 border-t border-line pt-2"
+                  class="space-y-1 self-stretch rounded-lg border border-line bg-surface-2/40 px-2.5 py-2"
                   :data-testid="`import-resource-list-${c.key}`"
                 >
                   <div
@@ -881,6 +885,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                       <span class="shrink-0 lm-t-micro" :class="resourceStatusClass(l)">{{ resourceStatusText(l) }}</span>
                     </label>
                   </div>
+                </div>
                 </div>
               </li>
             </ul>

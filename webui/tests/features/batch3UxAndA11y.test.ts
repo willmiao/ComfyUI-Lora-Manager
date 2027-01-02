@@ -235,6 +235,9 @@ describe('Batch 3 Recipe Review resource review & NSFW', () => {
 
   it('shows checkpoint/LoRA local status rows and per-LoRA exclude updates save & missing download sets', async () => {
     await mountRecipeWithAnalysis(sampleAnalysis)
+    // Review list is single-column full width (no half-empty right track for single item).
+    expect(q('import-review-list').className).toContain('grid-cols-1')
+    expect(q('import-review-list').className).not.toContain('sm:grid-cols-2')
     expect(maybe('import-resource-checkpoint')?.textContent).toContain('PonyXL')
     expect(maybe('import-resource-checkpoint')?.textContent).toContain('In Library')
     // NSFW blur applied on review thumbnail.
