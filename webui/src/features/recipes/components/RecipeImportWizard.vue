@@ -17,7 +17,7 @@ import type { FolderNode } from '@/api/types'
 import { t } from '@/i18n'
 import { runtime } from '@/runtime/adapter'
 import { useUiStore } from '@/stores/ui'
-import { blurAmount, shouldBlurPreview } from '@/lib/nsfw'
+import { NSFW_BLUR_PX, shouldBlurPreview } from '@/lib/nsfw'
 import { restoreDialogTriggerFocus, trapDialogTab } from '@/lib/dialogFocus'
 import { findDownloadRootOption, insertPastedUrls } from '@/features/download/downloadWizard'
 import {
@@ -217,9 +217,9 @@ function candidateThumb(c: RecipeImportCandidate): string {
   return ''
 }
 
-function candidateMediaStyle(c: RecipeImportCandidate): { filter: string } | undefined {
+function candidateMediaStyle(c: RecipeImportCandidate): { filter: string; transform: string } | undefined {
   return shouldBlurPreview(c.analysis.preview_nsfw_level, ui.settings)
-    ? { filter: `blur(${blurAmount(ui.settings)}px)` }
+    ? { filter: `blur(${NSFW_BLUR_PX.thumb}px)`, transform: 'scale(1.1)' }
     : undefined
 }
 

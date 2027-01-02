@@ -135,7 +135,6 @@ describe('Batch 1A remaining native settings', () => {
     await flushPromises()
     await setSelect('settings-field-model_name_display', 'file_name')
     await setSelect('settings-field-card_preview_cycle_interval', '1.5')
-    await setInput('settings-field-card_blur_amount', '12')
     q('settings-field-include_trigger_words').click()
     await flushPromises()
     await save()
@@ -143,7 +142,6 @@ describe('Batch 1A remaining native settings', () => {
     expect(vi.mocked(saveAppSettings).mock.calls[0][0]).toEqual({
       model_name_display: 'file_name',
       card_preview_cycle_interval: 1.5,
-      card_blur_amount: 12,
       include_trigger_words: true,
     })
   })

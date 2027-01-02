@@ -36,10 +36,22 @@ export function nsfwLabelKind(level: number | null | undefined): NsfwLabelKey {
   return 'mature'
 }
 
-export function blurAmount(settings?: AppSettings): number {
-  const raw = Number(settings?.card_blur_amount)
-  return Number.isFinite(raw) && raw > 0 ? raw : 8
-}
+/**
+ * NSFW preview blur radii (px) in New UI, scaled to each surface's rendered
+ * image size so tiny thumbnails and large stages are equally obscured.
+ */
+export const NSFW_BLUR_PX = {
+  /** ~30px stats thumbnails and 38×48px download summary thumbs. */
+  mini: 4,
+  /** ~56–64px wizard review thumbs and filmstrip tiles. */
+  thumb: 6,
+  /** ~130–180px example grid tiles. */
+  grid: 10,
+  /** ~230–340px library model cards. */
+  card: 12,
+  /** ~440–580px detail stage media. */
+  stage: 20,
+} as const
 
 import { t } from '@/i18n'
 

@@ -203,7 +203,7 @@ describe('Batch 3 Recipe Review resource review & NSFW', () => {
     vi.mocked(analyzeImageFromUrl).mockResolvedValue(structuredClone(analysis) as never)
     const pinia = createPinia()
     setActivePinia(pinia)
-    useUiStore(pinia).settings = { blur_mature_content: true, mature_blur_level: 'R', card_blur_amount: 8 }
+    useUiStore(pinia).settings = { blur_mature_content: true, mature_blur_level: 'R' }
     const wrapper = mount(RecipeImportWizard, {
       attachTo: document.body,
       global: { plugins: [pinia, [VueQueryPlugin, { queryClient: new QueryClient() }]] },
@@ -242,7 +242,7 @@ describe('Batch 3 Recipe Review resource review & NSFW', () => {
     expect(maybe('import-resource-checkpoint')?.textContent).toContain('In Library')
     // NSFW blur applied on review thumbnail.
     const thumb = q('import-review-thumb')
-    expect(thumb.style.getPropertyValue('filter') || thumb.getAttribute('style') || '').toContain('blur(')
+    expect(thumb.style.getPropertyValue('filter') || thumb.getAttribute('style') || '').toContain('blur(6px)')
 
     // Exclude the missing LoRA on Review.
     const allLoraBoxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-testid^="import-lora-include-"]'))

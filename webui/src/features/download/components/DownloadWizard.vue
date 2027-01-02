@@ -50,7 +50,7 @@ import { batchSummaryState, downloadWizardState, type DownloadJobSpec } from '@/
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { formatFileSize } from '@/lib/format'
-import { blurAmount, shouldBlurPreview } from '@/lib/nsfw'
+import { NSFW_BLUR_PX, shouldBlurPreview } from '@/lib/nsfw'
 import { restoreDialogTriggerFocus, trapDialogTab } from '@/lib/dialogFocus'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -515,7 +515,7 @@ watch(() => destinationThumb.value.url, () => { thumbLoadError.value = false })
 
 const destinationThumbStyle = computed(() =>
   shouldBlurPreview(destinationThumb.value.nsfwLevel, ui.settings)
-    ? { filter: `blur(${blurAmount(ui.settings)}px)` }
+    ? { filter: `blur(${NSFW_BLUR_PX.mini}px)`, transform: 'scale(1.12)' }
     : undefined,
 )
 
@@ -1678,15 +1678,19 @@ onBeforeUnmount(() => {
               class="flex items-center gap-3 rounded-xl border border-line bg-surface-2 p-3"
               data-testid="dl-destination-summary"
             >
-              <img
+              <div
                 v-if="destinationThumb.url && !thumbLoadError"
-                :src="destinationThumb.url"
-                :style="destinationThumbStyle"
-                @error="thumbLoadError = true"
-                data-testid="dl-destination-thumb"
-                alt=""
-                class="h-12 w-[38px] flex-none rounded-md object-cover"
-              />
+                class="relative h-12 w-[38px] flex-none overflow-hidden rounded-md"
+              >
+                <img
+                  :src="destinationThumb.url"
+                  :style="destinationThumbStyle"
+                  @error="thumbLoadError = true"
+                  data-testid="dl-destination-thumb"
+                  alt=""
+                  class="h-full w-full object-cover"
+                />
+              </div>
               <div
                 v-else
                 class="flex h-12 w-[38px] flex-none items-center justify-center rounded-md bg-surface-3 text-muted"

@@ -117,7 +117,7 @@ describe('Settings completion and Basic/Advanced grouping', () => {
     await openAdvanced('interface')
     expect(exists('settings-field-show_only_sfw')).toBe(true)
     expect(exists('settings-card-layout-extra')).toBe(true)
-    expect(exists('settings-field-card_blur_amount')).toBe(true)
+    expect(exists('settings-field-card_blur_amount')).toBe(false)
     expect(q('settings-advanced-toggle-interface').getAttribute('aria-expanded')).toBe('true')
     const interval = q<HTMLSelectElement>('settings-field-card_preview_cycle_interval')
     expect(interval.disabled).toBe(false)

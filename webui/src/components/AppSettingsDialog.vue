@@ -180,7 +180,6 @@ const FIELD_HELP_KEYS: Record<string, string> = {
   card_preview_cycle_interval: 'settings.cardPreview.cycleIntervalHelp',
   group_by_model: 'settings.layoutSettings.groupByModelHelp',
   use_new_license_icons: 'settings.licenseIcons.useNewStyleHelp',
-  card_blur_amount: 'settings.layoutSettings.cardBlurAmountHelp',
   mature_blur_level: 'settings.contentFiltering.matureBlurThresholdHelp',
   lora_syntax_format: 'settings.misc.loraSyntaxFormatHelp',
   include_trigger_words: 'settings.misc.includeTriggerWordsHelp',
@@ -275,7 +274,6 @@ const NON_SECRET_FIELDS = [
   'mature_blur_level',
   'lora_syntax_format',
   'include_trigger_words',
-  'card_blur_amount',
   'tag_sort_order',
   'default_lora_root',
   'default_checkpoint_root',
@@ -303,7 +301,6 @@ const NUMERIC_SPECS: Record<string, { min: number; max: number; integer?: boolea
   backup_retention_count: { min: 1, max: 10000, integer: true },
   price_check_ttl_hours: { min: 1, max: 10000, integer: true },
   card_preview_cycle_interval: { min: 0.5, max: 3 },
-  card_blur_amount: { min: 0, max: 20, integer: true },
 }
 
 const NEW_SCALAR_DEFAULTS: Record<string, string | boolean> = {
@@ -314,7 +311,6 @@ const NEW_SCALAR_DEFAULTS: Record<string, string | boolean> = {
   mature_blur_level: 'R',
   lora_syntax_format: 'legacy',
   include_trigger_words: false,
-  card_blur_amount: '8',
   tag_sort_order: '',
   default_lora_root: '',
   default_checkpoint_root: '',
@@ -476,7 +472,6 @@ const ADVANCED_FIELD_IDS = new Set<string>([
   'card_preview_cycle_interval',
   'group_by_model',
   'use_new_license_icons',
-  'card_blur_amount',
   'price_tracking_enabled',
   'price_check_ttl_hours',
   'enable_other_models',
@@ -663,7 +658,6 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'mature_blur_level', section: 'interface', label: t('settings.contentFiltering.matureBlurThreshold', {}) },
   { fieldId: 'lora_syntax_format', section: 'interface', label: t('settings.misc.loraSyntaxFormat', {}) },
   { fieldId: 'include_trigger_words', section: 'interface', label: t('settings.misc.includeTriggerWords', {}) },
-  { fieldId: 'card_blur_amount', section: 'interface', label: t('settings.layoutSettings.cardBlurAmount', {}) },
   { fieldId: 'tag_sort_order', section: 'interface', label: t('settings.tagSortOrder.title', {}) },
   { fieldId: 'extra_folder_paths', section: 'library', label: t('webui.settings.extraModelFolders', {}) },
   { fieldId: 'enable_other_models', section: 'library', label: t('settings.folderSettings.enableOtherModels', {}) },
@@ -2964,13 +2958,6 @@ onBeforeUnmount(() => {
                     <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[cell.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
-                </div>
-                <div class="flex min-h-[50px] items-center justify-between gap-3 border-t border-line px-[18px] py-2.5">
-                  <label for="settings-field-card_blur_amount" class="lm-t-base font-medium text-ink" :title="fieldHelp('card_blur_amount')">{{ t('settings.layoutSettings.cardBlurAmount', {}) }}</label>
-                  <div class="flex items-center gap-2">
-                    <input id="settings-field-card_blur_amount" :value="String(draft.card_blur_amount)" @input="onInputDraft('card_blur_amount', $event)" type="range" min="0" max="20" step="1" data-testid="settings-field-card_blur_amount" class="w-[86px] accent-accent" />
-                    <span class="w-5 text-right font-mono lm-t-label text-muted">{{ draft.card_blur_amount }}</span>
-                  </div>
                 </div>
               </div>
 

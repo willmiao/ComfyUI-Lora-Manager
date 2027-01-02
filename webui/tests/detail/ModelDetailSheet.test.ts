@@ -1036,7 +1036,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     const hero = q('detail-hero-image')
     expect(hero.classList.contains('is-blurred')).toBe(true)
     expect(hero.getAttribute('data-blurred')).toBe('true')
-    expect(hero.style.getPropertyValue('--lm-blur-px')).toBe('8px')
+    expect(hero.style.getPropertyValue('--lm-blur-px')).toBe('20px')
 
     await click(reveal)
     expect(qExists('detail-nsfw-overlay')).toBe(false)

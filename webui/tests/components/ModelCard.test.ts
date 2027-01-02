@@ -512,7 +512,7 @@ describe('ModelCard — NSFW blur overlay', () => {
 
     const media = wrapper.get('[data-testid="card-image"]').element
     expect(isBlurred(media)).toBe(true)
-    expect(blurVars(media)).toBe('8px')
+    expect(blurVars(media)).toBe('12px')
   })
 
   it('reveals the preview when Show is clicked without activating the card', async () => {
@@ -553,14 +553,14 @@ describe('ModelCard — NSFW blur overlay', () => {
     expect(mature.get('[data-testid="card-nsfw-overlay"]').attributes('aria-label')).toBe('Mature Content')
   })
 
-  it('applies the configured blur amount', () => {
+  it('uses the fixed 12px card blur even when a legacy card_blur_amount is stored', () => {
     const { wrapper } = mountCard(
       { preview_nsfw_level: 8 },
       makeSettings({ card_blur_amount: 14 }),
     )
     const media = wrapper.get('[data-testid="card-image"]').element
     expect(isBlurred(media)).toBe(true)
-    expect(blurVars(media)).toBe('14px')
+    expect(blurVars(media)).toBe('12px')
   })
 
   it('does not blur when mature blur is disabled or the level is below threshold', () => {
@@ -594,7 +594,7 @@ describe('ModelCard — NSFW blur overlay', () => {
     expect(wrapper.find('[data-testid="card-nsfw-overlay"]').exists()).toBe(true)
     const media = wrapper.get('[data-testid="card-image"]').element
     expect(isBlurred(media)).toBe(true)
-    expect(blurVars(media)).toBe('8px')
+    expect(blurVars(media)).toBe('12px')
   })
 })
 

@@ -45,7 +45,7 @@ const text = computed(() => props.label ?? t('modals.model.versions.media.placeh
 }
 
 .mpf-root.is-blurred {
-  filter: blur(var(--lm-blur-px, 8px));
+  filter: blur(var(--lm-blur-px, 12px));
   transform: scale(1.06);
 }
 

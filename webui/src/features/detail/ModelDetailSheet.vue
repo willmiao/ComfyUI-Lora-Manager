@@ -138,7 +138,7 @@ import {
   videoFirstFrameUrl,
 } from '@/lib/media'
 import { getSubtypeBadge } from '@/lib/model'
-import { blurAmount, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
+import { NSFW_BLUR_PX, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
 import { buildLoraSyntax } from '@/lib/syntax'
 import { runtime } from '@/runtime/adapter'
 import { readStorage, writeStorage } from '@/runtime/theme'
@@ -736,11 +736,13 @@ const heroAlt = computed(() => {
   return t('webui.card.previewAlt', { name })
 })
 
-const blurPx = computed(() => Math.max(1, blurAmount(props.settings)))
 const heroBlurred = computed(() => shouldBlurPreview(detail.value?.previewNsfwLevel, props.settings))
 const heroBlurActive = computed(() => heroBlurred.value && !heroRevealed.value)
 const heroBlurStyle = computed(() =>
-  heroBlurActive.value ? { '--lm-blur-px': `${blurPx.value}px` } : undefined,
+  heroBlurActive.value ? { '--lm-blur-px': `${NSFW_BLUR_PX.stage}px` } : undefined,
+)
+const filmstripHeroBlurStyle = computed(() =>
+  heroBlurActive.value ? { '--lm-blur-px': `${NSFW_BLUR_PX.thumb}px` } : undefined,
 )
 
 watch(heroBlurred, () => {
@@ -1190,7 +1192,7 @@ const stageBlurActive = computed(() => {
 })
 const stageBlurStyle = computed(() => {
   const example = activeExample.value
-  if (example) return exampleBlurStyle(example)
+  if (example) return exampleBlurStyle(example, NSFW_BLUR_PX.stage)
   return heroBlurStyle.value
 })
 const stageNsfwLabel = computed(() => {
@@ -1324,8 +1326,11 @@ function isExampleBlurred(example: ModelDetailExample | null | undefined): boole
   return shouldBlurPreview(example.nsfwLevel, props.settings) && !revealedExamples.value.has(example.key)
 }
 
-function exampleBlurStyle(example: ModelDetailExample | null | undefined): Record<string, string> | undefined {
-  return isExampleBlurred(example) ? { '--lm-blur-px': `${blurPx.value}px` } : undefined
+function exampleBlurStyle(
+  example: ModelDetailExample | null | undefined,
+  radiusPx: number = NSFW_BLUR_PX.grid,
+): Record<string, string> | undefined {
+  return isExampleBlurred(example) ? { '--lm-blur-px': `${radiusPx}px` } : undefined
 }
 
 function showcaseItemLabel(item: ShowcaseItem): string {
@@ -4295,7 +4300,7 @@ onBeforeUnmount(() => {
                         class="lm-detail-media"
                         :class="{ 'is-blurred': heroBlurActive }"
                         :src="videoFirstFrameUrl(previewSrc)"
-                        :style="heroBlurStyle"
+                        :style="filmstripHeroBlurStyle"
                         muted
                         playsinline
                         preload="metadata"
@@ -4306,7 +4311,7 @@ onBeforeUnmount(() => {
                         :class="{ 'is-blurred': heroBlurActive }"
                         :src="previewTileSrc"
                         alt=""
-                        :style="heroBlurStyle"
+                        :style="filmstripHeroBlurStyle"
                         :data-blurred="heroBlurActive ? 'true' : undefined"
                         loading="eager"
                         decoding="async"
@@ -4322,7 +4327,7 @@ onBeforeUnmount(() => {
                         class="lm-detail-media"
                         :class="{ 'is-blurred': showcaseItemBlurred(item) }"
                         :src="videoFirstFrameUrl(runtime.mediaUrl(item.example?.url || ''))"
-                        :style="item.example ? exampleBlurStyle(item.example) : undefined"
+                        :style="item.example ? exampleBlurStyle(item.example, NSFW_BLUR_PX.thumb) : undefined"
                         muted
                         playsinline
                         preload="metadata"

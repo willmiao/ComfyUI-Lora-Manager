@@ -5,7 +5,7 @@ import type { AppSettings, LoraModel } from '@/api/types'
 import { getCardSubtypeBadge, getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge, type SubtypeBadgeMode } from '@/lib/model'
 import type { CardCopyKind, CardSendKind } from '../modelLibraryProfile'
 import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
-import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
+import { NSFW_BLUR_PX, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import {
   FALLBACK_PREVIEW_PATH,
   VIDEO_STILL_FRAME_TIME,
@@ -257,9 +257,8 @@ const previewAlt = computed(() =>
 
 const nsfwBlurred = computed(() => shouldBlurPreview(props.model.preview_nsfw_level, props.settings))
 const blurActive = computed(() => nsfwBlurred.value && !nsfwRevealed.value)
-const blurPx = computed(() => Math.max(1, blurAmount(props.settings)))
 const blurVars = computed(() =>
-  blurActive.value ? { '--lm-blur-px': `${blurPx.value}px` } : undefined,
+  blurActive.value ? { '--lm-blur-px': `${NSFW_BLUR_PX.card}px` } : undefined,
 )
 
 const nsfwLabel = computed(() => {
@@ -1376,7 +1375,7 @@ onBeforeUnmount(() => {
 }
 
 .lm-card-media.is-blurred {
-  filter: blur(var(--lm-blur-px, 8px));
+  filter: blur(var(--lm-blur-px, 12px));
   transform: scale(1.06);
 }
 

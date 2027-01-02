@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { Layers, BadgeCheck, Code } from '@lucide/vue'
 import { runtime } from '@/runtime/adapter'
 import { useUiStore } from '@/stores/ui'
-import { blurAmount, shouldBlurPreview } from '@/lib/nsfw'
+import { NSFW_BLUR_PX, shouldBlurPreview } from '@/lib/nsfw'
 import { isVideoPreviewUrl } from '@/lib/media'
 
 const props = withDefaults(
@@ -18,7 +18,7 @@ const previewSrc = computed(() => (props.src ? runtime.mediaUrl(props.src) || ''
 const showImage = computed(() => Boolean(previewSrc.value) && !failed.value && !isVideoPreviewUrl(previewSrc.value))
 const blurStyle = computed(() => {
   if (!shouldBlurPreview(props.nsfwLevel, ui.settings)) return undefined
-  return { filter: `blur(${blurAmount(ui.settings)}px)` }
+  return { filter: `blur(${NSFW_BLUR_PX.mini}px)` }
 })
 const icon = computed(() => (props.kind === 'checkpoint' ? BadgeCheck : props.kind === 'embedding' ? Code : Layers))
 </script>

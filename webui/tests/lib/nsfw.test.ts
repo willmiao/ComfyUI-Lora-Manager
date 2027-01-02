@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NSFW_LEVELS, blurAmount, getMatureBlurThreshold, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
+import { NSFW_BLUR_PX, NSFW_LEVELS, getMatureBlurThreshold, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 
 describe('mature-content blur', () => {
   it('uses R as the default threshold and follows the configured level', () => {
@@ -26,13 +26,11 @@ describe('mature-content blur', () => {
     expect(shouldBlurPreview(4, { show_only_sfw: true, blur_mature_content: false })).toBe(false)
   })
 
-  it('labels levels and clamps blur amounts', () => {
+  it('labels levels and exposes size-tiered blur radii', () => {
     expect(nsfwLabelKind(2)).toBe('mature')
     expect(nsfwLabelKind(4)).toBe('r')
     expect(nsfwLabelKind(8)).toBe('x')
     expect(nsfwLabelKind(16)).toBe('xxx')
-    expect(blurAmount({})).toBe(8)
-    expect(blurAmount({ card_blur_amount: 14 })).toBe(14)
-    expect(blurAmount({ card_blur_amount: 0 })).toBe(8)
+    expect(NSFW_BLUR_PX).toEqual({ mini: 4, thumb: 6, grid: 10, card: 12, stage: 20 })
   })
 })

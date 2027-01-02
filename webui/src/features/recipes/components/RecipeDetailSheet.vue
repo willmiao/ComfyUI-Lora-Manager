@@ -44,7 +44,7 @@ import BaseModelCombobox from '@/features/detail/components/BaseModelCombobox.vu
 import { openModelFileLocation, saveAppSettings } from '@/api/lora'
 import { createModelApi } from '@/api/modelApi'
 import { stripLoraTags } from '@/api/workflow'
-import { blurAmount, NSFW_LEVELS, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
+import { NSFW_BLUR_PX, NSFW_LEVELS, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
 import { copyText as writeClipboard } from '@/lib/clipboard'
 import { buildCivitaiUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { isVideoPreviewUrl, videoFirstFrameUrl } from '@/lib/media'
@@ -223,7 +223,7 @@ watch(
 )
 
 const effectiveBlur = computed(() => blurActive.value && !blurRevealed.value)
-const blurStyle = computed(() => (effectiveBlur.value ? { '--lm-blur-px': `${blurAmount(ui.settings)}px` } : undefined))
+const blurStyle = computed(() => (effectiveBlur.value ? { '--lm-blur-px': `${NSFW_BLUR_PX.stage}px` } : undefined))
 const imageUrl = computed(() =>
   recipe.value?.file_url ? runtime.mediaUrl(recipe.value.file_url) : runtime.assetUrl('images/no-preview.png'),
 )
