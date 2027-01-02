@@ -16,10 +16,11 @@ import { fetchLoraRoots, fetchUnifiedFolderNodes } from '@/api/lora'
 import type { FolderNode } from '@/api/types'
 import { t } from '@/i18n'
 import { runtime } from '@/runtime/adapter'
+import { readStorage, writeStorage } from '@/runtime/theme'
 import { useUiStore } from '@/stores/ui'
 import { NSFW_BLUR_PX, shouldBlurPreview } from '@/lib/nsfw'
 import { restoreDialogTriggerFocus, trapDialogTab } from '@/lib/dialogFocus'
-import { findDownloadRootOption, insertPastedUrls } from '@/features/download/downloadWizard'
+import { downloadPathTemplateFor, findDownloadRootOption, insertPastedUrls } from '@/features/download/downloadWizard'
 import {
   analyzeImageFromUrl,
   analyzeLocalImagePath,
@@ -90,6 +91,8 @@ const selectedMissingKeys = ref<Set<string>>(new Set())
 const loraRoots = ref<string[]>([])
 const loraRoot = ref('')
 const loraSubfolder = ref('')
+const LORA_USE_DEFAULT_PATH_KEY = 'use_default_path_loras'
+const loraUseDefaultPath = ref(readStoredLoraUseDefaultPath())
 const loraFolderNodes = ref<FolderNode[]>([])
 const loraExpanded = ref<Set<string>>(new Set())
 const loraFolderTreeRef = ref<InstanceType<typeof FolderTree> | null>(null)
@@ -478,7 +481,31 @@ const loraRootName = computed(() => {
   return clean.split('/').pop() || clean
 })
 
-const targetDirPreview = computed(() => joinLoRaRootAndRelative(loraRoot.value, loraSubfolder.value))
+function readStoredLoraUseDefaultPath(): boolean {
+  const raw = readStorage(LORA_USE_DEFAULT_PATH_KEY)
+  if (raw === null) return false
+  const normalized = raw.trim().toLowerCase()
+  return normalized === 'true' || normalized === '1'
+}
+
+function toggleLoraUseDefaultPath(): void {
+  loraUseDefaultPath.value = !loraUseDefaultPath.value
+  writeStorage(LORA_USE_DEFAULT_PATH_KEY, loraUseDefaultPath.value ? 'true' : 'false')
+  if (loraUseDefaultPath.value) {
+    loraNewFolderOpen.value = false
+    loraNewFolderName.value = ''
+  }
+}
+
+const loraDefaultTemplate = computed(() => {
+  const settings = (ui.settings || {}) as Record<string, unknown>
+  return downloadPathTemplateFor('lora', settings.download_path_templates)
+})
+
+const targetDirPreview = computed(() => {
+  const rel = loraUseDefaultPath.value ? loraDefaultTemplate.value : loraSubfolder.value
+  return joinLoRaRootAndRelative(loraRoot.value, rel)
+})
 
 async function loadLoraLocationData(): Promise<void> {
   try {
@@ -543,6 +570,7 @@ function onReviewPrimary(event?: MouseEvent): void {
   reviewAttempted.value = true
   if (!enabledCandidates.value.length || reviewHasEmptyTitle.value) return
   if (primaryReviewIsNext.value) {
+    loraUseDefaultPath.value = readStoredLoraUseDefaultPath()
     step.value = 'missing'
     visited.add('missing')
     if (!loraRoot.value) void loadLoraLocationData()
@@ -567,6 +595,7 @@ function submitImport(withDownloads: boolean): void {
     downloadSelectedLoras: withDownloads ? selectedMissingLorasForCandidate(c) : [],
     loraRoot: loraRoot.value,
     loraRelativePath: loraSubfolder.value,
+    loraUseDefaultPath: loraUseDefaultPath.value,
   }))
   // Close wizard immediately (single fact per screen; results land in TaskDock / summary).
   importWizardState.close()
@@ -979,20 +1008,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
             <!-- Location -->
             <section class="space-y-3 rounded-xl border border-line p-4" data-testid="import-location-panel">
-              <div class="flex items-center justify-between gap-3">
-                <label for="import-lora-root-select" class="lm-t-label font-medium text-ink-soft">{{ t('webui.recipes.importWizard.loraRootLabel', {}) }}</label>
-                <button
-                  type="button"
-                  class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
-                  :aria-label="t('sidebar.createFolder', {})"
-                  :title="t('sidebar.createFolder', {})"
-                  :disabled="!loraRoot"
-                  data-testid="import-lora-new-folder-toggle"
-                  @click="loraNewFolderOpen = !loraNewFolderOpen; loraNewFolderName = ''"
-                >
-                  <FolderPlus :size="14" :stroke-width="1.8" aria-hidden="true" />
-                </button>
-              </div>
+              <label for="import-lora-root-select" class="block lm-t-label font-medium text-ink-soft">{{ t('webui.recipes.importWizard.loraRootLabel', {}) }}</label>
               <select
                 id="import-lora-root-select"
                 v-model="loraRoot"
@@ -1003,27 +1019,62 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                 <option v-if="!loraRoot" value="">{{ t('recipes.controls.import.selectLoraRoot', {}) }}</option>
                 <option v-for="root in loraRoots" :key="root" :value="root">{{ root }}</option>
               </select>
-              <FolderTree
-                ref="loraFolderTreeRef"
-                v-model:expanded="loraExpanded"
-                :nodes="loraFolderNodes"
-                :selected-path="loraSubfolder"
-                :root-label="loraRootName || t('sidebar.foldersTitle', {})"
-                :max-height="'190px'"
-                :new-row-open="loraNewFolderOpen"
-                :new-row-parent="loraSubfolder"
-                v-model:new-row-value="loraNewFolderName"
-                :new-row-busy="loraNewFolderBusy"
-                root-test-id="import-lora-tree-root"
-                node-test-id="import-lora-tree-node"
-                expand-test-id="import-lora-tree-expand"
-                new-row-input-test-id="import-lora-new-input"
-                new-row-create-test-id="import-lora-new-create"
-                @select="loraSubfolder = $event"
-                @submit-new-row="onCreateLoraSubfolder"
-                @cancel-new-row="loraNewFolderOpen = false; loraNewFolderName = ''"
-              />
-              <p v-if="loraFolderError" class="m-0 text-xs text-danger" role="alert">{{ loraFolderError }}</p>
+
+              <div class="flex items-center justify-between gap-3 py-0.5">
+                <span class="lm-t-label font-medium text-ink-soft">{{ t('modals.download.useDefaultPath') }}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  data-testid="import-use-default-path"
+                  :aria-checked="loraUseDefaultPath"
+                  :aria-label="t('modals.download.useDefaultPath')"
+                  :class="[
+                    'relative h-[17px] w-[30px] flex-none rounded-full transition-colors',
+                    loraUseDefaultPath ? 'bg-accent' : 'border border-line-strong bg-surface-3',
+                  ]"
+                  @click="toggleLoraUseDefaultPath"
+                >
+                  <span :class="['absolute left-[2px] top-1/2 size-[13px] -translate-y-1/2 rounded-full bg-white transition-transform', loraUseDefaultPath ? 'translate-x-[13px]' : 'translate-x-0']" />
+                </button>
+              </div>
+
+              <div v-show="!loraUseDefaultPath" data-testid="import-lora-folder-browser" class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="lm-t-label font-medium text-ink-soft">{{ t('webui.library.folders') }}</span>
+                  <button
+                    type="button"
+                    class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+                    :aria-label="t('sidebar.createFolder', {})"
+                    :title="t('sidebar.createFolder', {})"
+                    :disabled="!loraRoot"
+                    data-testid="import-lora-new-folder-toggle"
+                    @click="loraNewFolderOpen = !loraNewFolderOpen; loraNewFolderName = ''"
+                  >
+                    <FolderPlus :size="14" :stroke-width="1.8" aria-hidden="true" />
+                  </button>
+                </div>
+                <FolderTree
+                  ref="loraFolderTreeRef"
+                  v-model:expanded="loraExpanded"
+                  :nodes="loraFolderNodes"
+                  :selected-path="loraSubfolder"
+                  :root-label="loraRootName || t('sidebar.foldersTitle', {})"
+                  :max-height="'190px'"
+                  :new-row-open="loraNewFolderOpen"
+                  :new-row-parent="loraSubfolder"
+                  v-model:new-row-value="loraNewFolderName"
+                  :new-row-busy="loraNewFolderBusy"
+                  root-test-id="import-lora-tree-root"
+                  node-test-id="import-lora-tree-node"
+                  expand-test-id="import-lora-tree-expand"
+                  new-row-input-test-id="import-lora-new-input"
+                  new-row-create-test-id="import-lora-new-create"
+                  @select="loraSubfolder = $event"
+                  @submit-new-row="onCreateLoraSubfolder"
+                  @cancel-new-row="loraNewFolderOpen = false; loraNewFolderName = ''"
+                />
+              </div>
+              <p v-if="loraFolderError && !loraUseDefaultPath" class="m-0 text-xs text-danger" role="alert">{{ loraFolderError }}</p>
               <div class="rounded-lg border border-line bg-surface px-3 py-2" :title="targetDirPreview">
                 <code class="block break-all font-mono text-xs text-ink" data-testid="import-location-preview">{{ targetDirPreview }}</code>
               </div>

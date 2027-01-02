@@ -62,6 +62,7 @@ export function buildMissingLoraDownloadJobs(items: Array<{
   loras: RecipeLoraEntry[]
   loraRoot: string
   loraRelativePath: string
+  loraUseDefaultPath?: boolean
 }>): DownloadJobSpec[] {
   const seen = new Set<string>()
   const jobs: DownloadJobSpec[] = []
@@ -81,7 +82,7 @@ export function buildMissingLoraDownloadJobs(items: Array<{
         body: buildCivitaiDownloadBody({
           modelId: lora.modelId,
           modelVersionId: vid,
-          destination: { useDefaultPath: false, rootPath: group.loraRoot, subfolder },
+          destination: { useDefaultPath: Boolean(group.loraUseDefaultPath), rootPath: group.loraRoot, subfolder },
           downloadId: '',
         }),
       })
@@ -241,7 +242,12 @@ export async function runRecipeImportBatch(
 
   const savedJobsLoras = jobs
     .filter((j) => results.some((r) => r.key === j.candidateKey && r.ok))
-    .map((j) => ({ loras: j.downloadSelectedLoras, loraRoot: j.loraRoot, loraRelativePath: j.loraRelativePath }))
+    .map((j) => ({
+      loras: j.downloadSelectedLoras,
+      loraRoot: j.loraRoot,
+      loraRelativePath: j.loraRelativePath,
+      loraUseDefaultPath: j.loraUseDefaultPath,
+    }))
   // Already-saved recipes still get their chosen missing LoRAs even if the remaining saves were cancelled.
   const loraJobs = buildMissingLoraDownloadJobs(savedJobsLoras)
 

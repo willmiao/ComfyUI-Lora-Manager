@@ -278,6 +278,35 @@ describe('recipeImportRunner', () => {
     expect(jobs[0]!.body.use_default_paths).toBe(false)
   })
 
+  it('passes loraUseDefaultPath through import batch into default-path download bodies', async () => {
+    const manualJobs = buildMissingLoraDownloadJobs([
+      { loras: [makeJob('k', 't').analysis.loras![1]!], loraRoot: '/models/loras', loraRelativePath: 'Neon', loraUseDefaultPath: false },
+    ])
+    expect(manualJobs[0]!.body).toMatchObject({ use_default_paths: false, model_root: '/models/loras', relative_path: 'Neon' })
+    expect('use_save_dir_as_root' in manualJobs[0]!.body).toBe(false)
+
+    const fake = makeFakeTaskStore()
+    const runDownloads = vi.fn(async (_jobs: Array<{ body: Record<string, unknown> }>) => ({}))
+    const spec = { ...makeJob('1', 'One'), loraUseDefaultPath: true }
+    await runRecipeImportBatch([spec], {
+      taskStore: fake.store,
+      saveRecipe: vi.fn(async () => 'recipe-1') as never,
+      runDownloadJobs: runDownloads,
+      onSummaryReady: vi.fn(),
+      onBatchSaved: vi.fn(),
+      messages,
+    })
+    expect(runDownloads).toHaveBeenCalledTimes(1)
+    const loraJobs = runDownloads.mock.calls[0]![0]
+    expect(loraJobs).toHaveLength(1)
+    expect(loraJobs[0]!.body).toMatchObject({
+      use_default_paths: true,
+      model_root: '/models/loras',
+      use_save_dir_as_root: true,
+    })
+    expect('relative_path' in loraJobs[0]!.body).toBe(false)
+  })
+
   it('runs clean batch: excludes deleted LoRAs in saved metadata, completes card without actionLabel, skips auto-summary', async () => {
     const fake = makeFakeTaskStore()
     const saveRecipe = vi.fn(async (_p: { name: string }) => 'new-recipe-id')

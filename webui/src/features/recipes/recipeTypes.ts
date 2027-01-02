@@ -157,6 +157,7 @@ export interface RecipeImportJobSpec {
   downloadSelectedLoras: RecipeLoraEntry[]
   loraRoot: string
   loraRelativePath: string
+  loraUseDefaultPath?: boolean
 }
 
 export interface RecipeImportResultItem {

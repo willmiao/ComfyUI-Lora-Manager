@@ -14,6 +14,7 @@ import { analyzeImageFromUrl, analyzeUploadedImageFile } from '@/features/recipe
 import { importWizardState, importSummaryState } from '@/features/recipes/recipeImportState'
 import { runRecipeImportWithTasks } from '@/features/recipes/recipeImportController'
 import { http } from '@/api/http'
+import { useUiStore } from '@/stores/ui'
 import { setI18nMessagesForTests } from '@/i18n'
 import enCatalog from '../../../locales/en.json'
 
@@ -321,6 +322,52 @@ describe('Recipe Import Batch 1 fixes', () => {
     const pathPaste = makePasteEvent('C:\\my pics\\img 1.png')
     ta.dispatchEvent(pathPaste)
     expect(pathPaste.defaultPrevented).toBe(false)
+  })
+
+  it('Missing step Use default path switch previews raw lora template and passes flag into import jobs', async () => {
+    localStorage.clear()
+    vi.mocked(analyzeImageFromUrl).mockResolvedValue({
+      image_base64: 'AAAA',
+      base_model: 'SDXL 1.0',
+      gen_params: { prompt: 'test' },
+      loras: [{ name: 'MissLora', modelId: 2, modelVersionId: 20, inLibrary: false, strength: 0.6 }],
+    } as never)
+    await mountWizard()
+    useUiStore().settings = {
+      default_lora_root: '/models/loras',
+      download_path_templates: { lora: '{base_model}/{author}' },
+    }
+    setTextarea(q<HTMLTextAreaElement>('import-source-textarea'), 'https://civitai.com/images/888')
+    await nextTick()
+    q<HTMLButtonElement>('import-source-next').click()
+    await settle()
+    await settle()
+
+    q<HTMLButtonElement>('import-download-missing-switch').click()
+    await settle()
+    q<HTMLButtonElement>('import-review-primary').click()
+    await settle()
+
+    expect(q('import-missing-step')).not.toBeNull()
+    await settle()
+    expect(q<HTMLSelectElement>('import-lora-root-select').value).toBe('/models/loras')
+    const toggle = q<HTMLButtonElement>('import-use-default-path')
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(q('import-location-preview').textContent?.trim()).toBe('/models/loras')
+
+    toggle.click()
+    await nextTick()
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(q('import-lora-folder-browser').style.display).toBe('none')
+    expect(q('import-location-preview').textContent?.trim()).toBe('/models/loras/{base_model}/{author}')
+    expect(localStorage.getItem('lora_manager_use_default_path_loras')).toBe('true')
+
+    q<HTMLButtonElement>('import-missing-submit').click()
+    await settle()
+    expect(runRecipeImportWithTasks).toHaveBeenCalledTimes(1)
+    const jobs = vi.mocked(runRecipeImportWithTasks).mock.calls[0]![0]
+    expect(jobs[0]).toMatchObject({ loraRoot: '/models/loras', loraUseDefaultPath: true })
+    localStorage.clear()
   })
 })
 
