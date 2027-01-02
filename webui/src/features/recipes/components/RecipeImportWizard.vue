@@ -19,7 +19,7 @@ import { runtime } from '@/runtime/adapter'
 import { useUiStore } from '@/stores/ui'
 import { blurAmount, shouldBlurPreview } from '@/lib/nsfw'
 import { restoreDialogTriggerFocus, trapDialogTab } from '@/lib/dialogFocus'
-import { findDownloadRootOption } from '@/features/download/downloadWizard'
+import { findDownloadRootOption, insertPastedUrls } from '@/features/download/downloadWizard'
 import {
   analyzeImageFromUrl,
   analyzeLocalImagePath,
@@ -102,6 +102,7 @@ const dirDialogOpen = ref(false)
 const dirDialogInitial = ref('')
 
 const uploadInputEl = ref<HTMLInputElement | null>(null)
+const sourceTextareaEl = ref<HTMLTextAreaElement | null>(null)
 const initialFolder = importWizardState.initialFolder || ''
 
 const analysisCache = new Map<string, RecipeImportAnalysis>()
@@ -382,6 +383,28 @@ async function onSourceNext(): Promise<void> {
   downloadMissing.value = false
   step.value = 'review'
   visited.add('review')
+}
+
+function onSourcePaste(event: ClipboardEvent): void {
+  const pasted = event.clipboardData?.getData('text') || ''
+  // Intercept URL pastes only so local paths containing spaces are not split on whitespace.
+  if (!/^https?:\/\//i.test(pasted.trim())) return
+  const el = sourceTextareaEl.value
+  const start = el ? el.selectionStart : sourceText.value.length
+  const end = el ? el.selectionEnd : sourceText.value.length
+  const next = insertPastedUrls(sourceText.value, start, end, pasted)
+  event.preventDefault()
+  sourceText.value = next.value
+  sourceErrors.value = []
+  if (el) {
+    el.value = next.value
+    el.setSelectionRange(next.caret, next.caret)
+  }
+  void nextTick(() => {
+    if (!el) return
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(next.caret, next.caret)
+  })
 }
 
 function onFilesPicked(event: Event): void {
@@ -678,6 +701,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
               </div>
               <textarea
                 id="import-source-input"
+                ref="sourceTextareaEl"
                 v-model="sourceText"
                 rows="5"
                 class="w-full resize-y rounded-xl border border-line bg-surface px-3 py-2.5 font-mono text-xs leading-relaxed text-ink outline-none transition placeholder:text-muted focus:border-accent-border"
@@ -685,6 +709,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                 :placeholder="t('webui.recipes.importWizard.sourcePlaceholder', {})"
                 data-testid="import-source-textarea"
                 @input="sourceErrors = []"
+                @paste="onSourcePaste"
               />
               <ul v-if="sourceErrors.length" class="mt-2 space-y-1" role="alert" data-testid="import-source-errors">
                 <li v-for="(err, i) in sourceErrors" :key="i" class="m-0 list-none break-words text-xs text-danger" data-testid="import-source-error">{{ err }}</li>

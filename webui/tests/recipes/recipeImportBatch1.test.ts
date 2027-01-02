@@ -286,7 +286,49 @@ describe('Recipe Import Batch 1 fixes', () => {
     const jobs = vi.mocked(runRecipeImportWithTasks).mock.calls[0]![0]
     expect(jobs[0]!.analysis.extension).toBe('.mp4')
   })
+
+  it('auto-appends newline on URL paste for consecutive batch pastes like DownloadWizard', async () => {
+    await mountWizard()
+    const ta = q<HTMLTextAreaElement>('import-source-textarea')
+    ta.focus()
+
+    const paste1 = makePasteEvent('https://civitai.com/images/111')
+    ta.dispatchEvent(paste1)
+    await settle()
+    expect(paste1.defaultPrevented).toBe(true)
+    expect(ta.value).toBe('https://civitai.com/images/111\n')
+    expect(ta.selectionStart).toBe(ta.value.length)
+    expect(ta.selectionEnd).toBe(ta.value.length)
+
+    const paste2 = makePasteEvent('  https://civitai.com/images/222\nhttps://civitai.com/images/333  ')
+    ta.dispatchEvent(paste2)
+    await settle()
+    expect(paste2.defaultPrevented).toBe(true)
+    expect(ta.value).toBe(
+      'https://civitai.com/images/111\nhttps://civitai.com/images/222\nhttps://civitai.com/images/333\n',
+    )
+    expect(ta.selectionStart).toBe(ta.value.length)
+
+    // Existing line without trailing newline (e.g. from folder pick) is separated cleanly.
+    setTextarea(ta, '/data/images/a.png')
+    ta.setSelectionRange(ta.value.length, ta.value.length)
+    ta.dispatchEvent(makePasteEvent('https://civitai.com/images/444'))
+    await settle()
+    expect(ta.value).toBe('/data/images/a.png\nhttps://civitai.com/images/444\n')
+
+    // Non-URL text (local path with spaces) falls through to default paste so spaces are preserved.
+    ta.setSelectionRange(ta.value.length, ta.value.length)
+    const pathPaste = makePasteEvent('C:\\my pics\\img 1.png')
+    ta.dispatchEvent(pathPaste)
+    expect(pathPaste.defaultPrevented).toBe(false)
+  })
 })
+
+function makePasteEvent(text: string): Event {
+  const ev = new Event('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(ev, 'clipboardData', { value: { getData: () => text } })
+  return ev
+}
 
 function setTextarea(el: HTMLTextAreaElement, value: string): void {
   el.value = value
