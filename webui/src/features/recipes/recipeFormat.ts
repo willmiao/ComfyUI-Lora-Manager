@@ -341,32 +341,41 @@ export function mergeTagLists(...lists: Array<string[] | undefined>): string[] {
   const seen = new Set<string>()
   for (const list of lists) {
     for (const raw of list || []) {
-      const tag = String(raw || '').trim().toLowerCase()
-      if (!tag || seen.has(tag)) continue
-      seen.add(tag)
+      const tag = String(raw || '').trim()
+      const key = tag.toLowerCase()
+      if (!tag || seen.has(key)) continue
+      seen.add(key)
       out.push(tag)
     }
   }
   return out
 }
 
-/** Derive a sensible recipe title from analysis metadata or source filename. */
+/** Classic-compatible default recipe title: shared recipe title, prompt snippet, then filename stem. */
 export function deriveRecipeTitleFromAnalysis(
   analysis: Record<string, unknown>,
   source: string,
   uploadName = '',
 ): string {
-  for (const key of ['name', 'title', 'recipe_name', 'model_name']) {
+  for (const key of ['title', 'name', 'recipe_name', 'model_name']) {
     const v = analysis[key]
     if (typeof v === 'string' && v.trim()) return v.trim()
+  }
+  const genParams = analysis.gen_params as Record<string, unknown> | undefined
+  const prompt = typeof genParams?.prompt === 'string' ? genParams.prompt.trim() : ''
+  if (prompt) {
+    const words = prompt.split(/\s+/).filter(Boolean).slice(0, 10).join(' ')
+    // Guard CJK prompts without spaces from dumping the whole prompt into the name.
+    const capped = words.length > 80 ? words.slice(0, 80).trimEnd() : words
+    if (capped) return capped
   }
   const baseFromPath = (p: string): string => {
     const clean = p.split('?')[0] || p
     const file = clean.split(/[/\\]/).pop() || ''
-    return stripWeightExtension(file).replace(/\.(png|jpe?g|webp|avif)$/i, '').trim()
+    return stripWeightExtension(file).replace(/\.(png|jpe?g|webp|avif|mp4|webm)$/i, '').trim()
   }
   if (uploadName) {
-    const clean = stripWeightExtension(uploadName).replace(/\.(png|jpe?g|webp|avif)$/i, '').trim()
+    const clean = baseFromPath(uploadName)
     if (clean) return clean
   }
   const fromSource = baseFromPath(source)
@@ -408,6 +417,14 @@ export interface MissingLoraGroupRow {
   sizeBytes: number
   earlyAccess: boolean
   deleted: boolean
+  /** True when a Civitai download job can be built (versionId or modelId present, not deleted). */
+  downloadable: boolean
+}
+
+/** Mirror buildMissingLoraDownloadJobs eligibility so UI counts match actual download jobs. */
+export function isMissingLoraDirectlyDownloadable(lora: RecipeLoraEntry): boolean {
+  if (!isLoraDownloadableMissing(lora)) return false
+  return Boolean(loraVersionId(lora) || lora.modelId)
 }
 
 /** Aggregate missing non-library LoRAs across enabled recipes, deduped for one download each. */
@@ -420,6 +437,7 @@ export function aggregateMissingLoraRows(
       if (!lora || isLoraInLibrary(lora) || lora.exclude) continue
       const key = loraDedupeKey(lora)
       if (!key) continue
+      const directlyDownloadable = isMissingLoraDirectlyDownloadable(lora)
       let row = groups.get(key)
       if (!row) {
         row = {
@@ -430,8 +448,11 @@ export function aggregateMissingLoraRows(
           sizeBytes: Number(lora.size || 0) || 0,
           earlyAccess: Boolean(lora.isEarlyAccess),
           deleted: Boolean(lora.isDeleted),
+          downloadable: directlyDownloadable,
         }
         groups.set(key, row)
+      } else if (directlyDownloadable) {
+        row.downloadable = true
       }
       if (!row.recipeTitles.includes(item.title)) row.recipeTitles.push(item.title)
       if (!lora.isDeleted) row.deleted = false

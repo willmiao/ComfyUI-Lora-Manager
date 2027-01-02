@@ -143,7 +143,10 @@ describe('recipeFormat', () => {
   it('derives titles, merges tags, aggregates deduped missing LoRA rows with deleted boundary', () => {
     expect(deriveRecipeTitleFromAnalysis({}, '/data/cyber-01.png')).toBe('cyber-01')
     expect(deriveRecipeTitleFromAnalysis({ name: 'Custom' }, '/data/cyber-01.png')).toBe('Custom')
-    expect(mergeTagLists(['Neon', 'Art'], ['neon', ' Glow '])).toEqual(['neon', 'art', 'glow'])
+    expect(deriveRecipeTitleFromAnalysis({ title: 'SharedTitle', gen_params: { prompt: 'prompt words' } }, '/data/f.png')).toBe('SharedTitle')
+    expect(deriveRecipeTitleFromAnalysis({ gen_params: { prompt: 'a b c d e f g h i j k l' } }, '/data/fallback.png')).toBe('a b c d e f g h i j')
+    expect(deriveRecipeTitleFromAnalysis({ gen_params: { prompt: '中'.repeat(200) } }, '/data/x.png')).toHaveLength(80)
+    expect(mergeTagLists(['Neon', 'Art'], ['neon', ' Glow '])).toEqual(['Neon', 'Art', 'Glow'])
 
     const rows = aggregateMissingLoraRows([
       {

@@ -233,32 +233,32 @@ describe('Batch 3 Recipe Review resource review & NSFW', () => {
     gen_params: { prompt: 'test' },
   }
 
-  it('shows checkpoint/LoRA local status rows and per-LoRA exclude updates save & missing download sets', async () => {
+  it('shows checkpoint/LoRA local status rows without lora.exclude UI controls (Classic parity)', async () => {
     await mountRecipeWithAnalysis(sampleAnalysis)
     // Review list is single-column full width (no half-empty right track for single item).
     expect(q('import-review-list').className).toContain('grid-cols-1')
     expect(q('import-review-list').className).not.toContain('sm:grid-cols-2')
-    expect(maybe('import-resource-checkpoint')?.textContent).toContain('PonyXL')
-    expect(maybe('import-resource-checkpoint')?.textContent).toContain('In Library')
+    // Checkpoint is persisted in analysis but not listed in Review (Classic parity); Open source icon omitted.
+    expect(maybe('import-resource-checkpoint')).toBeNull()
+    expect(q('import-review-step').textContent).not.toContain('PonyXL')
+    expect(q('import-review-step').querySelector('a[href^="https://civitai.com/images/"]')).toBeNull()
+    expect(document.querySelectorAll('[data-testid^="import-lora-row-"] .lm-badge-library').length).toBe(1)
     // NSFW blur applied on review thumbnail.
     const thumb = q('import-review-thumb')
     expect(thumb.style.getPropertyValue('filter') || thumb.getAttribute('style') || '').toContain('blur(6px)')
 
-    // Exclude the missing LoRA on Review.
-    const allLoraBoxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-testid^="import-lora-include-"]'))
-    const excludeCheckbox = allLoraBoxes[0]!
-    const missingBox = allLoraBoxes[1]!
-    missingBox.click()
-    await settle()
-    expect(missingBox.checked).toBe(false)
-    expect(excludeCheckbox.checked).toBe(true) // first (in-library) stays included
+    // Classic UI has no per-LoRA exclude checkboxes; status is shown with badges/labels instead.
+    expect(document.querySelectorAll('[data-testid^="import-lora-include-"]').length).toBe(0)
+    expect(document.body.textContent).toContain('LocalLora')
+    expect(document.body.textContent).toContain('MissLora')
 
     q<HTMLButtonElement>('import-review-primary').click() // pure Import (no missing switch on)
     await settle()
     expect(runRecipeImportWithTasks).toHaveBeenCalledTimes(1)
     const jobs = vi.mocked(runRecipeImportWithTasks).mock.calls[0]![0]
-    expect(jobs[0]!.analysis.loras![1]!.exclude).toBe(true)
+    expect(jobs[0]!.analysis.loras![1]!.exclude).toBeFalsy()
     expect(jobs[0]!.analysis.loras![0]!.exclude).toBeFalsy()
+    expect(jobs[0]!.analysis.checkpoint?.name).toBe('PonyXL.safetensors')
   })
 
   it('Missing step with 0 selected LoRAs allows pure import; Escape in new-folder row does not close wizard', async () => {

@@ -125,12 +125,11 @@ export async function runRecipeImportBatch(
   const results: RecipeImportResultItem[] = []
   let okCount = 0
   let failCount = 0
-  let skipCount = 0
 
   const summaryCard = (overrides: Partial<ImportTaskPatch> = {}) => {
     taskStore.patch(taskId, {
       progress: Math.round((results.length / Math.max(1, total)) * 100),
-      counters: { ok: okCount, fail: failCount, skip: skipCount },
+      counters: { ok: okCount, fail: failCount, skip: 0 },
       ...overrides,
     })
   }

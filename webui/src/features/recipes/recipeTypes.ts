@@ -118,6 +118,15 @@ export interface ReconnectSuggestion {
   score?: number
 }
 
+export interface RecipeMatchingRecipe {
+  id?: string
+  title?: string
+  file_url?: string
+  modified?: number
+  created_date?: number
+  lora_count?: number
+}
+
 export interface RecipeImportAnalysis {
   gen_params?: RecipeGenParams
   loras?: RecipeLoraEntry[]
@@ -126,7 +135,7 @@ export interface RecipeImportAnalysis {
   tags?: string[]
   image_base64?: string
   workflow?: unknown
-  matching_recipes?: string[]
+  matching_recipes?: Array<RecipeMatchingRecipe | string>
   preview_nsfw_level?: number
   diagnostics?: Record<string, unknown>
   [key: string]: unknown
@@ -134,6 +143,7 @@ export interface RecipeImportAnalysis {
 
 export interface RecipeImportCandidate {
   key: string
+  sourceKey: string
   sourceType: 'url' | 'path' | 'upload'
   source: string
   uploadFile?: File
@@ -144,6 +154,7 @@ export interface RecipeImportCandidate {
   baseModel: string
   enabled: boolean
   duplicate: boolean
+  matchingRecipes: RecipeMatchingRecipe[]
 }
 
 export interface RecipeImportJobSpec {

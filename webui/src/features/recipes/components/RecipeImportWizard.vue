@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { routerKey } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import {
   Check,
-  ExternalLink,
   Film,
   FolderPlus,
   FolderOpen,
+  Image as ImageIcon,
   Info,
   Upload,
   X,
@@ -33,23 +34,24 @@ import { importWizardState } from '../recipeImportState'
 import { parseImportSourceLines } from '../recipeImportRunner'
 import {
   aggregateMissingLoraRows,
-  checkpointDisplayName,
   cleanRel,
   deriveRecipeTitleFromAnalysis,
+  formatStrength,
   insertFolderNodeIntoTree,
   isLoraDownloadableMissing,
   loraDisplayName,
   isLoraInLibrary,
   joinLoRaRootAndRelative,
   loraDedupeKey,
+  loraStrength,
   mergeTagLists,
 } from '../recipeFormat'
 import type {
-  RecipeCheckpointEntry,
   RecipeImportAnalysis,
   RecipeImportCandidate,
   RecipeImportJobSpec,
   RecipeLoraEntry,
+  RecipeMatchingRecipe,
 } from '../recipeTypes'
 import RecipeDirectoryDialog from './RecipeDirectoryDialog.vue'
 
@@ -61,6 +63,7 @@ interface UploadedEntry {
 }
 
 const queryClient = useQueryClient()
+const router = inject(routerKey, null)
 const ui = useUiStore()
 const previousActiveEl = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
   ? document.activeElement
@@ -117,7 +120,7 @@ function sharedTagList(): string[] {
 
 const enabledCandidates = computed(() => candidates.value.filter((c) => c.enabled))
 const missingRows = computed(() => aggregateMissingLoraRows(enabledCandidates.value))
-const downloadableRows = computed(() => missingRows.value.filter((r) => !r.deleted))
+const downloadableRows = computed(() => missingRows.value.filter((r) => !r.deleted && r.downloadable))
 const uniqueMissingCount = computed(() => downloadableRows.value.length)
 
 const showMissingStep = computed(() => downloadMissing.value && uniqueMissingCount.value > 0)
@@ -180,22 +183,37 @@ async function runPool<T>(items: T[], concurrency: number, worker: (item: T) => 
   await Promise.all(runners)
 }
 
+function normalizeMatchingRecipes(raw: unknown): RecipeMatchingRecipe[] {
+  if (!Array.isArray(raw)) return []
+  const out: RecipeMatchingRecipe[] = []
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim()) out.push({ title: item.trim() })
+    else if (item && typeof item === 'object') out.push(item as RecipeMatchingRecipe)
+  }
+  return out
+}
+
+function analysisHasMeta(analysis: RecipeImportAnalysis): boolean {
+  return Boolean(analysis.loras?.length) || Object.keys(analysis.gen_params || {}).length > 0
+}
+
 function buildCandidate(
   key: string,
+  sourceKey: string,
   sourceType: 'url' | 'path' | 'upload',
   source: string,
   analysis: RecipeImportAnalysis,
   uploadFile?: File,
   uploadName = '',
 ): RecipeImportCandidate {
-  const tags = mergeTagLists(analysis.tags, sharedTagList())
-  const duplicate = Array.isArray(analysis.matching_recipes) && analysis.matching_recipes.length > 0
-  const rawAnalysis = analysis as Record<string, unknown>
+  const tags = mergeTagLists(analysis.tags)
+  const matchingRecipes = normalizeMatchingRecipes(analysis.matching_recipes)
   const baseModel = typeof analysis.base_model === 'string' ? analysis.base_model : ''
-  const hasMeta = (analysis.loras && analysis.loras.length > 0) || Object.keys(analysis.gen_params || {}).length > 0 || Boolean(rawAnalysis.name || rawAnalysis.title)
+  const hasMeta = analysisHasMeta(analysis)
 
   return {
     key,
+    sourceKey,
     sourceType,
     source,
     uploadFile,
@@ -204,13 +222,34 @@ function buildCandidate(
     title: deriveRecipeTitleFromAnalysis(analysis as Record<string, unknown>, source, uploadName),
     tags,
     baseModel,
-    enabled: !duplicate && !(skipNoMetadata.value && !hasMeta),
-    duplicate,
+    enabled: !(skipNoMetadata.value && !hasMeta),
+    duplicate: Array.isArray(analysis.matching_recipes) && analysis.matching_recipes.length > 0,
+    matchingRecipes,
   }
+}
+
+/* Local blob previews for uploads: backend intentionally omits image_base64 on upload analysis. */
+const objectUrlCache = new Map<File, string>()
+
+function objectUrlFor(file: File): string {
+  let url = objectUrlCache.get(file)
+  if (!url && typeof URL.createObjectURL === 'function') {
+    url = URL.createObjectURL(file)
+    objectUrlCache.set(file, url)
+  }
+  return url || ''
+}
+
+function revokeObjectUrls(): void {
+  if (typeof URL.revokeObjectURL === 'function') {
+    for (const url of objectUrlCache.values()) URL.revokeObjectURL(url)
+  }
+  objectUrlCache.clear()
 }
 
 function candidateThumb(c: RecipeImportCandidate): string {
   if (c.analysis.is_video) return ''
+  if (c.uploadFile) return objectUrlFor(c.uploadFile)
   const b64 = c.analysis.image_base64
   if (b64) {
     if (b64.startsWith('data:')) return b64
@@ -226,9 +265,16 @@ function candidateMediaStyle(c: RecipeImportCandidate): { filter: string; transf
     : undefined
 }
 
-function candidateCheckpoint(c: RecipeImportCandidate): RecipeCheckpointEntry | null {
-  const cp = c.analysis.checkpoint || (c.analysis as Record<string, unknown>).model
-  return cp && typeof cp === 'object' ? (cp as RecipeCheckpointEntry) : null
+function hasResourcePanel(c: RecipeImportCandidate): boolean {
+  return (c.analysis.loras || []).length > 0
+}
+
+function candidateTotalLoras(c: RecipeImportCandidate): number {
+  return (c.analysis.loras || []).length
+}
+
+function candidateInLibraryLoras(c: RecipeImportCandidate): number {
+  return (c.analysis.loras || []).filter((l) => isLoraInLibrary(l)).length
 }
 
 function resourceStatusText(entry: { inLibrary?: boolean; isDeleted?: boolean; existsLocally?: boolean }): string {
@@ -237,23 +283,49 @@ function resourceStatusText(entry: { inLibrary?: boolean; isDeleted?: boolean; e
   return t('recipes.resources.notInLibrary', {})
 }
 
-function resourceStatusClass(entry: { inLibrary?: boolean; isDeleted?: boolean }): string {
-  if (entry.isDeleted) return 'text-muted'
-  return isLoraInLibrary(entry) ? 'text-success' : 'text-amber'
+function resourceStatusBadgeClass(entry: { inLibrary?: boolean; existsLocally?: boolean; isDeleted?: boolean }): string {
+  if (entry.isDeleted) return 'lm-badge lm-badge-muted shrink-0'
+  if (isLoraInLibrary(entry)) return 'lm-badge lm-badge-library shrink-0'
+  return 'lm-badge shrink-0 border-amber/40 bg-amber/15 text-amber'
 }
 
-function toggleLoraExcluded(lora: RecipeLoraEntry): void {
-  if (lora.isDeleted) return
-  lora.exclude = !lora.exclude
+function resourceStatusIsLibrary(entry: { inLibrary?: boolean; existsLocally?: boolean; isDeleted?: boolean }): boolean {
+  return !entry.isDeleted && isLoraInLibrary(entry)
+}
+
+function resourceLocalPathTitle(entry: { localPath?: string }): string | undefined {
+  return entry.localPath ? entry.localPath : undefined
 }
 
 function candidateVideoUrl(c: RecipeImportCandidate): string {
   if (!c.analysis.is_video) return ''
+  if (c.uploadFile) return objectUrlFor(c.uploadFile)
   const b64 = c.analysis.image_base64
   if (!b64) return ''
   if (b64.startsWith('data:')) return b64
   const mime = String(c.analysis.extension || '').toLowerCase() === '.webm' ? 'video/webm' : 'video/mp4'
   return `data:${mime};base64,${b64}`
+}
+
+const openDuplicateKeys = reactive(new Set<string>())
+
+function toggleDuplicateList(key: string): void {
+  if (openDuplicateKeys.has(key)) openDuplicateKeys.delete(key)
+  else openDuplicateKeys.add(key)
+}
+
+function duplicateMetaText(m: RecipeMatchingRecipe): string {
+  const parts: string[] = []
+  const ts = m.modified || m.created_date
+  if (ts) parts.push(new Date(ts * 1000).toLocaleDateString())
+  if (m.lora_count) parts.push(t('recipes.controls.import.loraCount', { count: m.lora_count }))
+  return parts.join(' · ')
+}
+
+function openExistingRecipe(id?: string): void {
+  if (!id) return
+  importWizardState.close()
+  if (router) void router.push({ name: 'recipes', query: { model: id } }).catch(() => {})
 }
 
 function analysisPayloadError(analysis: RecipeImportAnalysis): string {
@@ -281,16 +353,21 @@ async function onSourceNext(): Promise<void> {
   }
 
   const validLines = parsed.filter((entry) => entry.type !== null)
-  const fileList = uploaded.value.map((u) => u.file)
-  analyzeTotal.value = validLines.length + fileList.length
+  const uploadItems = uploaded.value.map((u) => ({ id: u.id, file: u.file }))
+  analyzeTotal.value = validLines.length + uploadItems.length
   analyzedDone.value = 0
   analyzing.value = true
 
+  const prevBySourceKey = new Map(candidates.value.map((c) => [c.sourceKey, c]))
   const built: Array<{ candidate?: RecipeImportCandidate; error?: string; skipped?: boolean }> = new Array(analyzeTotal.value)
-  const failures: string[] = []
+  const failures: Array<{ source: string; error: string }> = []
 
   const work: Array<() => Promise<void>> = []
+  const lineKeyCounts = new Map<string, number>()
   validLines.forEach((entry, i) => {
+    const seenCount = lineKeyCounts.get(entry.text) || 0
+    lineKeyCounts.set(entry.text, seenCount + 1)
+    const sourceKey = seenCount === 0 ? entry.text : `${entry.text}#${seenCount + 1}`
     work.push(async () => {
       try {
         let analysis = analysisCache.get(entry.text)
@@ -302,10 +379,10 @@ async function onSourceNext(): Promise<void> {
         }
         const analysisError = analysisPayloadError(analysis)
         if (analysisError) {
-          failures.push(`${entry.text}: ${analysisError}`)
+          failures.push({ source: entry.text, error: analysisError })
           built[i] = { error: analysisError }
         } else {
-          const hasMeta = Boolean(analysis.loras?.length) || Object.keys(analysis.gen_params || {}).length > 0
+          const hasMeta = analysisHasMeta(analysis)
           if (skipNoMetadata.value && !hasMeta) {
             built[i] = { skipped: true }
             skippedNoMetadataCount.value++
@@ -313,6 +390,7 @@ async function onSourceNext(): Promise<void> {
             built[i] = {
               candidate: buildCandidate(
                 `src-${i}-${entry.text}`,
+                sourceKey,
                 entry.type || 'path',
                 entry.text,
                 analysis,
@@ -321,14 +399,16 @@ async function onSourceNext(): Promise<void> {
           }
         }
       } catch (error) {
-        failures.push(`${entry.text}: ${(error as Error)?.message || ''}`)
-        built[i] = { error: (error as Error)?.message || '' }
+        const msg = (error as Error)?.message || ''
+        failures.push({ source: entry.text, error: msg })
+        built[i] = { error: msg }
       } finally {
         analyzedDone.value++
       }
     })
   })
-  fileList.forEach((file, idx) => {
+  uploadItems.forEach((item, idx) => {
+    const file = item.file
     const pos = validLines.length + idx
     work.push(async () => {
       try {
@@ -340,22 +420,23 @@ async function onSourceNext(): Promise<void> {
         }
         const analysisError = analysisPayloadError(analysis)
         if (analysisError) {
-          failures.push(`${file.name}: ${analysisError}`)
+          failures.push({ source: file.name, error: analysisError })
           built[pos] = { error: analysisError }
         } else {
-          const hasMeta = Boolean(analysis.loras?.length) || Object.keys(analysis.gen_params || {}).length > 0
+          const hasMeta = analysisHasMeta(analysis)
           if (skipNoMetadata.value && !hasMeta) {
             built[pos] = { skipped: true }
             skippedNoMetadataCount.value++
           } else {
             built[pos] = {
-              candidate: buildCandidate(`upload-${pos}-${file.name}`, 'upload', file.name, analysis, file, file.name),
+              candidate: buildCandidate(`upload-${pos}-${file.name}`, item.id, 'upload', file.name, analysis, file, file.name),
             }
           }
         }
       } catch (error) {
-        failures.push(`${file.name}: ${(error as Error)?.message || ''}`)
-        built[pos] = { error: (error as Error)?.message || '' }
+        const msg = (error as Error)?.message || ''
+        failures.push({ source: file.name, error: msg })
+        built[pos] = { error: msg }
       } finally {
         analyzedDone.value++
       }
@@ -369,21 +450,26 @@ async function onSourceNext(): Promise<void> {
   }
 
   if (failures.length) {
-    sourceErrors.value = failures.map((msg) => {
-      const params = {
-        source: msg.split(': ')[0] || msg,
-        error: msg.slice(msg.indexOf(': ') + 2) || msg,
-      }
-      return t('webui.recipes.importWizard.sourceAnalyzeFailed', params)
-    })
+    sourceErrors.value = failures.map(({ source, error }) =>
+      t('webui.recipes.importWizard.sourceAnalyzeFailed', { source, error }),
+    )
   }
-  candidates.value = built.map((b) => b?.candidate).filter((c): c is RecipeImportCandidate => Boolean(c))
+  const freshCandidates = built
+    .map((b) => b?.candidate)
+    .filter((c): c is RecipeImportCandidate => Boolean(c))
+  // Re-analyzing after Back keeps user edits (title, tags, Include) for sources still present.
+  candidates.value = freshCandidates.map((fresh) => {
+    const prev = prevBySourceKey.get(fresh.sourceKey)
+    if (!prev) return fresh
+    return { ...fresh, title: prev.title, enabled: prev.enabled }
+  })
 
   if (!candidates.value.length) {
     if (!sourceErrors.value.length) sourceErrors.value = [t('recipes.controls.import.errors.invalidInputFormat', {})]
     return
   }
   downloadMissing.value = false
+  reviewAttempted.value = false
   step.value = 'review'
   visited.add('review')
 }
@@ -438,23 +524,6 @@ async function onDirectoryChosen(path: string, recursive: boolean): Promise<void
   } catch (error) {
     const params = { source: path, error: (error as Error)?.message || '' }
     sourceErrors.value = [t('webui.recipes.importWizard.sourceAnalyzeFailed', params)]
-  }
-}
-
-/* Candidate tag editing on Review */
-const reviewTagDrafts = reactive<Record<string, string>>({})
-
-function addReviewTag(candidate: RecipeImportCandidate): void {
-  const raw = (reviewTagDrafts[candidate.key] || '').trim()
-  if (!raw) return
-  candidate.tags = mergeTagLists(candidate.tags, [raw])
-  reviewTagDrafts[candidate.key] = ''
-}
-
-function onReviewTagKeydown(event: KeyboardEvent, candidate: RecipeImportCandidate): void {
-  if (event.key === 'Enter' || event.key === ',') {
-    event.preventDefault()
-    addReviewTag(candidate)
   }
 }
 
@@ -559,7 +628,7 @@ function formatBytesShort(bytes: number): string {
 
 function selectedMissingLorasForCandidate(c: RecipeImportCandidate): RecipeLoraEntry[] {
   return (c.analysis.loras || []).filter(
-    (lora) => !lora.exclude && isLoraDownloadableMissing(lora) && selectedMissingKeys.value.has(loraDedupeKey(lora)),
+    (lora) => isLoraDownloadableMissing(lora) && selectedMissingKeys.value.has(loraDedupeKey(lora)),
   )
 }
 
@@ -642,10 +711,10 @@ watch(
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
+  revokeObjectUrls()
   restoreDialogTriggerFocus(previousActiveEl, '[data-testid="toolbar-import"]')
 })
 
-const infoBtnClass = 'grid size-5 place-items-center rounded text-muted hover:bg-hover hover:text-ink'
 const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink-soft transition hover:bg-hover hover:text-ink disabled:opacity-50'
 </script>
 
@@ -720,12 +789,11 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
               <div class="mb-2 flex items-center justify-between">
                 <label for="import-source-input" class="lm-t-label font-medium text-ink">{{ t('webui.recipes.importWizard.sourceLabel', {}) }}</label>
                 <span
-                  class="inline-flex items-center"
+                  class="inline-flex items-center text-muted"
                   :title="t('webui.recipes.importWizard.sourceTip', {})"
+                  :aria-label="t('webui.recipes.importWizard.sourceInfoAria', {})"
                 >
-                  <button type="button" :class="infoBtnClass" :aria-label="t('webui.recipes.importWizard.sourceInfoAria', {})" :title="t('webui.recipes.importWizard.sourceTip', {})">
-                    <Info :size="14" :stroke-width="1.8" aria-hidden="true" />
-                  </button>
+                  <Info :size="14" :stroke-width="1.8" aria-hidden="true" />
                 </span>
               </div>
               <textarea
@@ -804,49 +872,49 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
           <!-- Step 2: Review -->
           <div v-else-if="step === 'review'" class="space-y-3" data-testid="import-review-step">
+            <div
+              v-if="sourceErrors.length"
+              class="rounded-xl border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger"
+              role="alert"
+              data-testid="import-review-errors"
+            >
+              <p v-for="(err, idx) in sourceErrors" :key="idx" class="m-0 break-words" :class="idx > 0 ? 'mt-0.5' : ''">{{ err }}</p>
+            </div>
+            <p v-if="skippedNoMetadataCount > 0" class="m-0 px-1 text-xs text-muted" data-testid="import-review-skipped-no-metadata">{{ t('webui.recipes.importWizard.skippedNoMetadataCount', { count: skippedNoMetadataCount }) }}</p>
             <ul class="grid grid-cols-1 gap-2.5" data-testid="import-review-list">
               <li
                 v-for="c in candidates"
                 :key="c.key"
                 class="rounded-xl border p-3.5 transition-opacity"
-                :class="c.enabled ? 'border-line bg-surface' : 'border-dashed border-line bg-surface opacity-60'"
+                :class="c.enabled ? 'border-line bg-surface' : 'border-dashed border-line-strong bg-surface-2/50 opacity-60'"
                 data-testid="import-review-card"
                 :data-enabled="c.enabled ? 'true' : 'false'"
               >
                 <div
                   class="grid grid-cols-1 items-start gap-3"
-                  :class="(candidateCheckpoint(c) || (c.analysis.loras || []).length) ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-4' : ''"
+                  :class="hasResourcePanel(c) ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-4' : ''"
                 >
-                <div class="flex items-start gap-3">
-                  <!-- Thumb -->
-                  <div class="relative h-[74px] w-[56px] flex-none overflow-hidden rounded-lg border border-line bg-surface-2">
-                    <img v-if="candidateThumb(c)" :src="candidateThumb(c)" :style="candidateMediaStyle(c)" :alt="c.title" data-testid="import-review-thumb" class="h-full w-full object-cover" />
-                    <video v-else-if="candidateVideoUrl(c)" :src="candidateVideoUrl(c)" :style="candidateMediaStyle(c)" muted playsinline preload="metadata" class="h-full w-full object-cover" />
-                    <div v-else class="grid h-full w-full place-items-center text-muted">
-                      <Film :size="20" :stroke-width="1.8" aria-hidden="true" />
+                  <div class="flex items-start gap-3">
+                    <!-- Thumb -->
+                    <div class="relative h-[96px] w-[74px] flex-none overflow-hidden rounded-lg border border-line bg-surface-2">
+                      <img v-if="candidateThumb(c)" :src="candidateThumb(c)" :style="candidateMediaStyle(c)" :alt="c.title" data-testid="import-review-thumb" class="h-full w-full object-cover" />
+                      <video v-else-if="candidateVideoUrl(c)" :src="candidateVideoUrl(c)" :style="candidateMediaStyle(c)" muted playsinline preload="metadata" class="h-full w-full object-cover" />
+                      <div v-else class="grid h-full w-full place-items-center text-muted">
+                        <Film v-if="c.analysis.is_video" :size="20" :stroke-width="1.8" aria-hidden="true" />
+                        <ImageIcon v-else :size="20" :stroke-width="1.8" aria-hidden="true" />
+                      </div>
                     </div>
-                  </div>
 
-                  <!-- Main fields -->
-                  <div class="min-w-0 flex-1 space-y-1.5">
-                    <div class="flex items-center gap-2">
-                      <input
-                        v-model="c.title"
-                        type="text"
-                        :disabled="!c.enabled"
-                        :class="c.enabled && !c.title.trim() ? 'border-danger' : 'border-line'"
-                        class="h-8 min-w-0 flex-1 rounded-md border bg-ground px-2 text-xs font-medium text-ink outline-none focus:border-accent-border disabled:opacity-60"
-                        :aria-label="t('webui.recipes.titleFieldLabel', {})"
-                        :data-testid="`import-title-input-${c.key}`"
-                      />
-                      <span v-if="c.duplicate" class="flex-none rounded bg-amber-500/15 px-1.5 py-0.5 lm-t-micro font-medium text-amber">{{ t('webui.recipes.duplicateChip', {}) }}</span>
-                      <div class="flex flex-none items-center gap-1.5" :title="t('webui.download.wizard.includeLabel', {})">
-                        <span class="lm-t-micro text-muted">{{ t('webui.download.wizard.includeLabel', {}) }}</span>
+                    <!-- Main fields -->
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <label :for="`import-title-${c.key}`" class="lm-t-micro text-ink-soft">{{ t('recipes.controls.import.recipeName', {}) }}</label>
                         <button
                           type="button"
                           role="switch"
                           :aria-checked="c.enabled ? 'true' : 'false'"
                           :aria-label="t('webui.download.wizard.includeLabel', {})"
+                          :title="t('webui.download.wizard.includeLabel', {})"
                           class="relative h-[17px] w-[30px] flex-none rounded-full border transition-colors"
                           :class="c.enabled ? 'border-accent bg-accent' : 'border-line-strong bg-surface-3'"
                           :data-testid="`import-include-switch-${c.key}`"
@@ -855,97 +923,100 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                           <span class="absolute left-[2px] top-1/2 size-[13px] -translate-y-1/2 rounded-full bg-white transition-transform" :class="c.enabled ? 'translate-x-[13px]' : ''" aria-hidden="true" />
                         </button>
                       </div>
-                    </div>
-                    <p
-                      v-if="(c.enabled && !c.title.trim())"
-                      class="m-0 lm-t-micro text-danger"
-                      role="alert"
-                      :data-testid="`import-title-error-${c.key}`"
-                    >{{ t('webui.recipes.importWizard.titleRequired', {}) }}</p>
-
-                    <div class="flex flex-wrap items-center gap-1.5 lm-t-micro text-muted">
-                      <span class="truncate">{{ c.baseModel || '—' }}</span>
-                      <span aria-hidden="true">·</span>
-                      <span
-                        class="font-mono"
-                        :class="c.analysis.loras?.some((l) => !isLoraInLibrary(l) && !l.isDeleted) ? 'text-amber' : ''"
-                      >{{ (c.analysis.loras || []).filter((l) => isLoraInLibrary(l) && !l.exclude).length }}/{{ (c.analysis.loras || []).filter((l) => !l.exclude).length }}</span>
-                      <a
-                        v-if="c.sourceType === 'url'"
-                        :href="c.source"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="ml-auto inline-flex items-center gap-1 text-accent hover:underline"
-                        :aria-label="t('webui.download.summary.openSource', {})"
-                        :title="t('webui.download.summary.openSource', {})"
-                      >
-                        <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
-                      </a>
-                    </div>
-
-                    <!-- Tag chips -->
-                    <div class="flex flex-wrap items-center gap-1">
-                      <span v-for="tag in c.tags" :key="tag" class="inline-flex items-center gap-1 rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-ink-soft">
-                        <span>{{ tag }}</span>
-                        <button type="button" class="text-muted hover:text-ink" :aria-label="t('webui.library.removeTagAria', { tag })" @click="c.tags = c.tags.filter((item) => item !== tag)">
-                          <X :size="12" :stroke-width="2" aria-hidden="true" />
-                        </button>
-                      </span>
                       <input
-                        v-model="reviewTagDrafts[c.key]"
+                        :id="`import-title-${c.key}`"
+                        v-model="c.title"
                         type="text"
-                        class="h-6 min-w-[64px] flex-1 rounded border border-transparent bg-transparent px-1 lm-t-micro text-ink outline-none focus:border-line"
-                        :placeholder="t('common.actions.add', {})"
-                        :aria-label="t('recipes.controls.import.addTagPlaceholder', {})"
-                        @keydown="onReviewTagKeydown($event, c)"
-                        @blur="addReviewTag(c)"
+                        :disabled="!c.enabled"
+                        :title="c.title"
+                        :placeholder="t('recipes.controls.import.recipeNamePlaceholder', {})"
+                        :class="reviewAttempted && c.enabled && !c.title.trim() ? 'border-danger' : 'border-line'"
+                        class="h-8 w-full min-w-0 rounded-md border bg-ground px-2 text-xs font-medium text-ink outline-none focus:border-accent-border"
+                        :data-testid="`import-title-input-${c.key}`"
                       />
+                      <p
+                        v-if="reviewAttempted && c.enabled && !c.title.trim()"
+                        class="m-0 lm-t-micro text-danger"
+                        role="alert"
+                        :data-testid="`import-title-error-${c.key}`"
+                      >{{ t('webui.recipes.importWizard.titleRequired', {}) }}</p>
+
+                      <div v-if="c.baseModel || candidateTotalLoras(c) > 0 || c.duplicate || c.tags.length" class="flex flex-wrap items-center gap-1.5 lm-t-micro text-muted">
+                        <span v-if="c.baseModel" class="truncate">{{ c.baseModel }}</span>
+                        <template v-if="candidateTotalLoras(c) > 0">
+                          <span v-if="c.baseModel" aria-hidden="true">·</span>
+                          <span :class="candidateInLibraryLoras(c) < candidateTotalLoras(c) ? 'text-amber' : ''">{{ t('recipes.controls.import.loraCountInfo', { existing: candidateInLibraryLoras(c), total: candidateTotalLoras(c) }) }}</span>
+                        </template>
+                        <button
+                          v-if="c.duplicate"
+                          type="button"
+                          class="lm-badge lm-badge-muted shrink-0 transition hover:border-line-strong hover:text-ink"
+                          :aria-expanded="openDuplicateKeys.has(c.key) ? 'true' : 'false'"
+                          :title="t('recipes.controls.import.duplicateRecipesDescription', {})"
+                          :data-testid="`import-duplicate-toggle-${c.key}`"
+                          @click="toggleDuplicateList(c.key)"
+                          >{{ t('webui.recipes.duplicateChip', {}) }}<span v-if="c.matchingRecipes.length" class="ml-1 font-mono">{{ c.matchingRecipes.length }}</span></button>
+                        <span v-for="tag in c.tags" :key="tag" class="inline-flex items-center rounded bg-surface-2 px-1.5 py-0.5 text-ink-soft">{{ tag }}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Recipe LoRAs status only; checkpoint/diffusion model stays in metadata like Classic -->
+                  <div
+                    v-if="hasResourcePanel(c)"
+                    class="space-y-1 self-start rounded-lg border border-line bg-surface-2/40 px-2.5 py-2"
+                    :data-testid="`import-resource-list-${c.key}`"
+                  >
+                    <div class="max-h-40 space-y-0.5 overflow-y-auto">
+                      <div
+                        v-for="(l, lIdx) in (c.analysis.loras || [])"
+                        :key="lIdx"
+                        class="flex items-center gap-2 rounded px-1.5 py-0.5"
+                        :class="l.isDeleted ? 'opacity-55' : ''"
+                        :data-testid="`import-lora-row-${c.key}-${lIdx}`"
+                      >
+                        <span class="min-w-0 flex-1 truncate lm-t-micro text-ink" :title="loraDisplayName(l)">{{ loraDisplayName(l) }}</span>
+                        <span class="w-9 shrink-0 text-right font-mono lm-t-micro tabular-nums text-muted">{{ formatStrength(loraStrength(l)) }}</span>
+                        <span v-if="l.isEarlyAccess && !resourceStatusIsLibrary(l) && !l.isDeleted" class="lm-badge lm-badge-ea shrink-0">{{ t('recipes.controls.import.earlyAccess', {}) }}</span>
+                        <span
+                          :class="resourceStatusBadgeClass(l)"
+                          :title="resourceStatusIsLibrary(l) ? resourceLocalPathTitle(l) : undefined"
+                          :data-testid="`import-lora-status-${c.key}-${lIdx}`"
+                        >{{ resourceStatusText(l) }}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- Matched checkpoint & LoRAs review with per-item exclude control -->
+                <!-- Expandable matching existing recipes (Classic duplicate details) -->
                 <div
-                  v-if="candidateCheckpoint(c) || (c.analysis.loras || []).length"
-                  class="space-y-1 self-stretch rounded-lg border border-line bg-surface-2/40 px-2.5 py-2"
-                  :data-testid="`import-resource-list-${c.key}`"
+                  v-if="c.duplicate && openDuplicateKeys.has(c.key)"
+                  class="mt-3 rounded-lg border border-line bg-surface-2/40 p-2"
+                  :data-testid="`import-duplicate-list-${c.key}`"
                 >
-                  <div
-                    v-if="candidateCheckpoint(c)"
-                    class="flex items-center gap-2 rounded-md bg-surface-2/60 px-2 py-1 text-xs"
-                    data-testid="import-resource-checkpoint"
-                  >
-                    <span class="min-w-0 flex-1 truncate text-ink">{{ checkpointDisplayName(candidateCheckpoint(c)) }}</span>
-                    <span class="lm-t-micro shrink-0" :class="resourceStatusClass(candidateCheckpoint(c)!)">{{ resourceStatusText(candidateCheckpoint(c)!) }}</span>
-                  </div>
-                  <div class="max-h-32 space-y-0.5 overflow-y-auto">
-                    <label
-                      v-for="(l, lIdx) in (c.analysis.loras || [])"
-                      :key="lIdx"
-                      class="flex items-center gap-2 rounded px-1.5 py-0.5 hover:bg-hover"
-                      :class="l.exclude || l.isDeleted ? 'opacity-55' : ''"
+                  <p class="m-0 px-1 pb-1.5 text-xs text-muted">{{ t('recipes.controls.import.duplicateRecipesDescription', {}) }}</p>
+                  <div class="flex flex-col gap-0.5">
+                    <a
+                      v-for="(m, mIdx) in c.matchingRecipes"
+                      :key="m.id || mIdx"
+                      :href="m.id ? runtime.url(`/recipes?model=${encodeURIComponent(m.id)}`) : '#'"
+                      class="flex items-center gap-2.5 rounded-md px-1.5 py-1 hover:bg-hover"
+                      :data-testid="`import-duplicate-item-${c.key}`"
+                      @click.prevent="openExistingRecipe(m.id)"
                     >
-                      <input
-                        type="checkbox"
-                        class="size-3 flex-none accent-accent"
-                        :checked="!l.exclude && !l.isDeleted"
-                        :disabled="Boolean(l.isDeleted) || !c.enabled"
-                        :title="t('webui.download.wizard.includeLabel', {})"
-                        :data-testid="`import-lora-include-${c.key}-${lIdx}`"
-                        @change="toggleLoraExcluded(l)"
-                      />
-                      <span class="min-w-0 flex-1 truncate lm-t-micro text-ink">{{ loraDisplayName(l) }}</span>
-                      <span v-if="l.base_model && c.baseModel && l.base_model !== c.baseModel" class="shrink-0 lm-t-micro text-amber">{{ l.base_model }}</span>
-                      <span class="shrink-0 lm-t-micro" :class="resourceStatusClass(l)">{{ resourceStatusText(l) }}</span>
-                    </label>
+                      <img v-if="m.file_url" :src="runtime.mediaUrl(m.file_url)" :alt="m.title || ''" class="size-9 flex-none rounded object-cover" />
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate text-xs font-medium text-ink">{{ m.title || t('webui.recipes.duplicateChip', {}) }}</div>
+                        <div v-if="duplicateMetaText(m)" class="text-xs text-muted">{{ duplicateMetaText(m) }}</div>
+                      </div>
+                    </a>
                   </div>
-                </div>
                 </div>
               </li>
             </ul>
 
             <!-- Download missing LoRAs switch -->
-            <div class="flex items-center justify-between gap-3 border-t border-line px-1 pt-3">
+            <div class="flex items-center justify-between gap-3 px-1 pt-1">
               <div class="flex items-center gap-2 text-xs font-medium text-ink">
                 <span>{{ t('webui.recipes.downloadMissingLoRAs', {}) }}</span>
                 <span class="font-mono text-xs text-muted">({{ uniqueMissingCount }})</span>
@@ -983,14 +1054,15 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                   v-for="row in missingRows"
                   :key="row.key"
                   class="flex items-center gap-3 px-3.5 py-2.5"
-                  :class="row.deleted ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:bg-hover/60'"
+                  :class="row.deleted || !row.downloadable ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:bg-hover/60'"
+                  :title="row.deleted ? t('webui.recipes.importWizard.deletedLoraTip', {}) : (!row.downloadable ? t('recipes.resources.hashInvalidTooltip', {}) : undefined)"
                   data-testid="import-missing-row"
                 >
                   <input
                     type="checkbox"
                     class="size-3.5 accent-accent"
-                    :disabled="row.deleted"
-                    :checked="!row.deleted && selectedMissingKeys.has(row.key)"
+                    :disabled="row.deleted || !row.downloadable"
+                    :checked="row.downloadable && selectedMissingKeys.has(row.key)"
                     @change="toggleMissingRow(row.key)"
                   />
                   <div class="min-w-0 flex-1">
@@ -998,6 +1070,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                       <span class="truncate lm-t-base text-ink">{{ row.name }}</span>
                       <span v-if="row.earlyAccess" class="rounded bg-amber-500/15 px-1.5 py-0.5 lm-t-micro font-medium text-amber">{{ t('recipes.controls.import.earlyAccess', {}) }}</span>
                       <span v-if="row.deleted" class="rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-muted" :title="t('webui.recipes.importWizard.deletedLoraTip', {})">{{ t('recipes.resources.deleted', {}) }}</span>
+                      <span v-if="!row.deleted && !row.downloadable" class="rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-muted" :title="t('recipes.resources.hashInvalidTooltip', {})">{{ t('recipes.resources.hashInvalid', {}) }}</span>
                     </div>
                     <p class="m-0 truncate text-xs text-muted">{{ row.recipeTitles.join(', ') }}</p>
                   </div>
@@ -1087,8 +1160,6 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
           <div class="min-w-0 flex-1 font-mono lm-t-micro text-muted">
             <span v-if="step === 'source' && analyzing">{{ t('webui.recipes.importWizard.analyzing', {}) }} {{ analyzedDone }}/{{ analyzeTotal }}</span>
             <span v-else-if="step === 'source' && skippedNoMetadataCount > 0" class="font-sans text-xs">{{ t('webui.recipes.importWizard.skippedNoMetadataCount', { count: skippedNoMetadataCount }) }}</span>
-            <span v-else-if="step === 'review'">{{ enabledCandidates.length === 1 ? t('webui.recipes.countOne', { count: 1 }) : t('webui.recipes.countMany', { count: enabledCandidates.length }) }}</span>
-            <span v-else-if="step === 'missing'">{{ (enabledCandidates.length === 1 ? t('webui.recipes.countOne', { count: 1 }) : t('webui.recipes.countMany', { count: enabledCandidates.length })) }} · {{ selectedLoraCount === 1 ? t('webui.recipes.loraUnitOne', { count: 1 }) : t('webui.recipes.loraUnitMany', { count: selectedLoraCount }) }}</span>
           </div>
 
           <div class="flex items-center gap-2">
@@ -1110,13 +1181,13 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
             <!-- Review footer -->
             <template v-else-if="step === 'review'">
-              <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 lm-t-label font-medium text-ink-soft hover:bg-hover hover:text-ink" data-testid="import-review-back" @click="step = 'source'">
+              <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 lm-t-label font-medium text-ink-soft hover:bg-hover hover:text-ink" data-testid="import-review-back" @click="reviewAttempted = false; step = 'source'">
                 {{ backLabel }}
               </button>
               <button
                 type="button"
                 class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
-                :disabled="!enabledCandidates.length || reviewHasEmptyTitle"
+                :disabled="!enabledCandidates.length"
                 data-testid="import-review-primary"
                 @click="onReviewPrimary"
               >
@@ -1132,7 +1203,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
               <button
                 type="button"
                 class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
-                :disabled="!enabledCandidates.length || reviewHasEmptyTitle || (selectedLoraCount > 0 && !loraRoot)"
+                :disabled="!enabledCandidates.length || (selectedLoraCount > 0 && !loraRoot)"
                 data-testid="import-missing-submit"
                 @click="submitImport(true)"
               >
