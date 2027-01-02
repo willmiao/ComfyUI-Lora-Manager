@@ -4687,6 +4687,7 @@
                 "weightFileOne": "1 archivo seleccionado",
                 "weightFilesMany": "{count} archivos seleccionados",
                 "weightFilesCount": "[TODO: Translate] {count} files",
+                "chooseFilesForVersion": "[TODO: Translate] Choose files for this version",
                 "selectedItemsCount": "{count} elementos"
             },
             "summary": {

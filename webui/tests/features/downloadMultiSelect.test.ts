@@ -68,11 +68,11 @@ describe('multi-version selection helpers', () => {
     expect(isVersionSelectableForBatch(onsite)).toBe(false)
   })
 
-  it('toggles version IDs in list order and keeps minimum 1 selected', () => {
+  it('toggles version IDs in list order and allows zero selected', () => {
     const versions = [ver(1, [f(1, 'a')]), ver(2, [f(2, 'a')]), ver(3, [f(3, 'a')])]
     expect(toggleVersionSelectionIds(versions, [1], versions[2]!)).toEqual([1, 3])
     expect(toggleVersionSelectionIds(versions, [3], versions[0]!)).toEqual([1, 3])
-    expect(toggleVersionSelectionIds(versions, [3], versions[2]!)).toEqual([3]) // min 1 preserved
+    expect(toggleVersionSelectionIds(versions, [3], versions[2]!)).toEqual([]) // zero allowed; Next blocks with hint
 
     const item = { versions, selectedVersionIds: [3, 1], selectedVersionId: 3 }
     expect(selectedVersionsForItem(item).map((v) => v.id)).toEqual([1, 3]) // version list order

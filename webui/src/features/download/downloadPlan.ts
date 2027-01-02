@@ -3,9 +3,9 @@ import {
   buildCivitaiDownloadBody,
   buildExternalDownloadBody,
   defaultPrimaryRemainingFile,
+  downloadedFileIdsForVersion,
   filterWeightFiles,
   isDownloadAllowedVersion,
-  isFileAlreadyInLibrary,
   remainingWeightFiles,
   resolveLinkedFile,
   selectedExternalFilenamesFor,
@@ -57,7 +57,8 @@ export function filesForVersionPlan(
   const explicitIds = item.filesByVersion?.[String(version.id)] ?? item.selectedFileIds
   if (Array.isArray(explicitIds)) {
     const set = new Set(explicitIds.map(String))
-    return weights.filter((f) => set.has(String(f.id)) && !isFileAlreadyInLibrary(version, f))
+    const downloadedIds = downloadedFileIdsForVersion(version)
+    return weights.filter((f) => set.has(String(f.id)) && !downloadedIds.has(String(f.id)))
   }
 
   if (item.parsedFileId) {
@@ -69,6 +70,51 @@ export function filesForVersionPlan(
   }
   const primary = defaultPrimaryRemainingFile(version)
   return primary ? [primary] : []
+}
+
+/**
+ * Lightweight job count for ONE enabled ReviewItem without constructing job bodies, labels or URLs.
+ * Used by Review reactivity (Next disabled state, footer summary) to avoid running buildReviewDownloadJobs repeatedly.
+ */
+export function countReviewItemJobs(item: PlanReviewItem): number {
+  if (!item.enabled) return 0
+  if (item.parsed.family === 'external') return selectedExternalFilenamesFor(item).length
+
+  const versions = selectedVersionsForItem(item)
+  let count = 0
+  for (const version of versions) {
+    if (!isDownloadAllowedVersion(version)) continue
+    if (version.existsLocally && Array.isArray(version.downloadedFiles) && remainingWeightFiles(version).length === 0) continue
+    const weightCount = filterWeightFiles(version).length
+    if (weightCount > 0) {
+      count += versionFilesForPlan(version, versions.length, item).length
+    } else {
+      count += 1
+    }
+  }
+  return count
+}
+
+/** True when an active multi/single version selection explicitly unchecked every weight file of a version. */
+export function hasEmptySelectedVersionFiles(
+  item: Pick<PlanReviewItem, 'versions' | 'selectedVersionIds' | 'selectedVersionId' | 'filesByVersion'>,
+): boolean {
+  return selectedVersionsForItem(item).some((version) => {
+    const weightCount = filterWeightFiles(version).length
+    if (!weightCount) return false
+    const explicit = item.filesByVersion?.[String(version.id)]
+    if (!Array.isArray(explicit) || explicit.length > 0) return false
+    return remainingWeightFiles(version).length > 0
+  })
+}
+
+function versionFilesForPlan(version: WizardVersion, versionCount: number, item: PlanReviewItem): VersionFile[] {
+  return filesForVersionPlan(version, {
+    selectedFile: versionCount === 1 ? item.selectedFile : null,
+    selectedFileIds: versionCount === 1 ? item.selectedFileIds : undefined,
+    filesByVersion: item.filesByVersion,
+    parsedFileId: item.parsed.fileId && versionCount === 1 ? item.parsed.fileId : null,
+  })
 }
 
 /**
@@ -113,12 +159,7 @@ export function buildReviewDownloadJobs(
         continue
       }
       const weightCount = filterWeightFiles(version).length
-      const files = filesForVersionPlan(version, {
-        selectedFile: versions.length === 1 ? item.selectedFile : null,
-        selectedFileIds: versions.length === 1 ? item.selectedFileIds : undefined,
-        filesByVersion: item.filesByVersion,
-        parsedFileId: item.parsed.fileId && versions.length === 1 ? item.parsed.fileId : null,
-      })
+      const files = versionFilesForPlan(version, versions.length, item)
       if (weightCount > 0 && !files.length) {
         // User unchecked every file for this version — never silently download default.
         continue

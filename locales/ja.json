@@ -4687,6 +4687,7 @@
                 "weightFileOne": "1 件のファイルを選択中",
                 "weightFilesMany": "{count} 件のファイルを選択中",
                 "weightFilesCount": "[TODO: Translate] {count} files",
+                "chooseFilesForVersion": "[TODO: Translate] Choose files for this version",
                 "selectedItemsCount": "{count} 件の項目"
             },
             "summary": {

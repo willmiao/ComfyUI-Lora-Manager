@@ -129,58 +129,6 @@ afterEach(() => {
 })
 
 describe('b1 DownloadWizard P1 fixes', () => {
-  it('keeps Files step and cards visible with hint + disabled Next when last checked file is unchecked, and recovers', async () => {
-    const multiFile = {
-      ...baseVersion,
-      id: 200,
-      files: [
-        { id: 21, name: 'first.safetensors', type: 'Model', sizeKB: 1000, primary: true },
-        { id: 22, name: 'second.safetensors', type: 'Model', sizeKB: 2000 },
-      ],
-    }
-    vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue([multiFile] as never)
-
-    await mountOpenWizard('https://civitai.com/models/42?modelVersionId=200')
-    clickId('dl-next') // URLs -> Review
-    await settle()
-    clickId('dl-next') // Review -> Files
-    await settle()
-
-    expect(qAll('dl-file-card')).toHaveLength(2)
-    expect(maybe('dl-files-empty-hint')).toBeNull()
-
-    bySelector<HTMLButtonElement>('[data-file-id="21"]').click()
-    await nextTick()
-
-    // Cards and step remain visible; Next disabled with inline hint.
-    expect(qAll('dl-file-card')).toHaveLength(2)
-    expect(maybe('dl-step-files')).not.toBeNull()
-    expect(q('dl-files-empty-hint').textContent).toContain('Select at least one file')
-    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(true)
-    expect(qAll('dl-target-path-item')).toHaveLength(0)
-
-    // Back then Next recovers into Files step (not stuck on Review).
-    clickId('dl-back')
-    await settle()
-    expect(maybe('dl-review-item')).not.toBeNull()
-    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(false)
-    clickId('dl-next')
-    await settle()
-    expect(qAll('dl-file-card')).toHaveLength(2)
-    expect(q('dl-files-empty-hint')).toBeTruthy()
-
-    // Clicking the already-selected version card on Review also reseeds default selection when empty.
-    clickId('dl-back')
-    await settle()
-    bySelector<HTMLButtonElement>('[data-version-id="200"]').click()
-    await nextTick()
-    clickId('dl-next')
-    await settle()
-    expect(bySelector<HTMLButtonElement>('[data-file-id="21"]').getAttribute('aria-pressed')).toBe('true')
-    expect(maybe('dl-files-empty-hint')).toBeNull()
-    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(false)
-  })
-
   it('blocks On-site card selection and refuses checkbox toggle for On-site versions', async () => {
     const onsite = { ...baseVersion, id: 202, usageControl: 'DownloadOnSiteOnly' }
     vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue([onsite, baseVersion] as never)
@@ -191,7 +139,7 @@ describe('b1 DownloadWizard P1 fixes', () => {
 
     const card202 = bySelector<HTMLButtonElement>('[data-version-id="202"]')
     const cb202 = document.querySelector<HTMLInputElement>('[data-testid="dl-version-checkbox"][data-checkbox-version-id="202"]')!
-    expect(card202.disabled).toBe(true)
+    expect(card202.getAttribute('data-disabled')).toBe('true')
     expect(cb202.disabled).toBe(true)
 
     // Force dispatch change on disabled checkbox to verify handler also guards.
@@ -200,8 +148,9 @@ describe('b1 DownloadWizard P1 fixes', () => {
     await nextTick()
     expect(card202.getAttribute('aria-pressed')).toBe('false')
 
-    bySelector<HTMLButtonElement>('[data-version-id="101"]').click()
+    card202.click()
     await nextTick()
+    expect(card202.getAttribute('aria-pressed')).toBe('false')
     expect(bySelector('[data-version-id="101"]').getAttribute('aria-pressed')).toBe('true')
   })
 
@@ -214,7 +163,7 @@ describe('b1 DownloadWizard P1 fixes', () => {
     await settle()
 
     const card203 = bySelector<HTMLButtonElement>('[data-version-id="203"]')
-    expect(card203.disabled).toBe(true)
+    expect(card203.getAttribute('data-disabled')).toBe('true')
     expect(qAll('dl-version-onsite-reason').some((el) => el.textContent?.includes('Generation on Civitai only'))).toBe(true)
     expect(maybe('dl-badge-onsite')).not.toBeNull()
     expect(bySelector('[data-version-id="101"]').getAttribute('aria-pressed')).toBe('true')
@@ -247,53 +196,6 @@ describe('b1 DownloadWizard P1 fixes', () => {
     expect(jobs[0]!.body.model_version_id).toBe(101)
   })
 
-  it('supports multi-select external files, fans out one job per file, and blocks empty selection', async () => {
-    vi.mocked(fetchModelSourceFiles).mockResolvedValue([
-      { filename: 'a.safetensors', size: 100 },
-      { filename: 'b.safetensors', size: 200 },
-      { filename: 'sub/c.safetensors', size: 300 },
-    ])
-
-    await mountOpenWizard('https://huggingface.co/owner/repo')
-    clickId('dl-next')
-    await settle()
-    clickId('dl-next') // Review -> Files
-    await settle()
-
-    expect(bySelector('[data-file="a.safetensors"]').getAttribute('aria-pressed')).toBe('true')
-    bySelector<HTMLButtonElement>('[data-file="sub/c.safetensors"]').click()
-    await nextTick()
-    bySelector<HTMLButtonElement>('[data-file="b.safetensors"]').click()
-    await nextTick()
-    expect(q('dl-files-selected-count').textContent).toContain('3')
-
-    // Uncheck all -> external step stays with hint and disabled Next.
-    bySelector<HTMLButtonElement>('[data-file="a.safetensors"]').click()
-    bySelector<HTMLButtonElement>('[data-file="b.safetensors"]').click()
-    bySelector<HTMLButtonElement>('[data-file="sub/c.safetensors"]').click()
-    await nextTick()
-    expect(qAll('dl-file-card')).toHaveLength(3)
-    expect(q('dl-files-empty-hint').textContent).toContain('Select at least one file')
-    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(true)
-
-    // Re-check c and b in reverse order -> deterministic repo order [b, c].
-    bySelector<HTMLButtonElement>('[data-file="sub/c.safetensors"]').click()
-    bySelector<HTMLButtonElement>('[data-file="b.safetensors"]').click()
-    await nextTick()
-    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(false)
-    clickId('dl-next') // Files -> Destination
-    await settle()
-    clickId('dl-start-downloads')
-    await nextTick()
-
-    const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
-    expect(jobs).toHaveLength(2)
-    expect(jobs.map((j) => j.body)).toEqual([
-      expect.objectContaining({ platform: 'huggingface', repo: 'owner/repo', filename: 'b.safetensors' }),
-      expect.objectContaining({ platform: 'huggingface', repo: 'owner/repo', filename: 'sub/c.safetensors' }),
-    ])
-  })
-
   it('supports OpenModelDB URLs and bare HF owner/repo shorthand end-to-end through source downloads', async () => {
     vi.mocked(fetchModelSourceFiles).mockResolvedValue([
       { filename: '4x-UltraSharp.pth', size: 100 },
@@ -304,9 +206,7 @@ describe('b1 DownloadWizard P1 fixes', () => {
     clickId('dl-next')
     await settle()
     expect(fetchModelSourceFiles).toHaveBeenCalledWith('openmodeldb', '4x-UltraSharp', '')
-    clickId('dl-next') // -> Files
-    await settle()
-    bySelector<HTMLButtonElement>('[data-file="4x-UltraSharp.safetensors"]').click()
+    bySelector<HTMLElement>('[data-file="4x-UltraSharp.safetensors"]').click()
     await nextTick()
     clickId('dl-next') // -> Destination
     await settle()

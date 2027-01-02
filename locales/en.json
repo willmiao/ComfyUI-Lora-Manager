@@ -4687,6 +4687,7 @@
         "weightFileOne": "1 file selected",
         "weightFilesMany": "{count} files selected",
         "weightFilesCount": "{count} files",
+        "chooseFilesForVersion": "Choose files for this version",
         "selectedItemsCount": "{count} items"
       },
       "summary": {

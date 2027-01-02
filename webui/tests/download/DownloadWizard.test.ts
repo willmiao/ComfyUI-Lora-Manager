@@ -166,7 +166,7 @@ describe('DownloadWizard', () => {
 
   it('loads versions on Review, renders badges and does not auto-select an On-site only modelVersionId', async () => {
     const versions = [
-      singleFileVersion,
+      { ...singleFileVersion, downloadedFiles: [] },
       {
         ...singleFileVersion,
         id: 202,
@@ -188,7 +188,8 @@ describe('DownloadWizard', () => {
     expect(qAll('dl-version-card')).toHaveLength(2)
     // On-site only target version is not auto-selected and its card is disabled.
     expect(bySelector('[data-version-id="202"]').getAttribute('aria-pressed')).toBe('false')
-    expect((bySelector<HTMLButtonElement>('[data-version-id="202"]')).disabled).toBe(true)
+    expect(bySelector('[data-version-id="202"]').getAttribute('data-disabled')).toBe('true')
+    expect(bySelector<HTMLInputElement>('[data-testid="dl-version-checkbox"][data-checkbox-version-id="202"]').disabled).toBe(true)
     expect(bySelector('[data-version-id="101"]').getAttribute('aria-pressed')).toBe('false')
     expect(q<HTMLButtonElement>('dl-next').disabled).toBe(true)
 
@@ -221,10 +222,11 @@ describe('DownloadWizard', () => {
     expect(next.disabled).toBe(false)
   })
 
-  it('routes multi-file versions through File step and uses the chosen file in payload', async () => {
+  it('expands multi-file variants inline on Review and uses the chosen files in payload', async () => {
     const multiFileVersion = {
       ...singleFileVersion,
       id: 200,
+      existsLocally: false,
       files: [
         { id: 21, name: 'first.safetensors', type: 'Model', sizeKB: 1000, primary: true },
         { id: 22, name: 'second.safetensors', type: 'Model', sizeKB: 2000, primary: false },
@@ -234,29 +236,29 @@ describe('DownloadWizard', () => {
     vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue([multiFileVersion] as never)
 
     await mountOpenWizard('https://civitai.com/models/42?modelVersionId=200')
-    clickTestId('dl-next')
+    clickTestId('dl-next') // URLs -> Review
     await settle()
 
-    clickTestId('dl-next') // Review -> File
-    await settle()
+    expect(maybe('dl-step-files')).toBeNull()
+    expect(maybe('dl-version-files-panel')).toBeNull()
 
-    const cards = qAll('dl-file-card')
-    expect(cards).toHaveLength(2) // non-weight Training Data filtered out
-    expect(bySelector('[data-file-id="21"]').getAttribute('aria-pressed')).toBe('true')
+    document.querySelector<HTMLButtonElement>('[data-testid="dl-version-files-toggle"]')!.click()
+    await nextTick()
+
+    expect(bySelector('[data-testid="dl-version-card"][data-version-id="200"]').getAttribute('aria-pressed')).toBe('true')
+    expect(qAll('dl-file-card')).toHaveLength(2)
+    expect(bySelector('[data-file-id="21"]').getAttribute('data-selected')).toBe('true')
     expect(maybe('dl-root-select')).toBeNull()
 
-    // Multi-select: clicking 22 ADDS it to the preselected primary file 21.
-    ;(bySelector('[data-file-id="22"]') as HTMLButtonElement).click()
+    bySelector('[data-file-id="22"]').click()
     await nextTick()
-    expect(bySelector('[data-file-id="21"]').getAttribute('aria-pressed')).toBe('true')
-    expect(bySelector('[data-file-id="22"]').getAttribute('aria-pressed')).toBe('true')
+    expect(bySelector('[data-file-id="21"]').getAttribute('data-selected')).toBe('true')
+    expect(bySelector('[data-file-id="22"]').getAttribute('data-selected')).toBe('true')
     expect(qAll('dl-file-group')[0]?.textContent).toContain('Model')
 
-    clickTestId('dl-next') // File -> Destination
+    clickTestId('dl-next') // Review -> directly to Destination
     await settle()
     expect(maybe('dl-root-select')).not.toBeNull()
-
-    // No Summary step: Destination shows directory-only preview (no filename); jobs still fan out per file.
     expect(maybe('dl-next')).toBeNull()
     expect(maybe('dl-confirm-list')).toBeNull()
     expect(maybe('dl-step-summary')).toBeNull()
@@ -409,7 +411,7 @@ describe('DownloadWizard', () => {
     expect(jobs[0]!.body).toMatchObject({ model_id: 55, model_version_id: 777 })
   })
 
-  it('supports external repository URLs, file step and source endpoint payload', async () => {
+  it('supports external repository URLs, inline file multi-select on Review and source endpoint payload', async () => {
     vi.mocked(fetchModelSourceFiles).mockResolvedValue([
       { filename: 'model-a.safetensors', size: 1024 * 1024 },
       { filename: 'model-b.safetensors', size: 2048 * 1024 },
@@ -420,16 +422,17 @@ describe('DownloadWizard', () => {
     await settle()
 
     expect(fetchModelSourceFiles).toHaveBeenCalledWith('huggingface', 'owner/repo', '')
-    clickTestId('dl-next') // Review -> File
-    await settle()
-
+    expect(maybe('dl-step-files')).toBeNull()
     expect(qAll('dl-file-card')).toHaveLength(2)
-    ;(bySelector('[data-file="model-b.safetensors"]') as HTMLButtonElement).click()
+    bySelector('[data-file="model-b.safetensors"]').click()
     await nextTick()
 
-    // Multi-select: model-a stays preselected and model-b is added -> 2 sequential jobs.
-    clickTestId('dl-next') // File -> Destination
+    expect(bySelector('[data-file="model-a.safetensors"]').getAttribute('data-selected')).toBe('true')
+    expect(bySelector('[data-file="model-b.safetensors"]').getAttribute('data-selected')).toBe('true')
+
+    clickTestId('dl-next') // Review -> Destination directly
     await settle()
+    expect(maybe('dl-root-select')).not.toBeNull()
     clickTestId('dl-start-downloads')
     await settle()
 

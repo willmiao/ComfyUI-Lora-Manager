@@ -132,57 +132,6 @@ describe('S8 pure URL & payload rules', () => {
 })
 
 describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () => {
-  it('File step enforces routing lock and In library disable, fanning out selected variants into multiple jobs', async () => {
-    const v = {
-      id: 200, name: 'v1.8 Multi', baseModel: 'Flux.1 D', existsLocally: true, model: { name: 'Flux Studio' },
-      downloadedFiles: [{ fileId: 21 }],
-      files: [
-        baseModelFile, // id 21 already local -> disabled
-        { id: 22, name: 'pruned.safetensors', type: 'Model', sizeKB: 80 * 1024, metadata: { format: 'SafeTensor', fp: 'fp16' } },
-        { id: 23, name: 'bf16.safetensors', type: 'Model', sizeKB: 120 * 1024, metadata: { format: 'SafeTensor', fp: 'bf16' } },
-        { id: 24, name: 'diffusion-q8.gguf', type: 'Diffusion Model', sizeKB: 400 * 1024, metadata: { format: 'GGUF', fp: 'q8_0' } },
-        { id: 25, name: 'vae.safetensors', type: 'VAE' },
-      ],
-    }
-    vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue([v] as never)
-
-    await mountWizard()
-    await openAndStart('https://civitai.com/models/42?modelVersionId=200', 'files')
-    await settle(); await settle()
-
-    // Lands directly on File step for openForVersion target files
-    expect(qa('dl-file-card')).toHaveLength(4) // VAE omitted (4 weight files)
-    expect(qa('dl-file-in-library')).toHaveLength(1)
-    const card21 = document.body.querySelector<HTMLButtonElement>('[data-file-id="21"]')!
-    const card22 = document.body.querySelector<HTMLButtonElement>('[data-file-id="22"]')!
-    const card24 = document.body.querySelector<HTMLButtonElement>('[data-file-id="24"]')!
-    expect(card21.disabled).toBe(true) // in-library disabled
-    // Default selected remaining primary: file 22 is first remaining (id 21 already local)
-    expect(card22.getAttribute('aria-pressed')).toBe('true')
-    // Diffusion file 24 locked because Model group (file 22) active
-    expect(card24.disabled).toBe(true)
-    expect(card24.getAttribute('aria-pressed')).toBe('false')
-
-    // Select all remaining in active group -> picks files 22 & 23
-    clickId('dl-select-all-group')
-    await nextTick()
-    expect(card22.getAttribute('aria-pressed')).toBe('true')
-    expect(document.body.querySelector('[data-file-id="23"]')!.getAttribute('aria-pressed')).toBe('true')
-
-    clickId('dl-next') // File -> Destination
-    await settle()
-    expect(qa('dl-confirm-item')).toHaveLength(0)
-    expect(qa('dl-target-path-item')).toHaveLength(1)
-    expect(q('dl-target-preview').textContent).toContain('/models/loras/')
-    expect(q('dl-target-preview').textContent).not.toContain('.safetensors')
-
-    clickId('dl-start-downloads')
-    await nextTick()
-    const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
-    expect(jobs.map((j) => (j.body.file_params as { id: number }).id)).toEqual([22, 23])
-    expect(jobs[0]!.sourceUrl).toContain('modelVersionId=200')
-  })
-
   it('multi-version select in Review skips File step and runs one batch across versions with shared destination', async () => {
     const versions = [
       { id: 301, name: 'v3.0', baseModel: 'Flux.1 D', existsLocally: false, model: { name: 'Shared Studio' }, files: [{ id: 31, name: 'a.safetensors', type: 'Model', primary: true }] },
@@ -262,9 +211,10 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
     nextBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
     nextBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))
     await nextTick()
-    // First normal click advanced Review -> Files; detail=2 double click did NOT advance Files -> Destination
-    expect(qa('dl-file-card')).toHaveLength(2)
-    expect(document.querySelector('[data-testid="dl-root-select"]')).toBeNull()
+    // First click advances Review -> Destination; detail=2 on stale Next must not start downloads.
+    expect(document.querySelector('[data-testid="dl-root-select"]')).not.toBeNull()
+    expect(runBatchDownloadJobs).not.toHaveBeenCalled()
+    expect(downloadWizardState.open).toBe(true)
   })
 
   it('disables Next with Already in library label when selected version is fully local', async () => {

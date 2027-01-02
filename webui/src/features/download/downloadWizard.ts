@@ -330,8 +330,19 @@ export interface WizardVersion {
 }
 
 export function filterWeightFiles(version: WizardVersion): VersionFile[] {
-  return (version.files || []).filter((f) => isModelWeightFile(f.type))
+  const files = version.files
+  if (!Array.isArray(files)) return EMPTY_WEIGHT_FILES
+  const cached = weightFilesCache.get(files)
+  if (cached) return cached
+  const weights = files.filter((f) => isModelWeightFile(f.type))
+  weightFilesCache.set(files, weights)
+  return weights
 }
+
+const EMPTY_WEIGHT_FILES: VersionFile[] = []
+const EMPTY_DOWNLOADED_IDS = new Set<string>()
+const weightFilesCache = new WeakMap<object, VersionFile[]>()
+const downloadedIdsCache = new WeakMap<object, Set<string>>()
 
 export function fileRoutingGroup(file: VersionFile): 'model' | 'diffusion' {
   const type = String(file.type || '')
@@ -417,7 +428,10 @@ export function defaultFileForVersion(version: WizardVersion): VersionFile | nul
 
 export function downloadedFileIdsForVersion(version: WizardVersion): Set<string> {
   const raw = version.downloadedFiles
-  const list = Array.isArray(raw) ? (raw as Array<{ fileId?: string | number } | string | number>) : []
+  if (!Array.isArray(raw)) return EMPTY_DOWNLOADED_IDS
+  const cached = downloadedIdsCache.get(raw)
+  if (cached) return cached
+  const list = raw as Array<{ fileId?: string | number } | string | number>
   const out = new Set<string>()
   for (const entry of list) {
     if (entry !== null && typeof entry === 'object') {
@@ -426,6 +440,7 @@ export function downloadedFileIdsForVersion(version: WizardVersion): Set<string>
       out.add(String(entry))
     }
   }
+  downloadedIdsCache.set(raw, out)
   return out
 }
 
@@ -536,7 +551,7 @@ export function selectedExternalFilenamesFor(item: {
   return item.selectedExternalFilename ? [item.selectedExternalFilename] : []
 }
 
-/** Toggle a version checkbox in multi-version mode; keeps at least 1 selected per enabled item. */
+/** Toggle a version checkbox in multi-version mode; 0 selected is allowed (Next is blocked with a hint). */
 export function toggleVersionSelectionIds(
   versions: WizardVersion[],
   currentIds: number[],
@@ -545,7 +560,6 @@ export function toggleVersionSelectionIds(
   if (!isVersionSelectableForBatch(version)) return currentIds
   const exists = currentIds.some((id) => Number(id) === Number(version.id))
   if (exists) {
-    if (currentIds.length <= 1) return currentIds
     return currentIds.filter((id) => Number(id) !== Number(version.id))
   }
   const next = new Set([...currentIds.map(Number), Number(version.id)])
