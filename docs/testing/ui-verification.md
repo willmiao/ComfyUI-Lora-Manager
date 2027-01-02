@@ -61,3 +61,31 @@ CHROME_PATH=/path/to/chrome node scripts/e2e/verify_update_dialog.mjs \
 ```
 
 Use `--theme dark` for the dark palette, `--headed` to watch it run, or `npm run test:e2e:update-dialog -- --url http://127.0.0.1:<port>`. It requires `playwright-core` from the repo root and a Chrome/Chromium binary (or installed Chrome).
+
+### Download wizard sandbox check
+
+```bash
+# Self-contained: creates a temporary sandbox settings/model dir, starts standalone.py, runs browser checks, and cleans up on exit.
+npm run test:e2e:download-wizard -- --start-sandbox
+node scripts/e2e/verify_download_wizard.mjs --start-sandbox --theme dark --screenshots <out-dir>
+# Against an already running sandbox server:
+npm run test:e2e:download-wizard -- --url http://127.0.0.1:<port>
+```
+
+Options (`scripts/e2e/verify_download_wizard.mjs`) are `--start-sandbox`, `--url`, `--python`, `--locale`, `--theme light|dark|both` (default: `both`), `--screenshots`, and `--headed` (or `CHROME_PATH`; falls back from Chrome channel to Edge). All CivitAI/HF/routing and download-execution POST endpoints (`/api/lm/download/civitai/versions/:id`, `/api/lm/model-source-files`, `/api/lm/download/routing`, `/api/lm/download-model`, `/api/lm/download-model-source`) are intercepted via Playwright `page.route`, so no real downloads happen.
+
+Windows notes for hand-rolled runs:
+
+- `scripts/e2e/start_server.py` uses POSIX-only assumptions (`/tmp` pidfiles, `lsof` / `netstat -tlnp` port lookup). For Windows one-off sandboxes, spawn the conda env's direct `python.exe` (not `conda.bat run`, which wraps the real server in a shell process) with `--settings-path <sandbox>/settings`, and pass an explicit PID to cleanup after verifying its command line.
+- Write sandbox `settings.json` as UTF-8 **without BOM** (PowerShell 5.1 `Set-Content -Encoding UTF8` writes a BOM; Node `fs.writeFileSync` and Python `open(..., "w", encoding="utf-8")` do not).
+
+### Fast iteration vs full runs for `webui/`
+
+jsdom environment setup dominates full `npm test` (~40s). Iterate on affected component test files directly (~2–3s) and run full `npm test` before finishing/pushing:
+
+```bash
+cd webui
+npx vitest run tests/download tests/features/downloadPlan.test.ts
+# or only tests importing a changed module:
+npx vitest related src/features/download/... --run
+```
