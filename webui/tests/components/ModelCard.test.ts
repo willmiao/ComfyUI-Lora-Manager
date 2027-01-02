@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ModelCard from '@/features/library/components/ModelCard.vue'
+import { captureVideoPoster, resetVideoPosterCacheForTests } from '@/lib/videoPosterCache'
 import { setI18nMessagesForTests } from '@/i18n'
 import type { LoraModel } from '@/api/types'
 import { makeModel, makeSettings, resetI18n } from './fixtures'
@@ -31,11 +32,19 @@ function spyOnMountParent(wrapper: VueWrapper) {
 
 beforeEach(() => {
   resetI18n()
+  resetVideoPosterCacheForTests()
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(() => 'blob:cached-video-poster'),
+  })
 })
 
 afterEach(() => {
   resetI18n()
+  resetVideoPosterCacheForTests()
   vi.restoreAllMocks()
+  Reflect.deleteProperty(URL, 'createObjectURL')
 })
 
 describe('ModelCard — overlay title and fixed meta', () => {
@@ -680,6 +689,64 @@ describe('ModelCard — preview media, fallback and video', () => {
     const fallback = wrapper.get('[data-testid="card-image"]')
     expect(fallback.element.tagName).not.toBe('IMG')
     expect(fallback.attributes('data-fallback')).toBe('true')
+  })
+
+  function mockDecodableVideo(video: HTMLVideoElement, canvasDraw = vi.fn()) {
+    Object.defineProperty(video, 'videoWidth', { value: 480, configurable: true })
+    Object.defineProperty(video, 'videoHeight', { value: 600, configurable: true })
+    Object.defineProperty(video, 'readyState', { value: 4, configurable: true })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: canvasDraw,
+    } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback, type) => {
+      callback(new Blob(['poster'], { type: type || 'image/webp' }))
+    })
+    return canvasDraw
+  }
+
+  it('sets a native poster after first frame capture on loadeddata', async () => {
+    const { wrapper } = mountCard({ preview_url: '/loras_static/videos/demo.mp4' })
+    const videoWrapper = wrapper.get('[data-testid="card-video"]')
+    expect(videoWrapper.attributes('poster')).toBeUndefined()
+
+    const drawImage = mockDecodableVideo(videoWrapper.element as HTMLVideoElement)
+    await videoWrapper.trigger('loadeddata')
+    await flushPromises()
+
+    expect(drawImage).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="card-video"]').attributes('poster')).toBe('blob:cached-video-poster')
+  })
+
+  it('attaches a cached poster synchronously on first render', async () => {
+    const preview = '/loras_static/videos/cached.mp4'
+    const preVideo = document.createElement('video')
+    Object.defineProperty(preVideo, 'videoWidth', { value: 480, configurable: true })
+    Object.defineProperty(preVideo, 'videoHeight', { value: 600, configurable: true })
+    Object.defineProperty(preVideo, 'readyState', { value: 4, configurable: true })
+    mockDecodableVideo(preVideo)
+    expect(await captureVideoPoster(preview, preVideo)).toBe('blob:cached-video-poster')
+
+    const { wrapper } = mountCard({ preview_url: preview })
+    expect(wrapper.get('[data-testid="card-video"]').attributes('poster')).toBe('blob:cached-video-poster')
+  })
+
+  it('scopes posters to the current preview URL when card props change', async () => {
+    const previewA = '/loras_static/videos/a.mp4'
+    const preVideo = document.createElement('video')
+    Object.defineProperty(preVideo, 'videoWidth', { value: 480, configurable: true })
+    Object.defineProperty(preVideo, 'videoHeight', { value: 600, configurable: true })
+    Object.defineProperty(preVideo, 'readyState', { value: 4, configurable: true })
+    mockDecodableVideo(preVideo)
+    await captureVideoPoster(previewA, preVideo)
+
+    const { wrapper } = mountCard({ preview_url: previewA })
+    expect(wrapper.get('[data-testid="card-video"]').attributes('poster')).toBe('blob:cached-video-poster')
+
+    await wrapper.setProps({ model: makeModel({ preview_url: '/loras_static/videos/b.mp4' }) })
+    expect(wrapper.get('[data-testid="card-video"]').attributes('poster')).toBeUndefined()
+
+    await wrapper.setProps({ model: makeModel({ preview_url: previewA }) })
+    expect(wrapper.get('[data-testid="card-video"]').attributes('poster')).toBe('blob:cached-video-poster')
   })
 })
 

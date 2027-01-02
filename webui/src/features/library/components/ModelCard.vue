@@ -12,6 +12,11 @@ import {
   isVideoPreviewUrl,
   videoFirstFrameUrl,
 } from '@/lib/media'
+import {
+  captureVideoPoster,
+  getVideoPoster,
+  peekVideoPoster,
+} from '@/lib/videoPosterCache'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
@@ -235,6 +240,7 @@ const previewFailed = ref(false)
 const nsfwRevealed = ref(false)
 
 const previewSrc = computed(() => runtime.mediaUrl(props.model.preview_url) || '')
+const posterSrc = ref('')
 const isVideoSource = computed(() => Boolean(previewSrc.value) && isVideoPreviewUrl(previewSrc.value))
 const showVideo = computed(() => isVideoSource.value && !previewFailed.value)
 const usingFallback = computed(() => previewFailed.value || !previewSrc.value)
@@ -269,6 +275,33 @@ const nsfwLabel = computed(() => {
   }
 })
 
+let posterRequestToken = 0
+
+function loadPosterForCurrentPreview(): void {
+  const source = previewSrc.value
+  const token = ++posterRequestToken
+  posterSrc.value = isVideoSource.value ? peekVideoPoster(source) : ''
+  if (!posterSrc.value && isVideoSource.value && source) {
+    void getVideoPoster(source).then((url) => {
+      if (url && token === posterRequestToken && previewSrc.value === source) {
+        posterSrc.value = url
+      }
+    })
+  }
+}
+
+function onVideoLoadedData(): void {
+  if (posterSrc.value) return
+  const source = previewSrc.value
+  const el = videoEl.value
+  if (!source || !el) return
+  void captureVideoPoster(source, el).then((url) => {
+    if (url && previewSrc.value === source) posterSrc.value = url
+  })
+}
+
+loadPosterForCurrentPreview()
+
 // A different file/preview must not inherit the previous card's reveal or
 // fallback state (the card may be recycled by a virtualized grid).
 watch(
@@ -276,6 +309,7 @@ watch(
   () => {
     previewFailed.value = false
     nsfwRevealed.value = false
+    loadPosterForCurrentPreview()
   },
 )
 watch(nsfwBlurred, () => {
@@ -387,7 +421,7 @@ function onCardDragStart(event: DragEvent): void {
   beginCardDragSession(paths, fromBulk, scopedBulk ? { allMatching: true, count: dragCount } : undefined)
   applyCardDragImage(dt, {
     name: title.value,
-    thumbUrl: blurActive.value ? '' : imageSrc.value,
+    thumbUrl: blurActive.value ? '' : posterSrc.value || imageSrc.value,
     count: dragCount,
   })
 }
@@ -932,6 +966,7 @@ onBeforeUnmount(() => {
         class="lm-card-media"
         :class="{ 'is-blurred': blurActive }"
         :src="videoSrc"
+        :poster="posterSrc || undefined"
         :style="blurVars"
         :data-blurred="blurActive ? 'true' : undefined"
         muted
@@ -941,6 +976,7 @@ onBeforeUnmount(() => {
         playsinline
         aria-hidden="true"
         data-testid="card-video"
+        @loadeddata="onVideoLoadedData"
         @error="onPreviewError"
       />
       <img
