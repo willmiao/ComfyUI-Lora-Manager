@@ -212,9 +212,15 @@ describe('Recipe missing batch download immediate feedback & incremental progres
   })
 
   it('context menu path respects an explicit user collapse of the Task Dock', async () => {
-    dlMocks.runBatchDownloadJobs.mockResolvedValueOnce({
-      total: 1, succeeded: 1, failed: 0, cancelled: 0, skipped: 0,
-      results: [{ key: 'k', label: 'MissA', ok: true, cancelled: false, retryJob: {} }],
+    dlMocks.runBatchDownloadJobs.mockImplementationOnce(async (
+      jobs: Array<{ key: string }>,
+      opts?: { onJobStart?: (info: { taskId: string; downloadId: string; job: unknown; index: number; total: number }) => void },
+    ) => {
+      opts?.onJobStart?.({ taskId: 'task-k', downloadId: 'dk', job: jobs[0], index: 0, total: jobs.length })
+      return {
+        total: 1, succeeded: 1, failed: 0, cancelled: 0, skipped: 0,
+        results: [{ key: 'k', label: 'MissA', ok: true, cancelled: false, retryJob: {} }],
+      }
     })
     const taskStore = useTaskStore()
     taskStore.setCollapsed(true)

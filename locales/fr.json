@@ -4659,6 +4659,7 @@
                 "urlHint": "Une famille de sources par lot",
                 "onSiteUrlNotSelected": "Cette version est uniquement disponible sur Site et ne peut pas être téléchargée. Choisissez une autre version.",
                 "selectVersionHint": "Sélectionnez une version téléchargeable pour continuer",
+                "requestedVersionMissing": "[TODO: Translate] Requested version isn't available. Select another version below to continue.",
                 "groupDiffusion": "Diffusion",
                 "rootLabel": "Racine du modèle",
                 "noRoots": "Aucune racine de modèle configurée",

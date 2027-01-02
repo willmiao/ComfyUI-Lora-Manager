@@ -39,6 +39,7 @@ export interface RecipeImportEngineDeps {
     tags: string[]
     metadata: Record<string, unknown>
     imageBase64?: string
+    imageFile?: File
     extension?: string
   }, signal?: AbortSignal) => Promise<string>
   runDownloadJobs: (jobs: DownloadJobSpec[]) => Promise<unknown>
@@ -89,9 +90,19 @@ export function buildMissingLoraDownloadJobs(items: Array<{
   return jobs
 }
 
-function metadataWithExcludedDeleted(analysis: RecipeImportJobSpec['analysis']) {
+function metadataWithExcludedDeleted(analysis: RecipeImportJobSpec['analysis'], sourcePath = '') {
   const loras = prepareLorasForSave(Array.isArray(analysis.loras) ? analysis.loras : [])
-  return buildSaveMetadata(analysis as Record<string, unknown>, loras, '')
+  return buildSaveMetadata(analysis as Record<string, unknown>, loras, sourcePath)
+}
+
+const SAVE_MEDIA_EXTENSIONS = new Set(['.mp4', '.webm', '.png', '.jpg', '.jpeg', '.webp'])
+
+/** Prefer authoritative `analysis.extension` (video files on page URLs lack a file suffix). */
+export function resolveRecipeSaveExtension(analysis: RecipeImportJobSpec['analysis'], source: string): string {
+  const raw = typeof analysis.extension === 'string' ? analysis.extension.trim().toLowerCase() : ''
+  const ext = raw.startsWith('.') ? raw : raw ? `.${raw}` : ''
+  if (SAVE_MEDIA_EXTENSIONS.has(ext)) return ext === '.jpeg' ? '.jpg' : ext
+  return inferRecipeExtensionFromUrl(source)
 }
 
 /**
@@ -171,9 +182,10 @@ export async function runRecipeImportBatch(
         {
           name: job.title.trim(),
           tags: job.tags,
-          metadata: metadataWithExcludedDeleted(job.analysis),
-          imageBase64: job.analysis.image_base64,
-          extension: inferRecipeExtensionFromUrl(job.source),
+          metadata: metadataWithExcludedDeleted(job.analysis, job.source.startsWith('http') ? job.source : ''),
+          imageBase64: job.uploadFile ? undefined : job.analysis.image_base64,
+          imageFile: job.uploadFile,
+          extension: resolveRecipeSaveExtension(job.analysis, job.source),
         },
         abort.signal,
       )

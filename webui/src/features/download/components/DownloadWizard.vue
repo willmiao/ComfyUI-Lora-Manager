@@ -77,6 +77,7 @@ interface ReviewItem {
   skipFileStep?: boolean
   targetLibrary?: DownloadWizardPrefix | null
   foreignLibraryReason?: string
+  requestedVersionMissing?: boolean
 }
 
 const USE_DEFAULT_PATH_KEY_PREFIX = 'use_default_path_'
@@ -206,6 +207,7 @@ function selectSingleVersion(item: ReviewItem, version: WizardVersion): void {
   }
   if (item.error.startsWith('Linked file') || item.error.startsWith('File ')) item.error = ''
   item.parsed.fileId = null
+  item.requestedVersionMissing = false
 }
 
 function toggleVersionMulti(item: ReviewItem, version: WizardVersion): void {
@@ -226,6 +228,7 @@ function toggleVersionMulti(item: ReviewItem, version: WizardVersion): void {
   }
   item.parsed.fileId = null
   if (item.error.startsWith('Linked file') || item.error.startsWith('File ')) item.error = ''
+  if (item.selectedVersionIds.length) item.requestedVersionMissing = false
 }
 
 function isAllAvailableVersionsChosen(item: ReviewItem): boolean {
@@ -548,6 +551,18 @@ async function loadReviewItems(): Promise<void> {
           const explicitMatch = item.parsed.modelVersionId
             ? item.versions.find((v) => String(v.id) === String(item.parsed.modelVersionId))
             : undefined
+          if (item.parsed.modelVersionId && !explicitMatch) {
+            // Explicit requested version is absent: never silently fall back to another version.
+            item.selectedVersionId = null
+            item.selectedVersionIds = []
+            item.selectedFile = null
+            item.selectedFileIds = []
+            item.filesByVersion = {}
+            item.parsed.fileId = null
+            item.requestedVersionMissing = true
+            item.title = resolveModelTitle(item, item.versions[0])
+            return
+          }
           const explicit = explicitMatch && isDownloadAllowedVersion(explicitMatch) ? explicitMatch : undefined
           if (explicitMatch && !explicit) {
             // Explicit URL points to an On-site only version: do not auto-select it (or a fallback); let user pick another.
@@ -581,22 +596,22 @@ async function loadReviewItems(): Promise<void> {
             (raw as { model?: { type?: unknown } }).model?.type ||
             rawVersion.type
           item.targetLibrary = libraryPrefixForCivitaiType(rawType)
-          let versions: WizardVersion[] = [rawVersion]
+          let listVersions: WizardVersion[] = []
           // Enrich direct /api/download/models/<vid> links with full model version list and authoritative target library.
           if (item.parsed.modelId) {
             try {
               const resolved = await fetchCivitaiDownloadVersions(item.parsed.modelId)
               if (resolved.library) item.targetLibrary = normalizeDownloadWizardPrefix(resolved.library)
               const list = resolved.versions as unknown as WizardVersion[]
-              if (Array.isArray(list) && list.length) {
-                versions = [rawVersion, ...list.filter((v) => Number(v.id) !== Number(rawVersion.id))]
-              }
+              if (Array.isArray(list)) listVersions = list
             } catch {
               // Enrichment optional — direct version payload still works.
             }
           }
-          item.versions = versions
-          const version = versions.find((v) => Number(v.id) === Number(rawVersion.id)) || versions[0]!
+          const enrichedMatch = listVersions.find((v) => Number(v.id) === Number(rawVersion.id))
+          const mergedVersion = enrichedMatch ? ({ ...rawVersion, ...enrichedMatch }) : rawVersion
+          item.versions = [mergedVersion, ...listVersions.filter((v) => Number(v.id) !== Number(rawVersion.id))]
+          const version = item.versions.find((v) => Number(v.id) === Number(rawVersion.id)) || item.versions[0]!
           item.title = resolveModelTitle(item, version)
           if (!isDownloadAllowedVersion(version)) {
             item.selectedVersionId = null
@@ -682,6 +697,7 @@ function handleUrlsNext(): void {
     skipFileStep: Boolean(downloadWizardState.skipFileStep),
     targetLibrary: null,
     foreignLibraryReason: '',
+    requestedVersionMissing: false,
   }))
   step.value = 'review'
   markVisited('review')
@@ -981,6 +997,7 @@ function selectAllFilesInActiveGroup(item: ReviewItem): void {
 }
 
 function startDownloads(): void {
+  if (destinationLoading.value || !destination.rootPath || batchSummaryState.running) return
   const jobs = [...finalJobs.value]
   if (!jobs.length) return
   downloadWizardState.close()
@@ -1405,7 +1422,7 @@ onBeforeUnmount(() => {
                 data-testid="dl-select-version-hint"
                 class="mt-2 text-xs text-amber"
               >
-                {{ t('webui.download.wizard.selectVersionHint', {}) }}
+                {{ item.requestedVersionMissing ? t('webui.download.wizard.requestedVersionMissing', {}) : t('webui.download.wizard.selectVersionHint', {}) }}
               </p>
 
               <div v-if="item.parsed.family === 'civitai' && item.versions.length" class="mt-3">
@@ -1807,7 +1824,7 @@ onBeforeUnmount(() => {
               v-else
               type="button"
               data-testid="dl-start-downloads"
-              :disabled="!finalJobs.length || batchSummaryState.running"
+              :disabled="nextDisabled || batchSummaryState.running"
               class="rounded-lg bg-accent h-9 px-3.5 lm-t-label font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
               @click="startDownloads"
             >

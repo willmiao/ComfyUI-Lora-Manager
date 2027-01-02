@@ -613,8 +613,8 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
-watch(() => batchSummaryState.summary, (s) => {
-  if (s) void load(false)
+watch(() => [batchSummaryState.summary, batchSummaryState.completedTick], () => {
+  void load(false)
 })
 </script>
 

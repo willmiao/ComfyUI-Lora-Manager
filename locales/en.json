@@ -4659,6 +4659,7 @@
         "urlHint": "One source family per batch",
         "onSiteUrlNotSelected": "That version is On-site only and cannot be downloaded. Choose another version.",
         "selectVersionHint": "Select a downloadable version to continue",
+        "requestedVersionMissing": "Requested version isn't available. Select another version below to continue.",
         "groupDiffusion": "Diffusion",
         "rootLabel": "Model root",
         "noRoots": "No model roots configured",

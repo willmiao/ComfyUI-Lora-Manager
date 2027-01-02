@@ -568,20 +568,23 @@ export function useRecipeActions() {
         return
       }
 
-      const taskStore = useTaskStore()
-      toast.info(t('webui.recipes.batchDownloadStarted', { count: jobs.length }), {
-        duration: 6500,
-        actionLabel: t('webui.recipes.viewTasksAction', {}),
-        onAction: () => {
-          ui.taskCenterOpen = false
-          taskStore.setCollapsed(false)
-        },
-      })
-
+      let notifiedStart = false
       recipeMissingBatchState.phase = 'downloading'
       recipeMissingBatchState.total = jobs.length
       const summary = await runBatchDownloadJobs(jobs, {
         onJobStart: ({ taskId, job }) => {
+          if (!notifiedStart) {
+            notifiedStart = true
+            const taskStore = useTaskStore()
+            toast.info(t('webui.recipes.batchDownloadStarted', { count: jobs.length }), {
+              duration: 6500,
+              actionLabel: t('webui.recipes.viewTasksAction', {}),
+              onAction: () => {
+                ui.taskCenterOpen = false
+                taskStore.setCollapsed(false)
+              },
+            })
+          }
           recipeMissingBatchState.currentTaskId = taskId
           recipeMissingBatchState.currentLabel = job.label
         },

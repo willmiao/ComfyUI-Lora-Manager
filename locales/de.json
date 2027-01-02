@@ -4659,6 +4659,7 @@
                 "urlHint": "Eine Quellfamilie pro Batch",
                 "onSiteUrlNotSelected": "Diese Version ist nur für die On-Site-Generierung verfügbar und kann nicht heruntergeladen werden. Wählen Sie eine andere Version.",
                 "selectVersionHint": "Wählen Sie eine herunterladbare Version, um fortzufahren",
+                "requestedVersionMissing": "[TODO: Translate] Requested version isn't available. Select another version below to continue.",
                 "groupDiffusion": "Diffusion",
                 "rootLabel": "Modellstammordner",
                 "noRoots": "Keine Modellstammordner konfiguriert",

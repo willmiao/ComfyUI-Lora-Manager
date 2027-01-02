@@ -140,10 +140,12 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     const modelMatch = u.pathname.match(/^\/models\/(\d+)(?:\/|$)/)
     if (modelMatch) {
       const versionRaw = u.searchParams.get('modelVersionId')
-      const versionId = versionRaw && /^\d+$/.test(versionRaw) ? versionRaw : null
+      if (versionRaw !== null && !/^\d+$/.test(versionRaw)) {
+        return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
+      }
       return {
         ok: true,
-        value: { rawUrl: trimmed, family: 'civitai', modelId: modelMatch[1]!, modelVersionId: versionId },
+        value: { rawUrl: trimmed, family: 'civitai', modelId: modelMatch[1]!, modelVersionId: versionRaw },
       }
     }
     return { ok: false, error: 'Expected a Civitai model page or /api/download/models URL' }
@@ -153,13 +155,16 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     const match = u.pathname.match(/^\/models\/(\d+)(?:\/|$)/)
     if (!match) return { ok: false, error: 'Expected a CivArchive /models/<id> URL' }
     const versionRaw = u.searchParams.get('modelVersionId')
+    if (versionRaw !== null && !/^\d+$/.test(versionRaw)) {
+      return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
+    }
     return {
       ok: true,
       value: {
         rawUrl: trimmed,
         family: 'civitai',
         modelId: match[1]!,
-        modelVersionId: versionRaw && /^\d+$/.test(versionRaw) ? versionRaw : null,
+        modelVersionId: versionRaw,
         source: 'civarchive',
       },
     }

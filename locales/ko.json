@@ -4659,6 +4659,7 @@
                 "urlHint": "한 배치에는 한 소스 계열만",
                 "onSiteUrlNotSelected": "해당 버전은 On-site 전용이라 다운로드할 수 없습니다. 다른 버전을 선택하세요.",
                 "selectVersionHint": "계속하려면 다운로드 가능한 버전을 선택하세요",
+                "requestedVersionMissing": "[TODO: Translate] Requested version isn't available. Select another version below to continue.",
                 "groupDiffusion": "Diffusion",
                 "rootLabel": "모델 루트",
                 "noRoots": "구성된 모델 루트가 없습니다",

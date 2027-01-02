@@ -4659,6 +4659,7 @@
                 "urlHint": "每批只能使用同一來源系列",
                 "onSiteUrlNotSelected": "該版本僅限站內使用，無法下載。請選擇其他版本。",
                 "selectVersionHint": "請選擇可下載的版本以繼續",
+                "requestedVersionMissing": "[TODO: Translate] Requested version isn't available. Select another version below to continue.",
                 "groupDiffusion": "Diffusion",
                 "rootLabel": "模型根目錄",
                 "noRoots": "尚未設定模型根目錄",

@@ -4659,6 +4659,7 @@
                 "urlHint": "По одному семейству источников на пакет",
                 "onSiteUrlNotSelected": "Эта версия доступна только On-site и не может быть загружена. Выберите другую версию.",
                 "selectVersionHint": "Выберите версию для загрузки, чтобы продолжить",
+                "requestedVersionMissing": "[TODO: Translate] Requested version isn't available. Select another version below to continue.",
                 "groupDiffusion": "Diffusion",
                 "rootLabel": "Корневая папка моделей",
                 "noRoots": "Корневые папки моделей не настроены",

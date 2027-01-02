@@ -141,7 +141,10 @@ vi.mock('@/api/stats', async (importOriginal) => {
 })
 
 vi.mock('@/features/download/useDownloadController', () => ({
-  runBatchDownloadJobs: (jobs: unknown[]) => runBatchMock(jobs),
+  runBatchDownloadJobs: (jobs: unknown[], opts?: { onJobStart?: (info: { index: number }) => void }) => {
+    jobs.forEach((_, index) => opts?.onJobStart?.({ index }))
+    return runBatchMock(jobs)
+  },
 }))
 
 let wrapper: VueWrapper | null = null

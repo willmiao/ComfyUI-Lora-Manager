@@ -213,10 +213,18 @@ async function runRetry(): Promise<void> {
   }
   retrying.value = true
   try {
-    await Promise.allSettled(
-      pool.filter((item) => item.id !== null).map((item) => deleteDownloadHistoryItem(item.id!)),
-    )
-    await runBatchDownloadJobs(jobs)
+    // Only delete old history rows after the batch lock is acquired and each job actually starts.
+    const pairs = pool
+      .map((item) => ({ item, job: buildDownloadRetryJob(item) }))
+      .filter((p): p is { item: (typeof pool)[number]; job: NonNullable<typeof p.job> } => Boolean(p.job))
+    const historyDeletes: Promise<unknown>[] = []
+    await runBatchDownloadJobs(jobs, {
+      onJobStart: ({ index }) => {
+        const id = pairs[index]?.item.id
+        if (id != null) historyDeletes.push(deleteDownloadHistoryItem(id).catch(() => undefined))
+      },
+    })
+    await Promise.allSettled(historyDeletes)
   } finally {
     retrying.value = false
     await queryClient.invalidateQueries({ queryKey: ['stats'] })

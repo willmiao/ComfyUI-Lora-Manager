@@ -195,14 +195,28 @@ function buildCandidate(
 }
 
 function candidateThumb(c: RecipeImportCandidate): string {
+  if (c.analysis.is_video) return ''
   const b64 = c.analysis.image_base64
   if (b64) {
     if (b64.startsWith('data:')) return b64
     return `data:image/jpeg;base64,${b64}`
   }
-  if (c.sourceType === 'url') return c.source
   if (c.sourceType === 'path') return `${runtime.url('/api/lm/previews')}?path=${encodeURIComponent(c.source)}`
   return ''
+}
+
+function candidateVideoUrl(c: RecipeImportCandidate): string {
+  if (!c.analysis.is_video) return ''
+  const b64 = c.analysis.image_base64
+  if (!b64) return ''
+  if (b64.startsWith('data:')) return b64
+  const mime = String(c.analysis.extension || '').toLowerCase() === '.webm' ? 'video/webm' : 'video/mp4'
+  return `data:${mime};base64,${b64}`
+}
+
+function analysisPayloadError(analysis: RecipeImportAnalysis): string {
+  const raw = (analysis as Record<string, unknown>).error
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : ''
 }
 
 async function onSourceNext(): Promise<void> {
@@ -244,18 +258,24 @@ async function onSourceNext(): Promise<void> {
             : await analyzeLocalImagePath(entry.text)
           analysisCache.set(entry.text, analysis)
         }
-        const hasLoras = Boolean(analysis.loras && analysis.loras.length)
-        if (skipNoMetadata.value && !hasLoras) {
-          built[i] = { skipped: true }
-          skippedNoMetadataCount.value++
+        const analysisError = analysisPayloadError(analysis)
+        if (analysisError) {
+          failures.push(`${entry.text}: ${analysisError}`)
+          built[i] = { error: analysisError }
         } else {
-          built[i] = {
-            candidate: buildCandidate(
-              `src-${i}-${entry.text}`,
-              entry.type || 'path',
-              entry.text,
-              analysis,
-            ),
+          const hasMeta = Boolean(analysis.loras?.length) || Object.keys(analysis.gen_params || {}).length > 0
+          if (skipNoMetadata.value && !hasMeta) {
+            built[i] = { skipped: true }
+            skippedNoMetadataCount.value++
+          } else {
+            built[i] = {
+              candidate: buildCandidate(
+                `src-${i}-${entry.text}`,
+                entry.type || 'path',
+                entry.text,
+                analysis,
+              ),
+            }
           }
         }
       } catch (error) {
@@ -276,13 +296,19 @@ async function onSourceNext(): Promise<void> {
           analysis = await analyzeUploadedImageFile(file)
           fileCache.set(fKey, analysis)
         }
-        const hasLoras = Boolean(analysis.loras && analysis.loras.length)
-        if (skipNoMetadata.value && !hasLoras) {
-          built[pos] = { skipped: true }
-          skippedNoMetadataCount.value++
+        const analysisError = analysisPayloadError(analysis)
+        if (analysisError) {
+          failures.push(`${file.name}: ${analysisError}`)
+          built[pos] = { error: analysisError }
         } else {
-          built[pos] = {
-            candidate: buildCandidate(`upload-${pos}-${file.name}`, 'upload', file.name, analysis, file, file.name),
+          const hasMeta = Boolean(analysis.loras?.length) || Object.keys(analysis.gen_params || {}).length > 0
+          if (skipNoMetadata.value && !hasMeta) {
+            built[pos] = { skipped: true }
+            skippedNoMetadataCount.value++
+          } else {
+            built[pos] = {
+              candidate: buildCandidate(`upload-${pos}-${file.name}`, 'upload', file.name, analysis, file, file.name),
+            }
           }
         }
       } catch (error) {
@@ -668,6 +694,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                   <!-- Thumb -->
                   <div class="relative h-[74px] w-[56px] flex-none overflow-hidden rounded-lg border border-line bg-surface-2">
                     <img v-if="candidateThumb(c)" :src="candidateThumb(c)" :alt="c.title" class="h-full w-full object-cover" />
+                    <video v-else-if="candidateVideoUrl(c)" :src="candidateVideoUrl(c)" muted playsinline preload="metadata" class="h-full w-full object-cover" />
                     <div v-else class="grid h-full w-full place-items-center text-muted">
                       <Film :size="20" :stroke-width="1.8" aria-hidden="true" />
                     </div>

@@ -81,6 +81,8 @@ export const batchSummaryState = reactive({
   open: false,
   summary: null as BatchDownloadSummary | null,
   running: false,
+  /** Bumped on every settled batch item so open detail views can refresh even when nothing failed. */
+  completedTick: 0,
   openSummary(summary: BatchDownloadSummary) {
     this.summary = summary
     this.open = true

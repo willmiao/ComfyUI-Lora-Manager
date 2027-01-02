@@ -179,10 +179,31 @@ export function buildSaveMetadata(
   loras: RecipeLoraEntry[],
   sourcePath: string,
 ): Record<string, unknown> {
-  const metadata: Record<string, unknown> = { ...analysis }
-  metadata.loras = loras
-  metadata.gen_params = normalizeGenParamsForSave(analysis.gen_params as RecipeGenParams)
+  // Whitelist persisted fields (Classic parity): never spread raw analysis, which carries
+  // image_base64 and any transient `error` / `matching_recipes` fields into metadata JSON.
+  const metadata: Record<string, unknown> = {
+    base_model: typeof analysis.base_model === 'string' ? analysis.base_model : '',
+    loras,
+    gen_params: normalizeGenParamsForSave(analysis.gen_params as RecipeGenParams),
+    raw_metadata:
+      analysis.raw_metadata && typeof analysis.raw_metadata === 'object'
+        ? analysis.raw_metadata
+        : {},
+  }
   if (sourcePath) metadata.source_path = sourcePath
+  if (analysis.diagnostics && typeof analysis.diagnostics === 'object') {
+    metadata.diagnostics = analysis.diagnostics
+  }
+  if (analysis.import_info && typeof analysis.import_info === 'object') {
+    metadata.import_info = analysis.import_info
+  }
+  if (analysis.workflow) metadata.workflow = analysis.workflow
+  if (analysis.preview_nsfw_level !== undefined && analysis.preview_nsfw_level !== null) {
+    metadata.preview_nsfw_level = analysis.preview_nsfw_level
+  }
+  const genCheckpoint = (analysis.gen_params as Record<string, unknown> | undefined)?.checkpoint
+  const checkpoint = analysis.checkpoint || analysis.model || genCheckpoint
+  if (checkpoint && typeof checkpoint === 'object') metadata.checkpoint = checkpoint
   return metadata
 }
 

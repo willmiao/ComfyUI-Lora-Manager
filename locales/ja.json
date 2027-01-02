@@ -4659,6 +4659,7 @@
                 "urlHint": "1 バッチにつき 1 つのソースファミリー",
                 "onSiteUrlNotSelected": "そのバージョンはサイト内専用のためダウンロードできません。別のバージョンを選択してください。",
                 "selectVersionHint": "続行するにはダウンロード可能なバージョンを選択してください",
+                "requestedVersionMissing": "[TODO: Translate] Requested version isn't available. Select another version below to continue.",
                 "groupDiffusion": "Diffusion",
                 "rootLabel": "モデルルート",
                 "noRoots": "モデルルートが設定されていません",

@@ -8,7 +8,7 @@ import './styles/main.css'
 
 import App from './App.vue'
 import router from './router'
-import { createAppQueryClient } from './app/queryClient'
+import { appQueryClient } from './app/queryClient'
 import { fetchSettings } from './api/lora'
 import { loadI18n } from './i18n'
 import { useUiStore } from './stores/ui'
@@ -20,7 +20,7 @@ async function bootstrap(): Promise<void> {
   const app = createApp(App)
   const pinia = createPinia()
   app.use(pinia)
-  app.use(VueQueryPlugin, { queryClient: createAppQueryClient() })
+  app.use(VueQueryPlugin, { queryClient: appQueryClient })
   app.use(router)
 
   const ui = useUiStore(pinia)

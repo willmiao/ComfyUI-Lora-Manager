@@ -4659,6 +4659,7 @@
                 "urlHint": "[TODO: Translate] One source family per batch",
                 "onSiteUrlNotSelected": "[TODO: Translate] That version is On-site only and cannot be downloaded. Choose another version.",
                 "selectVersionHint": "[TODO: Translate] Select a downloadable version to continue",
+                "requestedVersionMissing": "[TODO: Translate] Requested version isn't available. Select another version below to continue.",
                 "groupDiffusion": "[TODO: Translate] Diffusion",
                 "rootLabel": "[TODO: Translate] Model root",
                 "noRoots": "[TODO: Translate] No model roots configured",

@@ -1,4 +1,6 @@
 import { startCivitaiDownload, startExternalSourceDownload, cancelDownloadById, fetchDownloadProgressSnapshot } from '@/api/lora'
+import { modelDetailPrefixKey, modelFolderTreeKey, modelListPrefixKey } from '@/api/queryKeys'
+import { appQueryClient } from '@/app/queryClient'
 import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { runtime } from '@/runtime/adapter'
@@ -17,13 +19,27 @@ export async function runBatchDownloadJobs(
     onItemSettled?: (result: BatchDownloadSummary['results'][number], index: number, total: number) => void | Promise<void>
   },
 ): Promise<BatchDownloadSummary | null> {
-  if (!jobs.length || batchSummaryState.running) return null
   const taskStore = useTaskStore()
   const toast = useToastStore()
+  if (!jobs.length) return null
+  if (batchSummaryState.running) {
+    toast.info(t('webui.download.batchAlreadyRunning', {}))
+    return null
+  }
 
   downloadWizardState.open = false
   batchSummaryState.open = false
   batchSummaryState.running = true
+
+  // Refresh all model library caches: TanStack refetches only active queries and marks the rest stale.
+  // This covers both same-page and cross-library auto-routed downloads, independent of pass/fail.
+  const invalidateDownloadedLibraries = () => {
+    for (const prefix of ['loras', 'checkpoints', 'embeddings', 'other']) {
+      void appQueryClient.invalidateQueries({ queryKey: modelListPrefixKey(prefix) })
+      void appQueryClient.invalidateQueries({ queryKey: modelFolderTreeKey(prefix) })
+      void appQueryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(prefix) })
+    }
+  }
 
   try {
     const summary = await runSequentialDownloadBatch(jobs, {
@@ -38,7 +54,13 @@ export async function runBatchDownloadJobs(
         return snap && snap.success !== false ? { ...snap, status: (snap.status as string) || 'progress' } : null
       },
       onJobStart: opts?.onJobStart,
-      onItemSettled: opts?.onItemSettled,
+      onItemSettled: async (result, index, total) => {
+        if (result.ok) {
+          invalidateDownloadedLibraries()
+          batchSummaryState.completedTick++
+        }
+        await opts?.onItemSettled?.(result, index, total)
+      },
       onRetryable: (taskId, job) => {
         taskStore.registerRetryHandler(taskId, async () => {
           if (batchSummaryState.running) {
@@ -50,6 +72,7 @@ export async function runBatchDownloadJobs(
       },
     })
 
+    batchSummaryState.completedTick++
     const skippedCount = summary.skipped || 0
     if (summary.failed > 0) {
       const msg = `Download batch finished: ${summary.succeeded} succeeded, ${summary.failed} failed${skippedCount ? `, ${skippedCount} skipped` : ''}${summary.cancelled ? `, ${summary.cancelled} cancelled` : ''}`

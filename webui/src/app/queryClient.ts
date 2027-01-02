@@ -15,3 +15,6 @@ export function createAppQueryClient(): QueryClient {
     },
   })
 }
+
+/** Shared singleton so non-component controllers (e.g. download batches) can invalidate caches. */
+export const appQueryClient = createAppQueryClient()

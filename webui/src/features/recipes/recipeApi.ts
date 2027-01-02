@@ -302,10 +302,12 @@ export async function saveRecipeFromImport(params: {
   tags: string[]
   metadata: Record<string, unknown>
   imageBase64?: string
+  imageFile?: File
   extension?: string
 }, signal?: AbortSignal): Promise<string> {
   const form = new FormData()
-  if (params.imageBase64) form.append('image_base64', params.imageBase64)
+  if (params.imageFile) form.append('image', params.imageFile)
+  else if (params.imageBase64) form.append('image_base64', params.imageBase64)
   form.append('name', params.name)
   form.append('tags', JSON.stringify(params.tags))
   form.append('metadata', JSON.stringify(params.metadata))
