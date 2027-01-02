@@ -1,6 +1,7 @@
 import os
 import logging
 import re
+import subprocess
 import toml
 import zipfile
 import shutil
@@ -11,6 +12,7 @@ from datetime import datetime
 from aiohttp import web, ClientError
 from typing import Any, Dict, List, cast
 
+from ..utils.git_refs import read_git_head
 from ..utils.settings_paths import ensure_settings_file
 from ..services.downloader import get_downloader
 from ..services.service_registry import ServiceRegistry
@@ -27,6 +29,51 @@ _UPDATE_CHECK_FAILURE_COOLDOWN_SECONDS = 5 * 60
 _UPDATE_CHECK_FORCE_MIN_INTERVAL_SECONDS = 60
 _UPDATE_CHECK_CACHE_KEY = 'lm_update_check_cache'
 _UPDATE_CHECK_LOCK_KEY = 'lm_update_check_lock'
+# Local git context (dirty check, branch, commit info) is expensive to read via
+# GitPython and was previously computed synchronously on the event loop on every
+# request. Keep it off the event loop and cache briefly per application so page
+# reload bursts coalesce into a single check without stalling unrelated APIs.
+_LOCAL_GIT_CONTEXT_TTL_SECONDS = 5
+_LOCAL_GIT_CONTEXT_CACHE_KEY = 'lm_local_git_context_cache'
+_LOCAL_GIT_CONTEXT_LOCK_KEY = 'lm_local_git_context_lock'
+_COMMIT_DATE_CACHE_MAX = 256
+# Commit dates are immutable for a given commit SHA.
+_commit_date_cache: Dict[str, str] = {}
+
+
+def _commit_date_for_sha(plugin_root: str, full_sha: str) -> str:
+    """Return YYYY-MM-DD committer date for a commit SHA, cached per SHA."""
+    cached = _commit_date_cache.get(full_sha)
+    if cached is not None:
+        return cached
+
+    date_str = ''
+    try:
+        proc = subprocess.run(
+            ['git', 'log', '-1', '--format=%cI', full_sha],
+            cwd=plugin_root,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+            timeout=15,
+        )
+        line = proc.stdout.strip()
+        if proc.returncode == 0 and len(line) >= 10 and line[4] == '-':
+            date_str = line[:10]
+    except Exception as exc:  # pragma: no cover - fallback path
+        logger.debug('git log commit-date lookup failed: %s', exc)
+
+    if not date_str:
+        import git
+
+        repo = git.Repo(plugin_root)
+        date_str = repo.commit(full_sha).committed_datetime.strftime('%Y-%m-%d')
+
+    if len(_commit_date_cache) >= _COMMIT_DATE_CACHE_MAX:
+        _commit_date_cache.clear()
+    _commit_date_cache[full_sha] = date_str
+    return date_str
 
 
 class _UpdateCheckFetchError(Exception):
@@ -305,6 +352,40 @@ class UpdateRoutes:
         app.router.add_post('/api/lm/switch-channel', UpdateRoutes.switch_channel)
     
     @staticmethod
+    def _compute_local_git_context(plugin_root: str) -> dict[str, Any]:
+        """Compute local git context synchronously (run via asyncio.to_thread)."""
+        git_info = UpdateRoutes._get_git_info()
+        return {
+            'current_version': UpdateRoutes._get_local_version(),
+            'git_info': git_info,
+            'has_git': os.path.exists(os.path.join(plugin_root, '.git')),
+            'self_update_block': UpdateRoutes._self_update_block_info(plugin_root),
+        }
+
+    @staticmethod
+    async def _get_local_git_context(
+        request_app: Any, plugin_root: str
+    ) -> dict[str, Any]:
+        """Return short-TTL cached local git context without blocking the loop."""
+        cached = request_app.get(_LOCAL_GIT_CONTEXT_CACHE_KEY)
+        if cached and time.monotonic() - cached['computed_at'] < _LOCAL_GIT_CONTEXT_TTL_SECONDS:
+            return cached['context']
+
+        lock = request_app.setdefault(_LOCAL_GIT_CONTEXT_LOCK_KEY, asyncio.Lock())
+        async with lock:
+            cached = request_app.get(_LOCAL_GIT_CONTEXT_CACHE_KEY)
+            if cached and time.monotonic() - cached['computed_at'] < _LOCAL_GIT_CONTEXT_TTL_SECONDS:
+                return cached['context']
+            context = await asyncio.to_thread(
+                UpdateRoutes._compute_local_git_context, plugin_root
+            )
+            request_app[_LOCAL_GIT_CONTEXT_CACHE_KEY] = {
+                'computed_at': time.monotonic(),
+                'context': context,
+            }
+            return context
+
+    @staticmethod
     async def check_updates(request):
         """
         Check for plugin updates by comparing local version with GitHub
@@ -315,13 +396,10 @@ class UpdateRoutes:
         try:
             current_dir = os.path.dirname(os.path.abspath(__file__))
             plugin_root = os.path.dirname(os.path.dirname(current_dir))
-            git_info = UpdateRoutes._get_git_info()
-            local_context = {
-                'current_version': UpdateRoutes._get_local_version(),
-                'git_info': git_info,
-                'has_git': os.path.exists(os.path.join(plugin_root, '.git')),
-                'self_update_block': UpdateRoutes._self_update_block_info(plugin_root),
-            }
+            local_context = await UpdateRoutes._get_local_git_context(
+                request.app, plugin_root
+            )
+            git_info = local_context['git_info']
 
             force = request.query.get('force', 'false').lower() == 'true'
             cache = request.app.setdefault(_UPDATE_CHECK_CACHE_KEY, {})
@@ -534,6 +612,7 @@ class UpdateRoutes:
                     success, new_version = await UpdateRoutes._download_and_replace_zip(plugin_root)
             finally:
                 _restore_preserved_items(plugin_root, staged_backup_dir, staged_items)
+                request.app.pop(_LOCAL_GIT_CONTEXT_CACHE_KEY, None)
 
             if settings_backup and success:
                 with open(settings_path, 'w', encoding='utf-8') as f:
@@ -634,6 +713,7 @@ class UpdateRoutes:
                         success, new_version = await UpdateRoutes._download_and_replace_zip(plugin_root)
             finally:
                 _restore_preserved_items(plugin_root, staged_backup_dir, staged_items)
+                request.app.pop(_LOCAL_GIT_CONTEXT_CACHE_KEY, None)
 
             if settings_backup and success:
                 with open(settings_path, 'w', encoding='utf-8') as f:
@@ -1159,6 +1239,16 @@ class UpdateRoutes:
         try:
             # Check if we're in a git repository
             if not os.path.exists(os.path.join(plugin_root, '.git')):
+                return git_info
+
+            # Fast path: read HEAD and refs directly without spawning git or
+            # opening packfiles (GitPython object loads take ~0.5s each here).
+            head_sha, branch = read_git_head(plugin_root)
+            if head_sha:
+                git_info['commit_hash'] = head_sha
+                git_info['short_hash'] = head_sha[:7]
+                git_info['branch'] = branch or 'detached'
+                git_info['commit_date'] = _commit_date_for_sha(plugin_root, head_sha)
                 return git_info
 
             import git

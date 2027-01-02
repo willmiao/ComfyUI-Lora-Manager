@@ -1405,3 +1405,60 @@ async def test_nightly_check_tolerates_release_notes_failure(monkeypatch, tmp_pa
     assert data["latest_version"] == "main-1234567"
     assert data["releases"] == []
     assert data["update_available"] is False
+
+
+@pytest.mark.asyncio
+async def test_local_git_context_runs_in_thread_and_caches_bursts(monkeypatch, tmp_path):
+    routes_file = tmp_path / "py" / "routes" / "update_routes.py"
+    routes_file.parent.mkdir(parents=True)
+    routes_file.write_text("")
+    monkeypatch.setattr(update_routes, "__file__", str(routes_file))
+    (tmp_path / ".git").mkdir()
+
+    # Verify the computation runs off the event loop thread and coalesces.
+    import threading
+    main_thread = threading.current_thread().name
+    computed_threads = []
+
+    def _fake_compute(plugin_root):
+        computed_threads.append(threading.current_thread().name)
+        return {
+            "current_version": "v1.0.0",
+            "git_info": {"short_hash": "abc1234", "branch": "main", "commit_date": "2026-01-01"},
+            "has_git": True,
+            "self_update_block": None,
+        }
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_compute_local_git_context", staticmethod(_fake_compute))
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_get_git_info", staticmethod(lambda: {"short_hash": "abc1234"}))
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_get_local_version", staticmethod(lambda: "v1.0.0"))
+
+    async def _remote_ok(nightly, local_hash):
+        return {
+            "remote_version": "v1.0.0",
+            "changelog": [],
+            "releases": [],
+            "behind_by": 0,
+            "commit_date": "",
+            "compare_ok": False,
+            "recent_commits": [],
+        }
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_fetch_remote_update_info", staticmethod(_remote_ok))
+    app = {}
+    results = await asyncio.gather(*[
+        update_routes.UpdateRoutes.check_updates(_fake_request(query_params={"nightly": "false"}, app=app))
+        for _ in range(5)
+    ])
+    assert all(_raw_body(r)["success"] is True for r in results)
+    assert len(computed_threads) == 1
+    assert computed_threads[0] != main_thread
+
+    # A subsequent request within TTL reuses the cached local context.
+    await update_routes.UpdateRoutes.check_updates(_fake_request(query_params={"nightly": "false"}, app=app))
+    assert len(computed_threads) == 1
+
+    # Expiring the cache recomputes, and perform_update clears the cache entry.
+    app[update_routes._LOCAL_GIT_CONTEXT_CACHE_KEY]["computed_at"] -= update_routes._LOCAL_GIT_CONTEXT_TTL_SECONDS + 1
+    await update_routes.UpdateRoutes.check_updates(_fake_request(query_params={"nightly": "false"}, app=app))
+    assert len(computed_threads) == 2

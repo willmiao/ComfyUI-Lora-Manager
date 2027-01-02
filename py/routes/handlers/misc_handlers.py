@@ -121,6 +121,8 @@ def _get_project_root() -> str:
 
 
 def _get_app_version_string() -> str:
+    from ...utils.git_refs import read_git_head
+
     version = "1.0.0"
     short_hash = "stable"
     try:
@@ -138,13 +140,17 @@ def _get_app_version_string() -> str:
 
         git_dir = os.path.join(root_dir, ".git")
         if os.path.exists(git_dir):
-            try:
-                import git
+            head_sha, _branch = read_git_head(root_dir)
+            if head_sha:
+                short_hash = head_sha[:7]
+            else:
+                try:
+                    import git
 
-                repo = git.Repo(root_dir)
-                short_hash = repo.head.commit.hexsha[:7]
-            except Exception:
-                pass
+                    repo = git.Repo(root_dir)
+                    short_hash = repo.head.commit.hexsha[:7]
+                except Exception:
+                    pass
     except Exception as exc:  # pragma: no cover - defensive logging
         logger.debug("Failed to resolve app version for doctor diagnostics: %s", exc)
 
