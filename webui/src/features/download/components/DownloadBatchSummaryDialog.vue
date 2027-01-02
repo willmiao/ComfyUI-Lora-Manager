@@ -37,7 +37,11 @@ const retryTargets = computed(() =>
   (summary.value?.results || []).filter((r) => ((!r.ok && !r.cancelled) || r.cancelled) && !r.skipped),
 )
 
-const retryLabel = computed(() => batchRetryLabel(retryTargets.value.length, summary.value?.cancelled || 0))
+const retryLabel = computed(() =>
+  (summary.value?.rateLimited || 0) > 0
+    ? t('webui.download.summary.retryUnfinished', { count: retryTargets.value.length })
+    : batchRetryLabel(retryTargets.value.length, summary.value?.cancelled || 0),
+)
 
 function statusLabel(r: BatchDownloadResultItem): string {
   return batchSummaryStatusLabel(r)
@@ -118,7 +122,7 @@ async function copyReport(): Promise<void> {
         <span data-testid="dl-summary-succeeded" class="font-semibold text-success">
           {{ t('webui.download.summary.succeededCount', { count: summary.succeeded }) }}
         </span>
-        <span data-testid="dl-summary-failed" class="font-semibold text-danger">
+        <span v-if="summary.failed > 0" data-testid="dl-summary-failed" class="font-semibold text-danger">
           {{ t('webui.download.summary.failedCount', { count: summary.failed }) }}
         </span>
         <span data-testid="dl-summary-skipped" class="text-amber">

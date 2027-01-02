@@ -417,7 +417,7 @@ export function aggregateMissingLoraRows(
   const groups = new Map<string, MissingLoraGroupRow>()
   for (const item of items) {
     for (const lora of item.analysis.loras || []) {
-      if (!lora || isLoraInLibrary(lora)) continue
+      if (!lora || isLoraInLibrary(lora) || lora.exclude) continue
       const key = loraDedupeKey(lora)
       if (!key) continue
       let row = groups.get(key)

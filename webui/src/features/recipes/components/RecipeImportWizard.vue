@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import {
   Check,
@@ -16,6 +16,10 @@ import { fetchLoraRoots, fetchUnifiedFolderNodes } from '@/api/lora'
 import type { FolderNode } from '@/api/types'
 import { t } from '@/i18n'
 import { runtime } from '@/runtime/adapter'
+import { useUiStore } from '@/stores/ui'
+import { blurAmount, shouldBlurPreview } from '@/lib/nsfw'
+import { restoreDialogTriggerFocus, trapDialogTab } from '@/lib/dialogFocus'
+import { findDownloadRootOption } from '@/features/download/downloadWizard'
 import {
   analyzeImageFromUrl,
   analyzeLocalImagePath,
@@ -28,16 +32,19 @@ import { importWizardState } from '../recipeImportState'
 import { parseImportSourceLines } from '../recipeImportRunner'
 import {
   aggregateMissingLoraRows,
+  checkpointDisplayName,
   cleanRel,
   deriveRecipeTitleFromAnalysis,
   insertFolderNodeIntoTree,
   isLoraDownloadableMissing,
+  loraDisplayName,
   isLoraInLibrary,
   joinLoRaRootAndRelative,
   loraDedupeKey,
   mergeTagLists,
 } from '../recipeFormat'
 import type {
+  RecipeCheckpointEntry,
   RecipeImportAnalysis,
   RecipeImportCandidate,
   RecipeImportJobSpec,
@@ -53,6 +60,10 @@ interface UploadedEntry {
 }
 
 const queryClient = useQueryClient()
+const ui = useUiStore()
+const previousActiveEl = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+  ? document.activeElement
+  : null
 
 const step = ref<StepKey>('source')
 const visited = reactive(new Set<StepKey>(['source']))
@@ -203,6 +214,33 @@ function candidateThumb(c: RecipeImportCandidate): string {
   }
   if (c.sourceType === 'path') return `${runtime.url('/api/lm/previews')}?path=${encodeURIComponent(c.source)}`
   return ''
+}
+
+function candidateMediaStyle(c: RecipeImportCandidate): { filter: string } | undefined {
+  return shouldBlurPreview(c.analysis.preview_nsfw_level, ui.settings)
+    ? { filter: `blur(${blurAmount(ui.settings)}px)` }
+    : undefined
+}
+
+function candidateCheckpoint(c: RecipeImportCandidate): RecipeCheckpointEntry | null {
+  const cp = c.analysis.checkpoint || (c.analysis as Record<string, unknown>).model
+  return cp && typeof cp === 'object' ? (cp as RecipeCheckpointEntry) : null
+}
+
+function resourceStatusText(entry: { inLibrary?: boolean; isDeleted?: boolean; existsLocally?: boolean }): string {
+  if (entry.isDeleted) return t('recipes.resources.deleted', {})
+  if (isLoraInLibrary(entry)) return t('recipes.resources.inLibrary', {})
+  return t('recipes.resources.notInLibrary', {})
+}
+
+function resourceStatusClass(entry: { inLibrary?: boolean; isDeleted?: boolean }): string {
+  if (entry.isDeleted) return 'text-muted'
+  return isLoraInLibrary(entry) ? 'text-success' : 'text-amber'
+}
+
+function toggleLoraExcluded(lora: RecipeLoraEntry): void {
+  if (lora.isDeleted) return
+  lora.exclude = !lora.exclude
 }
 
 function candidateVideoUrl(c: RecipeImportCandidate): string {
@@ -423,7 +461,9 @@ async function loadLoraLocationData(): Promise<void> {
   try {
     const [rootsRes, tree] = await Promise.all([fetchLoraRoots(), fetchUnifiedFolderNodes()])
     loraRoots.value = rootsRes.roots || []
-    if (!loraRoot.value && loraRoots.value.length) loraRoot.value = loraRoots.value[0]!
+    if (!loraRoot.value && loraRoots.value.length) {
+      loraRoot.value = findDownloadRootOption(loraRoots.value, ui.settings.default_lora_root) || loraRoots.value[0]!
+    }
     loraFolderNodes.value = tree
   } catch {
     loraRoots.value = []
@@ -469,13 +509,14 @@ function formatBytesShort(bytes: number): string {
 
 function selectedMissingLorasForCandidate(c: RecipeImportCandidate): RecipeLoraEntry[] {
   return (c.analysis.loras || []).filter(
-    (lora) => isLoraDownloadableMissing(lora) && selectedMissingKeys.value.has(loraDedupeKey(lora)),
+    (lora) => !lora.exclude && isLoraDownloadableMissing(lora) && selectedMissingKeys.value.has(loraDedupeKey(lora)),
   )
 }
 
 const primaryReviewIsNext = computed(() => showMissingStep.value)
 
-function onReviewPrimary(): void {
+function onReviewPrimary(event?: MouseEvent): void {
+  if (event && event.detail > 1) return
   reviewAttempted.value = true
   if (!enabledCandidates.value.length || reviewHasEmptyTitle.value) return
   if (primaryReviewIsNext.value) {
@@ -490,6 +531,8 @@ function onReviewPrimary(): void {
 function submitImport(withDownloads: boolean): void {
   reviewAttempted.value = true
   if (!enabledCandidates.value.length || reviewHasEmptyTitle.value || submitBusy.value) return
+  if (withDownloads && selectedLoraCount.value > 0 && !loraRoot.value) return
+  submitBusy.value = true
   const jobs: RecipeImportJobSpec[] = enabledCandidates.value.map((c) => ({
     candidateKey: c.key,
     sourceType: c.sourceType,
@@ -506,24 +549,48 @@ function submitImport(withDownloads: boolean): void {
   importWizardState.close()
   void runRecipeImportWithTasks(jobs, () => {
     void queryClient.invalidateQueries({ queryKey: ['recipes'] })
+  }).finally(() => {
+    submitBusy.value = false
   })
 }
 
 const backLabel = computed(() => t('common.actions.back', {}))
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
-  if (dirDialogOpen.value) return
-  event.stopPropagation()
-  importWizardState.close()
+  if (event.key === 'Escape') {
+    if (event.defaultPrevented || event.isComposing || dirDialogOpen.value) return
+    if (loraNewFolderOpen.value) {
+      loraNewFolderOpen.value = false
+      loraNewFolderName.value = ''
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    importWizardState.close()
+    return
+  }
+  if (event.key === 'Tab') {
+    trapDialogTab(document.querySelector<HTMLElement>('[data-testid="recipe-import-wizard"]'), event)
+  }
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('keydown', onKeydown)
   void loadLoraLocationData()
+  void nextTick(() => {
+    document.querySelector<HTMLTextAreaElement>('[data-testid="import-source-textarea"]')?.focus({ preventScroll: true })
+  })
 })
+watch(
+  () => importWizardState.open,
+  (isOpen, wasOpen) => {
+    if (!isOpen && wasOpen) restoreDialogTriggerFocus(previousActiveEl, '[data-testid="toolbar-import"]')
+  },
+)
+
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('keydown', onKeydown)
+  restoreDialogTriggerFocus(previousActiveEl, '[data-testid="toolbar-import"]')
 })
 
 const infoBtnClass = 'grid size-5 place-items-center rounded text-muted hover:bg-hover hover:text-ink'
@@ -541,6 +608,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
       <div
         role="dialog"
         aria-modal="true"
+        data-state="open"
         :aria-label="t('webui.recipes.importWizard.title', {})"
         data-testid="recipe-import-wizard"
         class="flex max-h-[92vh] w-[min(880px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-line-strong bg-sheet text-ink shadow-[var(--lm-menu-shadow)]"
@@ -616,6 +684,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                 :class="sourceErrors.length ? 'border-danger/60' : ''"
                 :placeholder="t('webui.recipes.importWizard.sourcePlaceholder', {})"
                 data-testid="import-source-textarea"
+                @input="sourceErrors = []"
               />
               <ul v-if="sourceErrors.length" class="mt-2 space-y-1" role="alert" data-testid="import-source-errors">
                 <li v-for="(err, i) in sourceErrors" :key="i" class="m-0 list-none break-words text-xs text-danger" data-testid="import-source-error">{{ err }}</li>
@@ -693,8 +762,8 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                 <div class="flex items-start gap-3">
                   <!-- Thumb -->
                   <div class="relative h-[74px] w-[56px] flex-none overflow-hidden rounded-lg border border-line bg-surface-2">
-                    <img v-if="candidateThumb(c)" :src="candidateThumb(c)" :alt="c.title" class="h-full w-full object-cover" />
-                    <video v-else-if="candidateVideoUrl(c)" :src="candidateVideoUrl(c)" muted playsinline preload="metadata" class="h-full w-full object-cover" />
+                    <img v-if="candidateThumb(c)" :src="candidateThumb(c)" :style="candidateMediaStyle(c)" :alt="c.title" data-testid="import-review-thumb" class="h-full w-full object-cover" />
+                    <video v-else-if="candidateVideoUrl(c)" :src="candidateVideoUrl(c)" :style="candidateMediaStyle(c)" muted playsinline preload="metadata" class="h-full w-full object-cover" />
                     <div v-else class="grid h-full w-full place-items-center text-muted">
                       <Film :size="20" :stroke-width="1.8" aria-hidden="true" />
                     </div>
@@ -776,6 +845,43 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                     </div>
                   </div>
                 </div>
+
+                <!-- Matched checkpoint & LoRAs review with per-item exclude control -->
+                <div
+                  v-if="candidateCheckpoint(c) || (c.analysis.loras || []).length"
+                  class="mt-2.5 space-y-1 border-t border-line pt-2"
+                  :data-testid="`import-resource-list-${c.key}`"
+                >
+                  <div
+                    v-if="candidateCheckpoint(c)"
+                    class="flex items-center gap-2 rounded-md bg-surface-2/60 px-2 py-1 text-xs"
+                    data-testid="import-resource-checkpoint"
+                  >
+                    <span class="min-w-0 flex-1 truncate text-ink">{{ checkpointDisplayName(candidateCheckpoint(c)) }}</span>
+                    <span class="lm-t-micro shrink-0" :class="resourceStatusClass(candidateCheckpoint(c)!)">{{ resourceStatusText(candidateCheckpoint(c)!) }}</span>
+                  </div>
+                  <div class="max-h-32 space-y-0.5 overflow-y-auto">
+                    <label
+                      v-for="(l, lIdx) in (c.analysis.loras || [])"
+                      :key="lIdx"
+                      class="flex items-center gap-2 rounded px-1.5 py-0.5 hover:bg-hover"
+                      :class="l.exclude || l.isDeleted ? 'opacity-55' : ''"
+                    >
+                      <input
+                        type="checkbox"
+                        class="size-3 flex-none accent-accent"
+                        :checked="!l.exclude && !l.isDeleted"
+                        :disabled="Boolean(l.isDeleted) || !c.enabled"
+                        :title="t('webui.download.wizard.includeLabel', {})"
+                        :data-testid="`import-lora-include-${c.key}-${lIdx}`"
+                        @change="toggleLoraExcluded(l)"
+                      />
+                      <span class="min-w-0 flex-1 truncate lm-t-micro text-ink">{{ loraDisplayName(l) }}</span>
+                      <span v-if="l.base_model && c.baseModel && l.base_model !== c.baseModel" class="shrink-0 lm-t-micro text-amber">{{ l.base_model }}</span>
+                      <span class="shrink-0 lm-t-micro" :class="resourceStatusClass(l)">{{ resourceStatusText(l) }}</span>
+                    </label>
+                  </div>
+                </div>
               </li>
             </ul>
 
@@ -834,7 +940,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                       <span v-if="row.earlyAccess" class="rounded bg-amber-500/15 px-1.5 py-0.5 lm-t-micro font-medium text-amber">{{ t('recipes.controls.import.earlyAccess', {}) }}</span>
                       <span v-if="row.deleted" class="rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-muted" :title="t('webui.recipes.importWizard.deletedLoraTip', {})">{{ t('recipes.resources.deleted', {}) }}</span>
                     </div>
-                    <p class="m-0 truncate text-xs text-muted">· {{ row.recipeTitles.join(', ') }}</p>
+                    <p class="m-0 truncate text-xs text-muted">{{ row.recipeTitles.join(', ') }}</p>
                   </div>
                   <span class="flex-none font-mono text-xs text-muted">{{ row.sizeBytes ? formatBytesShort(row.sizeBytes) : '' }}</span>
                 </label>
@@ -851,6 +957,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                   :aria-label="t('sidebar.createFolder', {})"
                   :title="t('sidebar.createFolder', {})"
                   :disabled="!loraRoot"
+                  data-testid="import-lora-new-folder-toggle"
                   @click="loraNewFolderOpen = !loraNewFolderOpen; loraNewFolderName = ''"
                 >
                   <FolderPlus :size="14" :stroke-width="1.8" aria-hidden="true" />
@@ -944,7 +1051,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
               <button
                 type="button"
                 class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
-                :disabled="!enabledCandidates.length || reviewHasEmptyTitle || (showMissingStep && selectedLoraCount === 0)"
+                :disabled="!enabledCandidates.length || reviewHasEmptyTitle || (selectedLoraCount > 0 && !loraRoot)"
                 data-testid="import-missing-submit"
                 @click="submitImport(true)"
               >

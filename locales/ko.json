@@ -4686,6 +4686,7 @@
                 "fileCountMany": "파일 {count}개",
                 "weightFileOne": "파일 1개 선택됨",
                 "weightFilesMany": "파일 {count}개 선택됨",
+                "weightFilesCount": "[TODO: Translate] {count} files",
                 "selectedItemsCount": "항목 {count}개"
             },
             "summary": {

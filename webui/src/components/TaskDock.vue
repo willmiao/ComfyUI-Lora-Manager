@@ -219,7 +219,7 @@ function hasCounters(task: TaskEntry): boolean {
               {{ t('webui.tasks.okShort', {}) }} {{ task.counters?.ok ?? 0 }} · {{ t('webui.tasks.failShort', {}) }} {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · {{ t('webui.tasks.skipShort', {}) }} {{ task.counters.skip }}</template>
             </p>
             <p v-if="task.bytesLabel" class="mt-0.5 font-mono lm-t-micro text-muted">{{ task.bytesLabel }}</p>
-            <p v-if="task.errorText" class="mt-1 break-words lm-t-label text-danger">{{ task.errorText }}</p>
+            <p v-if="task.errorText" class="mt-1 break-words lm-t-label" :class="task.status === 'rate_limited' ? 'text-amber' : 'text-danger'">{{ task.errorText }}</p>
           </div>
         </div>
       </div>

@@ -429,7 +429,7 @@ export async function runSequentialDownloadBatch(
             status: 'rate_limited',
             canCancel: false,
             errorText: attempt.message,
-            detail: t('webui.tasks.rateLimited', {}),
+            detail: '',
             ...retryPatch(job),
           })
           outcome = {

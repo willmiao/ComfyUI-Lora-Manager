@@ -109,7 +109,7 @@ function parseBareHuggingFaceRepo(trimmed: string): string | null {
 
 export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: ParsedDownloadUrl } | { ok: false; error: string } {
   const trimmed = (rawUrl || '').trim()
-  if (!trimmed) return { ok: false, error: 'Empty URL' }
+  if (!trimmed) return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
   const bareRepo = parseBareHuggingFaceRepo(trimmed)
   if (bareRepo) {
     return {
@@ -121,9 +121,9 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
   try {
     u = new URL(trimmed)
   } catch {
-    return { ok: false, error: 'Not a valid URL' }
+    return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
   }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: 'URL must use http(s)' }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
   const host = u.hostname.toLowerCase().replace(/^www\./, '')
 
   // Civitai direct download links /api/download/models/<versionId> (classic parseDownloadUrl).
@@ -131,7 +131,7 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     const dlMatch = u.pathname.match(/^\/api\/download\/models\/(\d+)\/?$/)
     if (dlMatch) {
       const fileId = u.searchParams.get('fileId')
-      if (fileId !== null && !/^\d+$/.test(fileId)) return { ok: false, error: 'fileId must be numeric' }
+      if (fileId !== null && !/^\d+$/.test(fileId)) return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
       return {
         ok: true,
         value: { rawUrl: trimmed, family: 'civitai', modelVersionId: dlMatch[1]!, fileId: fileId || null },
@@ -143,17 +143,21 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
       if (versionRaw !== null && !/^\d+$/.test(versionRaw)) {
         return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
       }
+      const fileIdRaw = u.searchParams.get('fileId')
+      if (fileIdRaw !== null && !/^\d+$/.test(fileIdRaw)) {
+        return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
+      }
       return {
         ok: true,
-        value: { rawUrl: trimmed, family: 'civitai', modelId: modelMatch[1]!, modelVersionId: versionRaw },
+        value: { rawUrl: trimmed, family: 'civitai', modelId: modelMatch[1]!, modelVersionId: versionRaw, fileId: fileIdRaw || null },
       }
     }
-    return { ok: false, error: 'Expected a Civitai model page or /api/download/models URL' }
+    return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
   }
 
   if (CIVARCHIVE_HOSTS.has(host)) {
     const match = u.pathname.match(/^\/models\/(\d+)(?:\/|$)/)
-    if (!match) return { ok: false, error: 'Expected a CivArchive /models/<id> URL' }
+    if (!match) return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
     const versionRaw = u.searchParams.get('modelVersionId')
     if (versionRaw !== null && !/^\d+$/.test(versionRaw)) {
       return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
@@ -173,10 +177,10 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
   if (HF_HOSTS.has(host)) {
     const segs = u.pathname.split('/').filter(Boolean).map((s) => decodeURIComponent(s))
     if (segs.length < 2 || ['datasets', 'spaces', 'models'].includes(segs[0]!.toLowerCase()) && segs[0]!.toLowerCase() !== 'models') {
-      return { ok: false, error: 'Expected Hugging Face repository URL like https://huggingface.co/owner/repo' }
+      return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
     }
     const ownerRepo = segs[0]!.toLowerCase() === 'models' ? segs.slice(1, 3) : segs.slice(0, 2)
-    if (ownerRepo.length < 2) return { ok: false, error: 'Invalid Hugging Face repo path' }
+    if (ownerRepo.length < 2) return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
     const rest = segs[0]!.toLowerCase() === 'models' ? segs.slice(3) : segs.slice(2)
     let revision = ''
     let preselectFilename: string | undefined
@@ -201,7 +205,7 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     const platform = MODELSCOPE_AI_HOSTS.has(host) ? 'modelscope-ai' : 'modelscope'
     const segs = u.pathname.split('/').filter(Boolean).map((s) => decodeURIComponent(s))
     let rest = segs[0]?.toLowerCase() === 'models' ? segs.slice(1) : segs
-    if (rest.length < 2) return { ok: false, error: 'Expected ModelScope URL like https://modelscope.cn/models/owner/repo' }
+    if (rest.length < 2) return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
     const repo = `${rest[0]}/${rest[1]}`
     rest = rest.slice(2)
     let revision = 'master'
@@ -225,7 +229,7 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
 
   if (OPENMODELDB_HOSTS.has(host)) {
     const match = u.pathname.match(/^\/models\/([A-Za-z0-9_][A-Za-z0-9_.-]*)\/?$/)
-    if (!match) return { ok: false, error: 'Expected an OpenModelDB model URL like https://openmodeldb.info/models/4x-UltraSharp' }
+    if (!match) return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
     return {
       ok: true,
       value: {
@@ -238,7 +242,7 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     }
   }
 
-  return { ok: false, error: 'Supported: Civitai, CivArchive, Hugging Face (or owner/repo), ModelScope or OpenModelDB URLs' }
+  return { ok: false, error: t('modals.download.errors.invalidUrl', {}) }
 }
 
 /** Splits whitespace/newlines, dedupes, and enforces single source-family per batch. */
@@ -272,7 +276,7 @@ export function parseDownloadBatchUrls(text: string): ParsedDownloadBatch {
       items: [],
       errors: [
         ...errors,
-        { line: '', error: 'Mixed source families: submit Civitai and external repository URLs in separate batches.' },
+        { line: '', error: t('modals.download.errors.mixedSources', {}) },
       ],
     }
   }
@@ -399,9 +403,9 @@ export function resolveLinkedFile(
   if (match) return { file: match }
   const all = version.files || []
   if (all.some((f) => String(f.id) === String(fileId))) {
-    return { file: null, error: `Linked file ${fileId} is not a downloadable model file.` }
+    return { file: null, error: t('modals.download.errors.linkedFileNotWeightFile', { fileId }) }
   }
-  return { file: null, error: `File ${fileId} was not found in this version.` }
+  return { file: null, error: t('modals.download.errors.linkedFileNotFound', { fileId }) }
 }
 
 export function defaultFileForVersion(version: WizardVersion): VersionFile | null {

@@ -34,7 +34,7 @@ describe('downloadWizard pure URL & version helpers', () => {
     expect(ms).toMatchObject({ ok: true, value: { family: 'external', platform: 'modelscope', repo: 'org/model' } })
     const mixed = parseDownloadBatchUrls('https://civitai.com/models/1\nhttps://huggingface.co/a/b')
     expect(mixed.items).toHaveLength(0)
-    expect(mixed.errors.some((e) => e.error.includes('Mixed source families'))).toBe(true)
+    expect(mixed.errors.some((e) => e.error.includes('Cannot mix Civitai'))).toBe(true)
     const dup = parseDownloadBatchUrls('https://civitai.com/models/1 https://civitai.com/models/1')
     expect(dup.items).toHaveLength(1)
   })

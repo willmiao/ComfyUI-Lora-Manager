@@ -50,6 +50,8 @@ import { batchSummaryState, downloadWizardState, type DownloadJobSpec } from '@/
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { formatFileSize } from '@/lib/format'
+import { blurAmount, shouldBlurPreview } from '@/lib/nsfw'
+import { restoreDialogTriggerFocus, trapDialogTab } from '@/lib/dialogFocus'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 import { civitaiHostFromSettings } from '@/lib/civitaiUrl'
@@ -78,6 +80,7 @@ interface ReviewItem {
   targetLibrary?: DownloadWizardPrefix | null
   foreignLibraryReason?: string
   requestedVersionMissing?: boolean
+  linkedFileError?: boolean
 }
 
 const USE_DEFAULT_PATH_KEY_PREFIX = 'use_default_path_'
@@ -209,6 +212,7 @@ function selectSingleVersion(item: ReviewItem, version: WizardVersion): void {
   if (item.error.startsWith('Linked file') || item.error.startsWith('File ')) item.error = ''
   item.parsed.fileId = null
   item.requestedVersionMissing = false
+  if (item.linkedFileError) { item.error = ''; item.linkedFileError = false }
 }
 
 function toggleVersionMulti(item: ReviewItem, version: WizardVersion): void {
@@ -228,7 +232,7 @@ function toggleVersionMulti(item: ReviewItem, version: WizardVersion): void {
     }
   }
   item.parsed.fileId = null
-  if (item.error.startsWith('Linked file') || item.error.startsWith('File ')) item.error = ''
+  if (item.linkedFileError) { item.error = ''; item.linkedFileError = false }
   if (item.selectedVersionIds.length) item.requestedVersionMissing = false
 }
 
@@ -485,19 +489,35 @@ const destinationSummaryTitle = computed(() => {
   const ver = itemVersionNamesLabel(first)
   const head = ver ? `${first.title} · ${ver}` : first.title
   return items.length > 1
-    ? `${head} · ${t('webui.download.wizard.selectedItemsCount', { count: items.length })}`
+    ? `${t('webui.download.wizard.selectedItemsCount', { count: items.length })}: ${items.slice(0, 2).map((it) => it.title).join(', ')}`
     : head
 })
 
-const destinationThumbUrl = computed(() => {
+const destinationThumb = computed<{ url: string; nsfwLevel: number }>(() => {
   for (const item of activeSelectedItems.value) {
-    const v = selectedVersionFor(item) as (WizardVersion & { images?: Array<{ url?: unknown }>; imageUrl?: unknown }) | null
-    const fromImages = v?.images?.[0]?.url
-    if (typeof fromImages === 'string' && fromImages) return fromImages
-    if (typeof v?.imageUrl === 'string' && v.imageUrl) return v.imageUrl
+    const v = selectedVersionFor(item) as (WizardVersion & {
+      images?: Array<{ url?: unknown; nsfwLevel?: unknown }>
+      imageUrl?: unknown
+    }) | null
+    const imgs = Array.isArray(v?.images) ? v.images : []
+    const safeImg = imgs.find((img) => typeof img?.url === 'string' && img.url && !shouldBlurPreview(Number(img.nsfwLevel ?? 0), ui.settings))
+    const firstImg = safeImg || imgs.find((img) => typeof img?.url === 'string' && img.url)
+    if (firstImg && typeof firstImg.url === 'string') {
+      return { url: firstImg.url, nsfwLevel: Number(firstImg.nsfwLevel ?? 0) }
+    }
+    if (typeof v?.imageUrl === 'string' && v.imageUrl) return { url: v.imageUrl, nsfwLevel: 0 }
   }
-  return ''
+  return { url: '', nsfwLevel: 0 }
 })
+
+const thumbLoadError = ref(false)
+watch(() => destinationThumb.value.url, () => { thumbLoadError.value = false })
+
+const destinationThumbStyle = computed(() =>
+  shouldBlurPreview(destinationThumb.value.nsfwLevel, ui.settings)
+    ? { filter: `blur(${blurAmount(ui.settings)}px)` }
+    : undefined,
+)
 
 const weightFilesMetaText = computed(() => {
   const n = finalJobs.value.length
@@ -604,7 +624,7 @@ async function loadReviewItems(): Promise<void> {
             item.selectedFileIds = linked.file && !isFileAlreadyInLibrary(chosen, linked.file)
               ? [linked.file.id as string | number]
               : defaultSelectedFileIdsForVersion(chosen)
-            if (linked.error) item.error = linked.error
+            if (linked.error) { item.error = linked.error; item.linkedFileError = true }
           }
           item.title = resolveModelTitle(item, chosen || explicitMatch || item.versions[0])
         } else if (item.parsed.modelVersionId) {
@@ -649,7 +669,7 @@ async function loadReviewItems(): Promise<void> {
           item.selectedFileIds = linked.file && !isFileAlreadyInLibrary(version, linked.file)
             ? [linked.file.id as string | number]
             : defaultSelectedFileIdsForVersion(version)
-          if (linked.error) item.error = linked.error
+          if (linked.error) { item.error = linked.error; item.linkedFileError = true }
         }
       } catch (e) {
         item.error = formatReviewLoadError(e)
@@ -718,6 +738,7 @@ function handleUrlsNext(): void {
     targetLibrary: null,
     foreignLibraryReason: '',
     requestedVersionMissing: false,
+    linkedFileError: false,
   }))
   step.value = 'review'
   markVisited('review')
@@ -944,12 +965,6 @@ function fileFormatLabel(f: VersionFile): string {
 function weightFilesFor(item: ReviewItem): VersionFile[] {
   const version = selectedVersionFor(item)
   return version ? filterWeightFiles(version) : []
-}
-
-function nonWeightOmittedCount(item: ReviewItem): number {
-  const v = selectedVersionFor(item)
-  if (!v?.files) return 0
-  return Math.max(0, v.files.length - filterWeightFiles(v).length)
 }
 
 function currentItemFileIds(item: ReviewItem): Array<string | number> {
@@ -1188,7 +1203,10 @@ function focusUrlTextarea(): void {
 function startWizardFlow(): void {
   resetWizard()
   if (downloadWizardState.autoAdvance) {
-    void nextTick(() => handleUrlsNext())
+    void nextTick(() => {
+      void handleUrlsNext()
+      document.querySelector<HTMLElement>('[data-testid="download-wizard"]')?.focus({ preventScroll: true })
+    })
   } else {
     focusUrlTextarea()
   }
@@ -1230,36 +1248,42 @@ function onUrlPaste(event: ClipboardEvent): void {
   })
 }
 
+// Captured in setup (component is v-if mounted on open) before any focus moves inside dialog.
+const previousActiveEl = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+  ? document.activeElement
+  : null
+
 function onKeydown(event: KeyboardEvent): void {
   if (!downloadWizardState.open) return
   if (event.key === 'Escape') {
-    if (event.defaultPrevented) return
+    if (event.defaultPrevented || event.isComposing) return
+    // Bubble phase: inner widgets (FolderTree input etc.) already consumed Escape via .stop.
+    if (newFolderOpen.value) { closeWizardNewFolder(); return }
     event.preventDefault()
-    event.stopImmediatePropagation()
+    event.stopPropagation()
     downloadWizardState.close()
     return
   }
   if (event.key === 'Tab') {
-    const root = document.querySelector<HTMLElement>('[data-testid="download-wizard"]')
-    if (!root) return
-    const focusables = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]'))
-      .filter((el) => el.style.display !== 'none')
-    if (!focusables.length) return
-    const first = focusables[0]!
-    const last = focusables[focusables.length - 1]!
-    const active = document.activeElement
-    if (event.shiftKey && (active === first || !root.contains(active))) { event.preventDefault(); last.focus() }
-    else if (!event.shiftKey && (active === last || !root.contains(active))) { event.preventDefault(); first.focus() }
+    trapDialogTab(document.querySelector<HTMLElement>('[data-testid="download-wizard"]'), event)
   }
 }
 
 onMounted(() => {
   if (downloadWizardState.open) startWizardFlow()
-  window.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('keydown', onKeydown)
 })
 
+watch(
+  () => downloadWizardState.open,
+  (isOpen, wasOpen) => {
+    if (!isOpen && wasOpen) restoreDialogTriggerFocus(previousActiveEl, '[data-testid="toolbar-download"]')
+  },
+)
+
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('keydown', onKeydown)
+  restoreDialogTriggerFocus(previousActiveEl, '[data-testid="toolbar-download"]')
 })
 </script>
 
@@ -1275,13 +1299,16 @@ onBeforeUnmount(() => {
       <div
         role="dialog"
         aria-modal="true"
+        aria-labelledby="download-wizard-title"
+        data-state="open"
+        tabindex="-1"
         data-testid="download-wizard"
         class="flex max-h-[92vh] w-[min(880px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-line-strong bg-sheet text-ink shadow-[var(--lm-menu-shadow)]"
       >
         <!-- Header + Dynamic clickable stepper -->
         <div class="border-b border-line px-5 pb-4 pt-4">
           <div class="flex items-center justify-between">
-            <h2 class="lm-t-h2 font-semibold text-ink-strong">
+            <h2 id="download-wizard-title" class="lm-t-h2 font-semibold text-ink-strong">
               {{ t('webui.download.wizard.title', {}) }}
             </h2>
             <button
@@ -1513,7 +1540,7 @@ onBeforeUnmount(() => {
                         </span>
                         <span class="flex shrink-0 items-center gap-2.5 text-xs text-ink-soft">
                           <span v-if="!sharedItemBaseModel(item) && v.baseModel" class="text-muted">{{ v.baseModel }}</span>
-                          <span v-if="filterWeightFiles(v).length > 1" class="text-muted">{{ filterWeightFiles(v).length }} files</span>
+                          <span v-if="filterWeightFiles(v).length > 1" class="text-muted">{{ t('webui.download.wizard.weightFilesCount', { count: filterWeightFiles(v).length }) }}</span>
                           <span v-if="versionSizeLabel(v)" class="font-mono">{{ versionSizeLabel(v) }}</span>
                         </span>
                       </div>
@@ -1639,9 +1666,6 @@ onBeforeUnmount(() => {
                     </div>
                   </button>
                 </div>
-                <p v-if="nonWeightOmittedCount(item) > 0" class="lm-t-micro text-muted" data-testid="dl-omitted-files-note">
-                  {{ t('webui.download.wizard.omittedFilesNote', { count: nonWeightOmittedCount(item) }) }}
-                </p>
               </template>
             </div>
           </div>
@@ -1655,8 +1679,11 @@ onBeforeUnmount(() => {
               data-testid="dl-destination-summary"
             >
               <img
-                v-if="destinationThumbUrl"
-                :src="destinationThumbUrl"
+                v-if="destinationThumb.url && !thumbLoadError"
+                :src="destinationThumb.url"
+                :style="destinationThumbStyle"
+                @error="thumbLoadError = true"
+                data-testid="dl-destination-thumb"
                 alt=""
                 class="h-12 w-[38px] flex-none rounded-md object-cover"
               />
@@ -1669,7 +1696,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-xs font-semibold text-ink" :title="destinationSummaryTitle">{{ destinationSummaryTitle }}</p>
-                <p class="mt-0.5 font-mono lm-t-micro text-muted">{{ weightFilesMetaText }}</p>
+                <p class="mt-0.5 lm-t-micro text-muted">{{ weightFilesMetaText }}</p>
               </div>
               <button
                 type="button"

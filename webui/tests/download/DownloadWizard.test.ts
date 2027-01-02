@@ -161,7 +161,7 @@ describe('DownloadWizard', () => {
     await settle()
 
     expect(maybe('dl-url-textarea')).not.toBeNull()
-    expect(qAll('dl-url-error').some((el) => el.textContent?.includes('Mixed source families'))).toBe(true)
+    expect(qAll('dl-url-error').some((el) => el.textContent?.includes('Cannot mix Civitai'))).toBe(true)
   })
 
   it('loads versions on Review, renders badges and does not auto-select an On-site only modelVersionId', async () => {

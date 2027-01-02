@@ -4686,6 +4686,7 @@
                 "fileCountMany": "{count} 个文件",
                 "weightFileOne": "已选择 1 个文件",
                 "weightFilesMany": "已选择 {count} 个文件",
+                "weightFilesCount": "[TODO: Translate] {count} files",
                 "selectedItemsCount": "{count} 项"
             },
             "summary": {

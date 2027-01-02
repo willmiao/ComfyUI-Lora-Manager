@@ -4686,6 +4686,7 @@
                 "fileCountMany": "{count} Dateien",
                 "weightFileOne": "1 Datei ausgewählt",
                 "weightFilesMany": "{count} Dateien ausgewählt",
+                "weightFilesCount": "[TODO: Translate] {count} files",
                 "selectedItemsCount": "{count} Elemente"
             },
             "summary": {
