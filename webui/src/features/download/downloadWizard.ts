@@ -572,8 +572,42 @@ export interface DownloadDestinationChoice {
   useDefaultPath: boolean
   rootPath: string
   subfolder: string
-  /** Only lock model_root/use_save_dir_as_root when user explicitly chose a root dropdown value. */
-  lockDefaultRoot?: boolean
+}
+
+/** Mirror of backend DEFAULT_DOWNLOAD_PATH_TEMPLATES (py/utils/constants.py). */
+export const DEFAULT_DOWNLOAD_PATH_TEMPLATES: Record<string, string> = {
+  lora: '{base_model}/{first_tag}',
+  checkpoint: '{base_model}/{first_tag}',
+  embedding: '{base_model}/{first_tag}',
+  workflow: '{base_model}',
+  wildcard: '',
+  other: '',
+}
+
+/**
+ * Raw (unexpanded) download path template for preview. An explicit empty string
+ * in settings means a flat layout; only missing keys fall back to defaults,
+ * matching settings_manager.get_download_path_template.
+ */
+export function downloadPathTemplateFor(modelType: string, rawTemplates: unknown): string {
+  let map: Record<string, unknown> = {}
+  if (typeof rawTemplates === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(rawTemplates)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        map = parsed as Record<string, unknown>
+      }
+    } catch {
+      // Fall back to defaults when stored JSON is malformed.
+    }
+  } else if (rawTemplates && typeof rawTemplates === 'object' && !Array.isArray(rawTemplates)) {
+    map = rawTemplates as Record<string, unknown>
+  }
+  const configured = map[modelType]
+  const raw = typeof configured === 'string'
+    ? configured
+    : (DEFAULT_DOWNLOAD_PATH_TEMPLATES[modelType] ?? '')
+  return raw.trim().replace(/^\/+/, '').replace(/\/+$/, '')
 }
 
 export function sanitizeRelativeSubfolder(value: string): string {
@@ -622,9 +656,9 @@ export function buildCivitaiDownloadBody(opts: {
   if (!opts.destination.useDefaultPath) {
     body.model_root = opts.destination.rootPath
     body.relative_path = sanitizeRelativeSubfolder(opts.destination.subfolder)
-  } else if (opts.destination.lockDefaultRoot && opts.destination.rootPath) {
+  } else if (opts.destination.rootPath) {
+    // Default-path downloads under the selected root resolve the path template beneath it.
     body.model_root = opts.destination.rootPath
-    // Keep the explicitly chosen root as base and resolve the default path template under it.
     body.use_save_dir_as_root = true
   }
   if (opts.source === 'civarchive') body.source = 'civarchive'

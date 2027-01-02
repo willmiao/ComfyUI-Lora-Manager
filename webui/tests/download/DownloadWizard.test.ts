@@ -15,6 +15,7 @@ import {
 } from '@/api/lora'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
+import { useUiStore } from '@/stores/ui'
 import { setI18nMessagesForTests } from '@/i18n'
 import enCatalog from '../../../locales/en.json'
 
@@ -349,6 +350,72 @@ describe('DownloadWizard', () => {
     expect(q('dl-target-preview').textContent).toContain('/models/loras2/style/test')
     expect(q('dl-folder-browser').style.display).not.toBe('none')
     expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(false)
+  })
+
+  it('previews raw root + template pattern for default paths across multiple items with one routing call', async () => {
+    vi.mocked(fetchCivitaiDownloadVersions).mockImplementation(async (modelId) => ({
+      library: 'loras',
+      versions: [
+        { ...singleFileVersion, id: modelId === '42' ? 101 : 102, existsLocally: false, baseModel: modelId === '42' ? 'SDXL 1.0' : 'Pony' },
+      ],
+    }) as never)
+
+    await mountOpenWizard('https://civitai.com/models/42\nhttps://civitai.com/models/43')
+    useUiStore().settings = {
+      default_lora_root: '/models/loras',
+      download_path_templates: { lora: '{base_model}/{author}' },
+    }
+    clickTestId('dl-next') // URLs -> Review
+    await settle()
+    clickTestId('dl-next') // Review -> Destination
+    await settle()
+
+    // Manual mode initially (default switch off), then switch to default path preview.
+    expect(q<HTMLButtonElement>('dl-use-default').getAttribute('aria-checked')).toBe('false')
+    clickTestId('dl-use-default')
+    await nextTick()
+    // One pattern row (no fake per-item resolved subfolders), raw placeholders kept.
+    expect(qAll('dl-target-path-item')).toHaveLength(1)
+    expect(q('dl-target-preview').textContent.trim()).toBe('/models/loras/{base_model}/{author}/')
+    // Routing is only fetched once for root/diffusion context, without version_info for path expansion.
+    expect(vi.mocked(fetchDownloadRouting).mock.calls.length).toBe(1)
+    expect(vi.mocked(fetchDownloadRouting).mock.calls[0]![0]).not.toHaveProperty('version_info')
+
+    const rootSelect = q<HTMLSelectElement>('dl-root-select')
+    rootSelect.value = '/models/loras2'
+    rootSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await nextTick()
+    expect(q('dl-target-preview').textContent.trim()).toBe('/models/loras2/{base_model}/{author}/')
+
+    clickTestId('dl-start-downloads')
+    await settle()
+    const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
+    expect(jobs).toHaveLength(2)
+    for (const job of jobs) {
+      expect(job.body).toMatchObject({
+        use_default_paths: true,
+        model_root: '/models/loras2',
+        use_save_dir_as_root: true,
+      })
+      expect(job.body).not.toHaveProperty('relative_path')
+    }
+  })
+
+  it('falls back to root-only preview for flat (empty) default template', async () => {
+    vi.mocked(fetchLoraRoots).mockResolvedValue({ roots: ['/models/loras'] })
+    await mountOpenWizard('https://civitai.com/models/42')
+    useUiStore().settings = {
+      default_lora_root: '/models/loras',
+      download_path_templates: { lora: '' },
+    }
+    clickTestId('dl-next')
+    await settle()
+    clickTestId('dl-next')
+    await settle()
+
+    clickTestId('dl-use-default')
+    await nextTick()
+    expect(q('dl-target-preview').textContent.trim()).toBe('/models/loras/')
   })
 
   it('submits custom root and subfolder fields and closes wizard immediately on start', async () => {

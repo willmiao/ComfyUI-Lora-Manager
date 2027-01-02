@@ -142,21 +142,33 @@ describe('Batch 2 download runner state machine', () => {
 })
 
 describe('D3 default-path root locking', () => {
-  it('omits model_root and use_save_dir_as_root unless root was explicitly locked by user', () => {
+  it('sends model_root and use_save_dir_as_root whenever default-path mode has a root', () => {
     const auto = buildCivitaiDownloadBody({
       modelId: 1, modelVersionId: 2,
       destination: { useDefaultPath: true, rootPath: '/preselected/default/root', subfolder: '' },
       downloadId: '',
     })
     expect(auto.use_default_paths).toBe(true)
-    expect('model_root' in auto).toBe(false)
-    expect('use_save_dir_as_root' in auto).toBe(false)
+    expect(auto).toMatchObject({
+      model_root: '/preselected/default/root',
+      use_save_dir_as_root: true,
+    })
+    expect('relative_path' in auto).toBe(false)
 
     const locked = buildCivitaiDownloadBody({
       modelId: 1, modelVersionId: 2,
-      destination: { useDefaultPath: true, rootPath: '/user/chosen/root', subfolder: '', lockDefaultRoot: true },
+      destination: { useDefaultPath: true, rootPath: '/user/chosen/root', subfolder: '' },
       downloadId: '',
     })
     expect(locked).toMatchObject({ use_default_paths: true, model_root: '/user/chosen/root', use_save_dir_as_root: true })
+
+    const noRoot = buildCivitaiDownloadBody({
+      modelId: 1, modelVersionId: 2,
+      destination: { useDefaultPath: true, rootPath: '', subfolder: '' },
+      downloadId: '',
+    })
+    expect(noRoot.use_default_paths).toBe(true)
+    expect('model_root' in noRoot).toBe(false)
+    expect('use_save_dir_as_root' in noRoot).toBe(false)
   })
 })

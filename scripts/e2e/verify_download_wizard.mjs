@@ -328,8 +328,13 @@ async function installMocks(page, opts, sandboxRoot, captured) {
     const response = await route.fetch();
     const json = await response.json();
     if (json && typeof json === "object") {
-      if (json.settings && typeof json.settings === "object") json.settings.language = opts.locale;
-      else json.language = opts.locale;
+      if (json.settings && typeof json.settings === "object") {
+        json.settings.language = opts.locale;
+        json.settings.download_path_templates = { lora: "{base_model}/{first_tag}" };
+      } else {
+        json.language = opts.locale;
+        json.download_path_templates = { lora: "{base_model}/{first_tag}" };
+      }
     }
     await route.fulfill({ response, json });
   });
@@ -352,7 +357,7 @@ async function installMocks(page, opts, sandboxRoot, captured) {
         success: true,
         root_kind: "lora",
         resolved_root: sandboxRoot,
-        resolved_subfolder: "",
+        resolved_subfolder: "Flux.1 D/realistic",
         is_diffusion_model: false,
       },
     }),
@@ -566,6 +571,47 @@ async function scenarioExternal(page, opts, base, captured) {
   );
 }
 
+async function scenarioDefaultPathPreview(page, opts, base, sandboxRoot, captured, theme) {
+  console.log(`\n[Default-path preview uses raw template pattern, theme=${theme}]`);
+  await page.context().addCookies([{ name: "lm_ui_mode", value: "next", url: base }]);
+  await openWizardToReview(page, base, "https://civitai.com/models/999001", '[data-testid="dl-version-card"]');
+  await clickRowBody(page, 1003);
+  await page.locator('[data-testid="dl-next"]').click();
+  await page.locator('[data-testid="dl-root-select"]').waitFor({ state: "visible", timeout: 10000 });
+
+  const toggle = page.locator('[data-testid="dl-use-default"]');
+  if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
+  const items = page.locator('[data-testid="dl-target-path-item"]');
+  await page.waitForFunction(
+    (expected) => {
+      const els = Array.from(document.querySelectorAll('[data-testid="dl-target-path-item"]'));
+      return els.length === 1 && els[0]?.textContent?.trim() === expected;
+    },
+    `${sandboxRoot}/{base_model}/{first_tag}/`,
+    { timeout: 5000 },
+  );
+  assert((await items.count()) === 1, "Default-path preview renders a single pattern row across multiple versions");
+  const text = (await items.first().textContent()).trim();
+  assert(text === `${sandboxRoot}/{base_model}/{first_tag}/`, `Default-path preview keeps raw template tokens: ${text}`);
+  assert(!text.includes("Flux.1 D/realistic"), "Default-path preview does not show fake per-version resolved subfolder");
+  await captureShot(page, opts, `civitai-default-path-pattern-${theme}`);
+
+  await page.locator('[data-testid="dl-start-downloads"]').click();
+  const beforeCount = captured.civitai.length;
+  const deadline = Date.now() + 15000;
+  while (captured.civitai.length < beforeCount + 2 && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const bodies = captured.civitai.slice(-2);
+  assert(bodies.length === 2, "Default-path run dispatched two per-version jobs");
+  for (const b of bodies) {
+    assert(
+      b.use_default_paths === true && b.model_root === sandboxRoot && b.use_save_dir_as_root === true && !("relative_path" in b),
+      "Default-path job POST pins the previewed root and template mode: " + JSON.stringify(b),
+    );
+  }
+}
+
 async function runThemePass(opts, base, theme) {
   const browser = await launchBrowser(opts);
   const errors = [];
@@ -596,6 +642,22 @@ async function runThemePass(opts, base, theme) {
     await installMocks(extPage, opts, sandboxRoot, extCaptured);
     await scenarioExternal(extPage, opts, base, extCaptured);
     await extPage.close();
+
+    const defContext = await browser.newContext({ viewport: { width: 1280, height: 960 }, deviceScaleFactor: 1 });
+    await defContext.addCookies([{ name: "lm_ui_mode", value: "next", url: base }]);
+    await defContext.addInitScript((t) => {
+      try {
+        localStorage.setItem("lora_manager_theme", t);
+      } catch {
+        // ignore storage restrictions
+      }
+    }, theme);
+    const defPage = await defContext.newPage();
+    defPage.on("pageerror", (e) => errors.push(String(e)));
+    const defCaptured = { civitai: [], source: [] };
+    await installMocks(defPage, opts, sandboxRoot, defCaptured);
+    await scenarioDefaultPathPreview(defPage, opts, base, sandboxRoot, defCaptured, theme);
+    await defContext.close();
 
     assert(errors.length === 0, "No uncaught page errors: " + JSON.stringify(errors));
   } finally {

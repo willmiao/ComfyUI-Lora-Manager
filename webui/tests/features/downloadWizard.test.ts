@@ -4,6 +4,7 @@ import {
   buildExternalDownloadBody,
   classifyAndParseDownloadUrl,
   defaultFileForVersion,
+  downloadPathTemplateFor,
   fileRoutingGroup,
   needsFileStepForVersion,
   parseDownloadBatchUrls,
@@ -245,7 +246,7 @@ describe('buildCivitaiDownloadBody — default path with explicit root', () => {
     const body = buildCivitaiDownloadBody({
       modelId: 42,
       modelVersionId: 99,
-      destination: { useDefaultPath: true, rootPath: '/custom/loras', subfolder: '', lockDefaultRoot: true },
+      destination: { useDefaultPath: true, rootPath: '/custom/loras', subfolder: '' },
       downloadId: 'dl-test-1',
     })
     expect(body.use_default_paths).toBe(true)
@@ -263,5 +264,17 @@ describe('buildCivitaiDownloadBody — default path with explicit root', () => {
     })
     expect(body).toMatchObject({ use_default_paths: false, model_root: '/custom/loras', relative_path: 'style/sub' })
     expect('use_save_dir_as_root' in body).toBe(false)
+  })
+})
+
+describe('downloadPathTemplateFor', () => {
+  it('returns the raw template with defaults only for missing keys and trims slashes', () => {
+    expect(downloadPathTemplateFor('lora', undefined)).toBe('{base_model}/{first_tag}')
+    expect(downloadPathTemplateFor('lora', { lora: '/{author}/{model_name}/' })).toBe('{author}/{model_name}')
+    // Explicit empty string means flat layout (matches backend get_download_path_template).
+    expect(downloadPathTemplateFor('lora', { lora: '' })).toBe('')
+    expect(downloadPathTemplateFor('other', {})).toBe('')
+    expect(downloadPathTemplateFor('lora', '{"lora": "{first_tag}/{base_model}"}')).toBe('{first_tag}/{base_model}')
+    expect(downloadPathTemplateFor('lora', '{bad json')).toBe('{base_model}/{first_tag}')
   })
 })
