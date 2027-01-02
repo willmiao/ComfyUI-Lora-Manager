@@ -125,6 +125,7 @@ import type { FolderNode, LoraListParams, LoraModel, ModelListResponse, SortValu
 import { useTaskStore } from '@/stores/tasks'
 import StartupMetadataPrompt from '@/features/startup/components/StartupMetadataPrompt.vue'
 import { fetchModelSources } from '@/api/lora'
+import { DEFAULT_UNDO_TOAST_DURATION_MS, resolveUndoToastDurationMs } from '@/lib/undoToast'
 import { enrichSourceMenuState } from '@/lib/modelSource'
 import { requestEnrichModels } from './agentEnrichRunner'
 import { clearNativeTextSelection } from '@/lib/nativeSelection'
@@ -1925,7 +1926,7 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
     void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: folderTreeKey })
     toast.info(t('webui.excluded.restoredToast', {}), {
-      duration: 20000,
+      duration: DEFAULT_UNDO_TOAST_DURATION_MS,
       actionLabel: t('toast.undo.action', {}),
       onAction: async () => {
         try {
@@ -3722,10 +3723,8 @@ async function onConfirmAction(): Promise<void> {
     const failedCount = Math.max(0, paths.length - totalDeleted)
     if (kind === 'bulk-delete' && failedCount === 0) selection.exitBulk()
 
-    // Backend Undo TTL is fixed (~20s): never pause or extend countdown on hover.
-    const rawWindow = res.undo_expires_in_ms
-    const undoDurationMs =
-      typeof rawWindow === 'number' && rawWindow > 0 ? Math.min(20000, Math.max(500, rawWindow)) : 20000
+    // Backend Undo TTL is 10s; follow the authoritative remaining window (no hover pause).
+    const undoDurationMs = resolveUndoToastDurationMs(res)
     if (batchIds.length) {
       let undoUsed = false
       const deletedName =

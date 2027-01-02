@@ -2179,10 +2179,10 @@
             "freesSpace": "釋放 {size}",
             "title": "刪除模型",
             "message": "您確定要刪除此模型及所有相關檔案嗎？",
-            "recoverableWarning": "如果未復原，檔案將在 20 秒後被永久刪除。"
+            "recoverableWarning": "如果未復原，檔案將在 10 秒後被永久刪除。"
         },
         "deleteRecipe": {
-            "recoverableWarning": "此操作可在 20 秒內復原。"
+            "recoverableWarning": "此操作可在 10 秒內復原。"
         },
         "excludeModel": {
             "title": "排除模型",
@@ -4469,7 +4469,7 @@
                 "downloading": "正在下載...",
                 "exitSelection": "離開選取",
                 "selectVersions": "選取版本",
-                "deletedStagedAll": "已從模型庫移除——模型檔案與附屬檔案已暫存，可在 20 秒內復原",
+                "deletedStagedAll": "已從模型庫移除——模型檔案與附屬檔案已暫存，可在 10 秒內復原",
                 "ignoreUpdates": "忽略更新",
                 "selectedCount": "已選擇 {count} 項",
                 "showAllVersions": "顯示所有版本"
@@ -4794,7 +4794,7 @@
             "markedSummary": "已標記 {count} 個 · {bytes}",
             "previewCleanup": "檢視並刪除（{count}）",
             "confirmTitle": "刪除已標記的重複項",
-            "confirmSubtitle": "每個群組保留 1 個檔案 · 20 秒內可復原",
+            "confirmSubtitle": "每個群組保留 1 個檔案 · 10 秒內可復原",
             "confirmDelete": "刪除 {count} 個檔案",
             "confirmDeleteOne": "刪除 1 個檔案",
             "stagedToastOne": "已暫存 1 個重複檔案以供刪除",
@@ -4882,7 +4882,7 @@
                 "deleteFailed": "無法刪除資料夾。它可能在磁碟上已變更。",
                 "permanentBody": "此資料夾在磁碟上的所有內容——包括非模型檔案、預覽圖片與中繼資料附屬檔案——都會立即刪除且無法復原。",
                 "permanentBodyRecipes": "此資料夾在磁碟上的所有內容——包括其他檔案與配方資源——都會立即刪除且無法復原。",
-                "restorableBody": "此資料夾完全為空。您可以在 20 秒內透過提示中的「復原」操作重新建立它。",
+                "restorableBody": "此資料夾完全為空。您可以在 10 秒內透過提示中的「復原」操作重新建立它。",
                 "subtitleRestorable": "空資料夾",
                 "excludedHint": "已隱藏已排除的模型：{count}"
             }

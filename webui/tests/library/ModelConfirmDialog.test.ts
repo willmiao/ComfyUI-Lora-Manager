@@ -58,7 +58,7 @@ describe('ModelConfirmDialog', () => {
     expect(q('model-confirm-dialog').textContent).toContain('/models/loras/dream.safetensors')
     expect(q('model-confirm-dialog').textContent).toContain('20.0 MB')
     expect(document.body.querySelector('#model-confirm-body')?.textContent).toContain('all associated files')
-    expect(q('model-confirm-dialog').textContent).toContain('20 seconds')
+    expect(q('model-confirm-dialog').textContent).toContain('10 seconds')
     expect(q('model-confirm-dialog').textContent).toContain('undo')
     expect(q('model-confirm-accept').textContent?.trim()).toBe('Delete')
 

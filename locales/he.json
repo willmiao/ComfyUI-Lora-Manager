@@ -4469,7 +4469,7 @@
                 "downloading": "[TODO: Translate] Downloading…",
                 "exitSelection": "[TODO: Translate] Exit selection",
                 "selectVersions": "[TODO: Translate] Select versions",
-                "deletedStagedAll": "[TODO: Translate] Removed from library — model file and sidecars staged for 20s undo",
+                "deletedStagedAll": "[TODO: Translate] Removed from library — model file and sidecars staged for 10s undo",
                 "ignoreUpdates": "[TODO: Translate] Ignore updates",
                 "selectedCount": "[TODO: Translate] Selected {count}",
                 "showAllVersions": "[TODO: Translate] Show all versions"
@@ -4794,7 +4794,7 @@
             "markedSummary": "[TODO: Translate] {count} marked · {bytes}",
             "previewCleanup": "[TODO: Translate] Review & delete ({count})",
             "confirmTitle": "[TODO: Translate] Delete marked duplicates",
-            "confirmSubtitle": "[TODO: Translate] Keep 1 file per group · Undo within 20s",
+            "confirmSubtitle": "[TODO: Translate] Keep 1 file per group · Undo within 10s",
             "confirmDelete": "[TODO: Translate] Delete {count} files",
             "confirmDeleteOne": "[TODO: Translate] Delete 1 file",
             "stagedToastOne": "[TODO: Translate] 1 duplicate file staged for deletion",
@@ -4882,7 +4882,7 @@
                 "deleteFailed": "[TODO: Translate] Folder could not be deleted. It may have changed on disk.",
                 "permanentBody": "[TODO: Translate] Everything on disk in this folder — including non-model files, previews and metadata sidecars — is deleted immediately with no Undo.",
                 "permanentBodyRecipes": "[TODO: Translate] Everything on disk in this folder, including other files and recipe assets, is deleted immediately with no Undo.",
-                "restorableBody": "[TODO: Translate] This folder is completely empty. You can recreate it from the toast Undo action within 20 seconds.",
+                "restorableBody": "[TODO: Translate] This folder is completely empty. You can recreate it from the toast Undo action within 10 seconds.",
                 "subtitleRestorable": "[TODO: Translate] Empty folder",
                 "excludedHint": "[TODO: Translate] Hidden excluded models: {count}"
             }

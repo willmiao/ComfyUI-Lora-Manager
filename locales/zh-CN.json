@@ -2179,10 +2179,10 @@
             "freesSpace": "释放 {size}",
             "title": "删除模型",
             "message": "你确定要删除此模型及所有相关文件吗？",
-            "recoverableWarning": "如果不撤销，文件将在 20 秒后被永久删除。"
+            "recoverableWarning": "如果不撤销，文件将在 10 秒后被永久删除。"
         },
         "deleteRecipe": {
-            "recoverableWarning": "此操作可在 20 秒内撤销。"
+            "recoverableWarning": "此操作可在 10 秒内撤销。"
         },
         "excludeModel": {
             "title": "排除模型",
@@ -4469,7 +4469,7 @@
                 "downloading": "正在下载...",
                 "exitSelection": "退出选择",
                 "selectVersions": "选择版本",
-                "deletedStagedAll": "已从模型库移除 —— 模型文件和附属文件已暂存，可在 20 秒内撤销",
+                "deletedStagedAll": "已从模型库移除 —— 模型文件和附属文件已暂存，可在 10 秒内撤销",
                 "ignoreUpdates": "忽略更新",
                 "selectedCount": "已选择 {count}",
                 "showAllVersions": "显示所有版本"
@@ -4794,7 +4794,7 @@
             "markedSummary": "已标记 {count} 个 · {bytes}",
             "previewCleanup": "查看并删除（{count}）",
             "confirmTitle": "删除已标记的重复项",
-            "confirmSubtitle": "每组保留 1 个文件 · 20 秒内可撤销",
+            "confirmSubtitle": "每组保留 1 个文件 · 10 秒内可撤销",
             "confirmDelete": "删除 {count} 个文件",
             "confirmDeleteOne": "删除 1 个文件",
             "stagedToastOne": "已将 1 个重复文件暂存待删除",
@@ -4882,7 +4882,7 @@
                 "deleteFailed": "无法删除文件夹。它可能在磁盘上已发生变化。",
                 "permanentBody": "此文件夹中的所有磁盘内容 —— 包括非模型文件、预览和元数据附属文件 —— 都会被立即删除，且无法撤销。",
                 "permanentBodyRecipes": "此文件夹中的所有磁盘内容 —— 包括其他文件和配方资源 —— 都会被立即删除，且无法撤销。",
-                "restorableBody": "此文件夹完全为空。你可以在 20 秒内通过通知中的“撤销”操作重新创建它。",
+                "restorableBody": "此文件夹完全为空。你可以在 10 秒内通过通知中的“撤销”操作重新创建它。",
                 "subtitleRestorable": "空文件夹",
                 "excludedHint": "隐藏的已排除模型：{count}"
             }

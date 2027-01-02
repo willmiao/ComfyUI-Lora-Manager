@@ -297,13 +297,16 @@ class RecipePersistenceService:
             os.remove(image_path)
 
         await recipe_scanner.remove_recipe(recipe_id)
-        return PersistenceResult(
-            {
-                "success": True,
-                "message": "Recipe deleted successfully",
-                "batch_id": batch_id,
-            }
-        )
+        payload: dict[str, Any] = {
+            "success": True,
+            "message": "Recipe deleted successfully",
+            "batch_id": batch_id,
+        }
+        if batch_id:
+            remaining_ms = await pending_delete_service.remaining_undo_ms([batch_id])
+            if remaining_ms is not None:
+                payload["undo_expires_in_ms"] = remaining_ms
+        return PersistenceResult(payload)
 
     async def update_recipe(self, *, recipe_scanner, recipe_id: str, updates: dict[str, Any]) -> PersistenceResult:
         """Update persisted metadata for a recipe."""
@@ -894,10 +897,15 @@ class RecipePersistenceService:
             if merged_batch_id:
                 # Merge succeeded: one undo action covers the whole bulk.
                 payload["batch_id"] = merged_batch_id
+                active_batch_ids = [merged_batch_id]
             else:
                 # Merge unresolvable (defensive): expose the constituent
                 # batches so the caller can undo them one at a time.
                 payload["batch_ids"] = batch_ids
+                active_batch_ids = batch_ids
+            remaining_ms = await pending_delete_service.remaining_undo_ms(active_batch_ids)
+            if remaining_ms is not None:
+                payload["undo_expires_in_ms"] = remaining_ms
         else:
             payload["batch_id"] = None
 

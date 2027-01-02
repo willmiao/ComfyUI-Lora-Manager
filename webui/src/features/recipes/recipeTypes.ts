@@ -215,4 +215,5 @@ export interface DeleteRecipesResult {
   total_failed?: number
   batch_id?: string | null
   batch_ids?: string[]
+  undo_expires_in_ms?: number
 }

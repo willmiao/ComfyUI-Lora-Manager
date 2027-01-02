@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Folder, LoaderCircle, Trash2, TriangleAlert, X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { type DeleteFolderResultDto, type ResolveFolderCandidate } from '@/api/lora'
+import { DEFAULT_UNDO_TOAST_DURATION_MS } from '@/lib/undoToast'
 import { createModelApi } from '@/api/modelApi'
 import { modelFolderTreeKey } from '@/api/queryKeys'
 import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
@@ -385,8 +386,7 @@ function notifyDeleted(items: Array<{ path: string; result: DeleteFolderResultDt
         ? t('sidebar.deleteFolderResult.successMulti', { name: props.folderRel, count })
         : t('sidebar.deleteFolderResult.success', { name: props.folderRel }),
       {
-        duration: 20000,
-        fixedDeadline: true,
+        duration: DEFAULT_UNDO_TOAST_DURATION_MS,
         actionLabel: t('toast.undo.action', {}),
         onAction: makeUndoAction(items.map((d) => d.path)),
       },
@@ -646,7 +646,7 @@ async function runConfirm(): Promise<void> {
             </p>
           </div>
 
-          <!-- Restorable empty folder: 20s Undo offered in the result toast -->
+          <!-- Restorable empty folder: 10s Undo offered in the result toast -->
           <div
             v-if="!loading && viewState === 'deletable' && isRestorable"
             class="rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-xs leading-relaxed text-ink-soft"

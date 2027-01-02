@@ -246,7 +246,7 @@ describe('DuplicatesWorkspace Batch 4', () => {
     expect(undoToast!.fixedDeadline).toBe(true)
     expect(undoToast!.duration).toBe(14500)
 
-    // Fallback TTL is 20000ms when backend omits window metadata.
+    // Fallback TTL is 10000ms when backend omits window metadata.
     useToastStore().clearAll()
     api.bulkDeleteModelsByPath.mockResolvedValueOnce({
       success: true,
@@ -260,7 +260,7 @@ describe('DuplicatesWorkspace Batch 4', () => {
     const fallbackToast = useToastStore().items.find((item) => item.actionLabel === 'Undo')
     expect(fallbackToast).toBeTruthy()
     expect(fallbackToast!.fixedDeadline).toBe(true)
-    expect(fallbackToast!.duration).toBe(20000)
+    expect(fallbackToast!.duration).toBe(10000)
   })
 
   it('applies visual polish classes: centered cover crop, 11px meta/path labels and single keep signal', async () => {

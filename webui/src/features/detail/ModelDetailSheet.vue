@@ -65,6 +65,7 @@ import {
   setExampleNsfwLevel,
   undoDeleteBatch,
 } from '@/api/lora'
+import { resolveUndoToastDurationMs } from '@/lib/undoToast'
 import { createModelApi } from '@/api/modelApi'
 import { activateWildcard, deactivateWildcard, sendWorkflowToComfy } from '@/api/resourcePages'
 import {
@@ -2889,7 +2890,7 @@ watch(
   },
 )
 
-/* Delete model with 20s Undo toast (reuses ModelConfirmDialog). */
+/* Delete model with 10s Undo toast (reuses ModelConfirmDialog). */
 const modelDelete = reactive({ open: false, busy: false, error: '' })
 
 function openModelDeleteDialog(): void {
@@ -2936,7 +2937,8 @@ async function confirmModelDelete(): Promise<void> {
     emit('close')
     if (batchIds.length) {
       toast.info(t('toast.undo.deleted', { name: deletedName }), {
-        duration: 20000,
+        duration: resolveUndoToastDurationMs(res),
+        fixedDeadline: true,
         actionLabel: t('toast.undo.action', {}),
         onAction: async () => {
           try {

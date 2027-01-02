@@ -143,7 +143,7 @@ describe('DeleteFolderDialog', () => {
     expect(document.activeElement).toBe(q('delete-folder-cancel'))
   })
 
-  it('restorable empty folder offers 20s Undo toast that recreates directory on action', async () => {
+  it('restorable empty folder offers 10s Undo toast that recreates directory on action', async () => {
     mockDeleteFolder
       .mockResolvedValueOnce(deletableManifest({ file_count: 0, dir_count: 0, restorable: true }))
       .mockResolvedValueOnce(deletableManifest({ file_count: 0, dir_count: 0, restorable: true, dry_run: false }))
@@ -160,7 +160,7 @@ describe('DeleteFolderDialog', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
     const toast = useToastStore(pinia).items.find((item) => item.actionLabel === 'Undo')
     expect(toast).toBeTruthy()
-    expect(toast!.duration).toBe(20000)
+    expect(toast!.duration).toBe(10000)
 
     await toast!.onAction?.()
     await settle()

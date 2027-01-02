@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ArrowLeft, Check, Image as ImageIcon, Trash2, X } from '@lucide/vue'
 import { collectBatchIds, undoDeleteBatch, type DuplicateGroup } from '@/api/lora'
+import { resolveUndoToastDurationMs } from '@/lib/undoToast'
 import { createModelApi } from '@/api/modelApi'
 import type { LoraModel } from '@/api/types'
 import {
@@ -468,18 +469,8 @@ async function onConfirmDelete(): Promise<void> {
       deletedCount === 1
         ? t('webui.duplicates.stagedToastOne', {})
         : t('webui.duplicates.stagedToastMany', { count: deletedCount })
-    // Backend Undo TTL is fixed (~20s): never pause or extend countdown on hover.
-    const resRecord = res as Record<string, unknown>
-    const rawWindow =
-      typeof res.undo_expires_in_ms === 'number'
-        ? res.undo_expires_in_ms
-        : typeof resRecord.remaining_ms === 'number'
-          ? (resRecord.remaining_ms as number)
-          : undefined
-    const undoDurationMs =
-      typeof rawWindow === 'number' && rawWindow > 0
-        ? Math.max(500, Math.min(20000, rawWindow))
-        : 20000
+    // Backend Undo TTL is 10s; follow the authoritative remaining window (no hover pause).
+    const undoDurationMs = resolveUndoToastDurationMs(res)
     if (batchIds.length > 0) {
       toast.info(stagedMessage, {
         duration: undoDurationMs,

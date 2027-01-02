@@ -1473,7 +1473,7 @@ describe('ModelDetailSheet — F01 header actions, Notes and Overview grid', () 
     expect(textOf(q('detail-notes-error'))).toContain('Disk full')
   })
 
-  it('confirms Delete model via ModelConfirmDialog, closes sheet and supports 20s Undo', async () => {
+  it('confirms Delete model via ModelConfirmDialog, closes sheet and supports 10s Undo', async () => {
     const { wrapper, toast } = await mountReady()
     const deleteBtn = q('detail-delete-model')
     expect(deleteBtn.parentElement?.classList.contains('ml-auto')).toBe(true)
@@ -1488,9 +1488,25 @@ describe('ModelDetailSheet — F01 header actions, Notes and Overview grid', () 
 
     const undoItem = toast.items.find((item) => item.actionLabel)
     expect(undoItem).toBeTruthy()
-    expect(undoItem?.duration).toBe(20000)
+    expect(undoItem?.duration).toBe(10000)
+    expect(undoItem?.fixedDeadline).toBe(true)
     await undoItem?.onAction?.()
     expect(api.undoDeleteBatch).toHaveBeenCalledWith('batch-1')
+  })
+
+  it('sizes the delete Undo toast from undo_expires_in_ms with fixedDeadline', async () => {
+    api.deleteModelByPath.mockResolvedValueOnce({
+      success: true,
+      batch_id: 'batch-1',
+      undo_expires_in_ms: 8250,
+    })
+    const { toast } = await mountReady()
+    await click(q('detail-delete-model'))
+    await click(q('model-confirm-accept'))
+
+    const undoItem = toast.items.find((item) => item.actionLabel)
+    expect(undoItem?.duration).toBe(8250)
+    expect(undoItem?.fixedDeadline).toBe(true)
   })
 
   it('shows inline error in Delete dialog when Delete model fails and Escape closes only dialog', async () => {

@@ -2179,10 +2179,10 @@
             "freesSpace": "Gibt {size} frei",
             "title": "Modell löschen",
             "message": "Sind Sie sicher, dass Sie dieses Modell und alle zugehörigen Dateien löschen möchten?",
-            "recoverableWarning": "Die Datei wird nach 20 Sekunden endgültig gelöscht, sofern Sie nicht rückgängig machen."
+            "recoverableWarning": "Die Datei wird nach 10 Sekunden endgültig gelöscht, sofern Sie nicht rückgängig machen."
         },
         "deleteRecipe": {
-            "recoverableWarning": "Diese Aktion kann 20 Sekunden lang rückgängig gemacht werden."
+            "recoverableWarning": "Diese Aktion kann 10 Sekunden lang rückgängig gemacht werden."
         },
         "excludeModel": {
             "title": "Modell ausschließen",
@@ -4469,7 +4469,7 @@
                 "downloading": "Wird heruntergeladen...",
                 "exitSelection": "Auswahl beenden",
                 "selectVersions": "Versionen auswählen",
-                "deletedStagedAll": "Aus der Bibliothek entfernt — Modelldatei und Sidecars sind 20 Sekunden lang zum Rückgängigmachen vorgemerkt",
+                "deletedStagedAll": "Aus der Bibliothek entfernt — Modelldatei und Sidecars sind 10 Sekunden lang zum Rückgängigmachen vorgemerkt",
                 "ignoreUpdates": "Updates ignorieren",
                 "selectedCount": "{count} ausgewählt",
                 "showAllVersions": "Alle Versionen anzeigen"
@@ -4794,7 +4794,7 @@
             "markedSummary": "{count} markiert · {bytes}",
             "previewCleanup": "Prüfen und löschen ({count})",
             "confirmTitle": "Markierte Duplikate löschen",
-            "confirmSubtitle": "1 Datei pro Gruppe behalten · 20 Sekunden lang rückgängig machen",
+            "confirmSubtitle": "1 Datei pro Gruppe behalten · 10 Sekunden lang rückgängig machen",
             "confirmDelete": "{count} Dateien löschen",
             "confirmDeleteOne": "1 Datei löschen",
             "stagedToastOne": "1 Duplikatdatei zur Löschung vorgemerkt",
@@ -4882,7 +4882,7 @@
                 "deleteFailed": "Ordner konnte nicht gelöscht werden. Er wurde möglicherweise auf der Festplatte geändert.",
                 "permanentBody": "Alles auf der Festplatte in diesem Ordner — einschließlich Nicht-Modell-Dateien, Vorschauen und Metadaten-Sidecars — wird sofort ohne Rückgängig-Option gelöscht.",
                 "permanentBodyRecipes": "Alles auf der Festplatte in diesem Ordner — einschließlich anderer Dateien und Rezept-Assets — wird sofort ohne Rückgängig-Option gelöscht.",
-                "restorableBody": "Dieser Ordner ist vollständig leer. Sie können ihn innerhalb von 20 Sekunden über die Aktion „Rückgängig“ in der Benachrichtigung wiederherstellen.",
+                "restorableBody": "Dieser Ordner ist vollständig leer. Sie können ihn innerhalb von 10 Sekunden über die Aktion „Rückgängig“ in der Benachrichtigung wiederherstellen.",
                 "subtitleRestorable": "Leerer Ordner",
                 "excludedHint": "Versteckte ausgeschlossene Modelle: {count}"
             }

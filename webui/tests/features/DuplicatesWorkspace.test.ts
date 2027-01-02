@@ -649,7 +649,7 @@ describe('DuplicatesWorkspace', () => {
     await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
     await settle()
 
-    expect(q('[data-testid="dup-confirm-subtitle"]').textContent?.trim()).toBe('Keep 1 file per group · Undo within 20s')
+    expect(q('[data-testid="dup-confirm-subtitle"]').textContent?.trim()).toBe('Keep 1 file per group · Undo within 10s')
     expect(q('[data-testid="dup-confirm-dialog"]').textContent).not.toContain('One file stays kept in every marked group')
     expect(q('[data-testid="dup-confirm-dialog"]').textContent).not.toContain('Safety invariant')
 

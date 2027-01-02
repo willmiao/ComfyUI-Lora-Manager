@@ -2575,3 +2575,17 @@ async def test_remaining_undo_ms_uses_earliest_manifest_expiry(tmp_path: Path, m
     assert ms is not None and 8000 <= ms <= 9100
     assert await service.remaining_undo_ms(["missing"]) is None
     assert await service.remaining_undo_ms([]) is None
+
+
+@pytest.mark.asyncio
+async def test_undo_ttl_is_ten_seconds_and_manifest_keeps_fractional_expiry() -> None:
+    service = PendingDeleteService()
+    assert PENDING_DELETE_TTL_SECONDS == 10
+    manifest = service._build_manifest(
+        batch_id="b1",
+        kind="model",
+        model_type="loras",
+        expires_at=1000.75,
+        entries=[],
+    )
+    assert manifest["expires_at"] == 1000.75

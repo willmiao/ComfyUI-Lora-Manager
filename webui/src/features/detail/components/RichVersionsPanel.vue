@@ -7,6 +7,7 @@ import {
   type UpdateVersionItem,
   type UpdateVersionRecord,
 } from '@/api/lora'
+import { resolveUndoToastDurationMs } from '@/lib/undoToast'
 import { createModelApi } from '@/api/modelApi'
 import { modelListPrefixKey } from '@/api/queryKeys'
 import { filterRichVersions, richVersionBadges } from '@/features/library/updateChecks'
@@ -591,7 +592,8 @@ async function confirmDelete(): Promise<void> {
     const batchIds = collectBatchIds(res)
     deleteTarget.value = null
     toast.info(t('webui.detail.versions.deletedStagedAll', {}), {
-      duration: 20000,
+      duration: resolveUndoToastDurationMs(res),
+      fixedDeadline: true,
       actionLabel: t('toast.undo.action', {}),
       onAction: async () => {
         try {

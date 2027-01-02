@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 import { runtime } from '@/runtime/adapter'
 import { undoDeleteBatch } from '@/api/lora'
+import { resolveUndoToastDurationMs } from '@/lib/undoToast'
 import {
   addNodeClassExclusion,
   fetchWorkflowRegistry,
@@ -773,7 +774,8 @@ export function useRecipeActions() {
 
       if (batchIds.length) {
         toast.info(message, {
-          duration: 20000,
+          duration: resolveUndoToastDurationMs(res),
+          fixedDeadline: true,
           actionLabel: t('toast.undo.action', {}),
           onAction: async () => {
             try {

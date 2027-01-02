@@ -17,7 +17,7 @@ export async function openModelInLibrary(
 
 /**
  * Hand a filtered set of model file paths to the native Library bulk-selection
- * toolbar (Move / Exclude / Delete with 20s Undo) instead of a parallel delete flow.
+ * toolbar (Move / Exclude / Delete with 10s Undo) instead of a parallel delete flow.
  */
 export async function reviewPathsInLibrary(
   router: Router,

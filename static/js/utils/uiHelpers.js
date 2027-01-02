@@ -261,11 +261,11 @@ export function showLoadingToast(message) {
  * @param {Object} [options]
  * @param {string} [options.actionText] - Label for the action button (button omitted when empty)
  * @param {Function} [options.onAction] - Callback invoked at most once on button click
- * @param {number} [options.durationMs=20000] - How long the toast stays visible
+ * @param {number} [options.durationMs=10000] - How long the toast stays visible
  * @param {boolean} [options.countdown=true] - Show a ticking `(N)s` countdown
  */
 export function showActionToast(key, params = {}, type = 'info', options = {}) {
-  const { actionText, onAction, durationMs = 20000, countdown = true } = options;
+  const { actionText, onAction, durationMs = 10000, countdown = true } = options;
 
   const isPlainMessage = typeof key === 'string' && /\s/.test(key);
   const message = isPlainMessage ? key : translate(key, params);

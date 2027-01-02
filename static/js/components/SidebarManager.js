@@ -2243,7 +2243,7 @@ export class SidebarManager {
                 );
             } else if (result.restorable) {
                 // A truly empty folder is reproducible one-for-one, so offer
-                // the same 20s undo affordance the model delete flow uses.
+                // the same 10s undo affordance the model delete flow uses.
                 showActionToast('sidebar.deleteFolderResult.success', { name }, 'success', {
                     actionText: translate('toast.undo.action', {}, 'Undo'),
                     // The undo recreates the very directory that was removed, so

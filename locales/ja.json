@@ -2179,10 +2179,10 @@
             "freesSpace": "{size} を解放します",
             "title": "モデルを削除",
             "message": "このモデルと関連するすべてのファイルを削除してもよろしいですか？",
-            "recoverableWarning": "元に戻さない場合、このファイルは20秒後に完全に削除されます。"
+            "recoverableWarning": "元に戻さない場合、このファイルは10秒後に完全に削除されます。"
         },
         "deleteRecipe": {
-            "recoverableWarning": "この操作は20秒以内であれば元に戻せます。"
+            "recoverableWarning": "この操作は10秒以内であれば元に戻せます。"
         },
         "excludeModel": {
             "title": "モデルを除外",
@@ -4469,7 +4469,7 @@
                 "downloading": "ダウンロード中...",
                 "exitSelection": "選択を終了",
                 "selectVersions": "バージョンを選択",
-                "deletedStagedAll": "ライブラリから削除しました — モデルファイルとサイドカーファイルは 20 秒間復元可能です",
+                "deletedStagedAll": "ライブラリから削除しました — モデルファイルとサイドカーファイルは 10 秒間復元可能です",
                 "ignoreUpdates": "更新を無視",
                 "selectedCount": "{count} 件選択中",
                 "showAllVersions": "すべてのバージョンを表示"
@@ -4794,7 +4794,7 @@
             "markedSummary": "{count} 件をマーク · {bytes}",
             "previewCleanup": "確認して削除（{count}）",
             "confirmTitle": "マーク済みの重複を削除",
-            "confirmSubtitle": "各グループ 1 ファイルを保持 · 20 秒以内に元に戻せます",
+            "confirmSubtitle": "各グループ 1 ファイルを保持 · 10 秒以内に元に戻せます",
             "confirmDelete": "{count} 件のファイルを削除",
             "confirmDeleteOne": "1 件のファイルを削除",
             "stagedToastOne": "1 件の重複ファイルを削除予定にしました",
@@ -4882,7 +4882,7 @@
                 "deleteFailed": "フォルダを削除できませんでした。ディスク上で変更された可能性があります。",
                 "permanentBody": "このフォルダのディスク上にあるすべてのもの（モデル以外のファイル、プレビュー、メタデータのサイドカーファイルを含む）が、元に戻せない状態で即座に削除されます。",
                 "permanentBodyRecipes": "このフォルダのディスク上にあるすべてのもの（その他のファイルやレシピのアセットを含む）が、元に戻せない状態で即座に削除されます。",
-                "restorableBody": "このフォルダは完全に空です。20 秒以内に通知の「元に戻す」操作から再作成できます。",
+                "restorableBody": "このフォルダは完全に空です。10 秒以内に通知の「元に戻す」操作から再作成できます。",
                 "subtitleRestorable": "空のフォルダ",
                 "excludedHint": "非表示の除外モデル：{count}"
             }

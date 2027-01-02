@@ -133,11 +133,11 @@ describe('UI helper DOM utilities', () => {
 
     const countdown = toast.querySelector('.toast-countdown');
     expect(countdown).not.toBeNull();
-    expect(countdown.textContent).toBe('(20s)');
+    expect(countdown.textContent).toBe('(10s)');
 
     // Ticking one second updates the countdown text
     vi.advanceTimersByTime(1000);
-    expect(countdown.textContent).toBe('(19s)');
+    expect(countdown.textContent).toBe('(9s)');
 
     // Drain remaining timers so no state leaks into other tests
     vi.advanceTimersByTime(20000);
@@ -208,7 +208,7 @@ describe('UI helper DOM utilities', () => {
     // Advancing past the full duration must not tick the countdown further,
     // throw, or re-dismiss the already-dismissed toast
     vi.advanceTimersByTime(60000);
-    expect(countdown.textContent).toBe('(20s)');
+    expect(countdown.textContent).toBe('(10s)');
 
     toast.dispatchEvent(new Event('transitionend', { bubbles: true }));
     expect(document.querySelector('.toast-container .toast')).toBeNull();

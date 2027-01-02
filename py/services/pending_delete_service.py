@@ -1,7 +1,7 @@
 """Pending-delete staging service.
 
 Stages model/recipe deletes into hidden per-root staging directories so a
-30-second undo window can restore them before the physical purge runs. The
+10-second undo window can restore them before the physical purge runs. The
 service is the foundation for the delete-undo feature: every staged batch is
 described by a ``manifest.json`` which is the ONLY source of truth.
 
@@ -46,7 +46,7 @@ from ..utils import settings_paths
 logger = logging.getLogger(__name__)
 
 # Undo window in seconds before a staged batch becomes purge-eligible.
-PENDING_DELETE_TTL_SECONDS = 20
+PENDING_DELETE_TTL_SECONDS = 10
 # Hidden staging directory name placed inside each deleted model's own folder
 # (sibling of the model artifacts) and under the settings dir for recipes.
 PENDING_DELETE_DIR_NAME = ".lm-pending-delete"
@@ -211,7 +211,7 @@ class PendingDeleteService:
                     batch_id=batch_id,
                     kind="model",
                     model_type=self._resolve_model_type(scanner),
-                    expires_at=int(time.time()) + PENDING_DELETE_TTL_SECONDS,
+                    expires_at=time.time() + PENDING_DELETE_TTL_SECONDS,
                     entries=staged_pairs,
                     model_snapshot=cached_entry,
                 )
@@ -280,7 +280,7 @@ class PendingDeleteService:
                     batch_id=batch_id,
                     kind="recipe",
                     model_type=None,
-                    expires_at=int(time.time()) + PENDING_DELETE_TTL_SECONDS,
+                    expires_at=time.time() + PENDING_DELETE_TTL_SECONDS,
                     entries=staged_pairs,
                     recipe_snapshot=recipe_data,
                 )
@@ -374,7 +374,7 @@ class PendingDeleteService:
             # becomes the ONLY source of truth for every merged file, wherever
             # it physically lives.
             winner_manifest["expires_at"] = (
-                int(time.time()) + PENDING_DELETE_TTL_SECONDS
+                time.time() + PENDING_DELETE_TTL_SECONDS
             )
             if merged_sources:
                 winner_manifest["merged_sources"] = merged_sources
@@ -1128,7 +1128,7 @@ class PendingDeleteService:
         batch_id: str,
         kind: str,
         model_type: Optional[str],
-        expires_at: int,
+        expires_at: float,
         entries: Sequence[Dict[str, Any]],
         model_snapshot: Any = None,
         recipe_snapshot: Any = None,
@@ -1139,7 +1139,7 @@ class PendingDeleteService:
             "kind": kind,
             "model_type": model_type if is_model else None,
             "state": "staged",
-            "expires_at": int(expires_at),
+            "expires_at": float(expires_at),
             "entries": list(entries),
             "model_snapshot": model_snapshot if is_model else None,
             "recipe_snapshot": recipe_snapshot if not is_model else None,

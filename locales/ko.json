@@ -2179,10 +2179,10 @@
             "freesSpace": "{size} 확보",
             "title": "모델 삭제",
             "message": "이 모델과 모든 관련 파일을 삭제하시겠습니까?",
-            "recoverableWarning": "실행 취소하지 않으면 20초 후에 파일이 영구적으로 삭제됩니다."
+            "recoverableWarning": "실행 취소하지 않으면 10초 후에 파일이 영구적으로 삭제됩니다."
         },
         "deleteRecipe": {
-            "recoverableWarning": "이 작업은 20초 이내에 실행 취소할 수 있습니다."
+            "recoverableWarning": "이 작업은 10초 이내에 실행 취소할 수 있습니다."
         },
         "excludeModel": {
             "title": "모델 제외",
@@ -4469,7 +4469,7 @@
                 "downloading": "다운로드 중...",
                 "exitSelection": "선택 종료",
                 "selectVersions": "버전 선택",
-                "deletedStagedAll": "라이브러리에서 제거됨 — 모델 파일과 사이드카는 20초 동안 실행 취소 대기 중",
+                "deletedStagedAll": "라이브러리에서 제거됨 — 모델 파일과 사이드카는 10초 동안 실행 취소 대기 중",
                 "ignoreUpdates": "업데이트 무시",
                 "selectedCount": "{count}개 선택됨",
                 "showAllVersions": "모든 버전 표시"
@@ -4794,7 +4794,7 @@
             "markedSummary": "{count}개 표시됨 · {bytes}",
             "previewCleanup": "검토 후 삭제 ({count})",
             "confirmTitle": "표시된 중복 삭제",
-            "confirmSubtitle": "그룹당 파일 1개 유지 · 20초 이내 실행 취소",
+            "confirmSubtitle": "그룹당 파일 1개 유지 · 10초 이내 실행 취소",
             "confirmDelete": "파일 {count}개 삭제",
             "confirmDeleteOne": "파일 1개 삭제",
             "stagedToastOne": "중복 파일 1개가 삭제 대기 중입니다",
@@ -4882,7 +4882,7 @@
                 "deleteFailed": "폴더를 삭제하지 못했습니다. 디스크에서 변경되었을 수 있습니다.",
                 "permanentBody": "이 폴더의 디스크 상 모든 항목(비모델 파일, 미리보기, 메타데이터 사이드카 포함)이 즉시 삭제되며 실행 취소할 수 없습니다.",
                 "permanentBodyRecipes": "이 폴더의 디스크 상 모든 항목(기타 파일 및 레시피 자산 포함)이 즉시 삭제되며 실행 취소할 수 없습니다.",
-                "restorableBody": "이 폴더는 완전히 비어 있습니다. 20초 이내에 토스트의 실행 취소 작업으로 다시 만들 수 있습니다.",
+                "restorableBody": "이 폴더는 완전히 비어 있습니다. 10초 이내에 토스트의 실행 취소 작업으로 다시 만들 수 있습니다.",
                 "subtitleRestorable": "빈 폴더",
                 "excludedHint": "숨겨진 제외된 모델: {count}개"
             }

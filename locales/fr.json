@@ -2179,10 +2179,10 @@
             "freesSpace": "Libère {size}",
             "title": "Supprimer le modèle",
             "message": "Êtes-vous sûr de vouloir supprimer ce modèle et tous les fichiers associés ?",
-            "recoverableWarning": "Le fichier sera définitivement supprimé après 20 secondes, sauf si vous annulez."
+            "recoverableWarning": "Le fichier sera définitivement supprimé après 10 secondes, sauf si vous annulez."
         },
         "deleteRecipe": {
-            "recoverableWarning": "Cette action peut être annulée pendant 20 secondes."
+            "recoverableWarning": "Cette action peut être annulée pendant 10 secondes."
         },
         "excludeModel": {
             "title": "Exclure le modèle",
@@ -4469,7 +4469,7 @@
                 "downloading": "Téléchargement...",
                 "exitSelection": "Quitter la sélection",
                 "selectVersions": "Sélectionner les versions",
-                "deletedStagedAll": "Retiré de la bibliothèque — fichier de modèle et sidecars mis en attente pour annulation de 20 s",
+                "deletedStagedAll": "Retiré de la bibliothèque — fichier de modèle et sidecars mis en attente pour annulation de 10 s",
                 "ignoreUpdates": "Ignorer les mises à jour",
                 "selectedCount": "{count} sélectionnés",
                 "showAllVersions": "Afficher toutes les versions"
@@ -4794,7 +4794,7 @@
             "markedSummary": "{count} marqués · {bytes}",
             "previewCleanup": "Vérifier et supprimer ({count})",
             "confirmTitle": "Supprimer les doublons marqués",
-            "confirmSubtitle": "Garder 1 fichier par groupe · Annuler dans les 20 s",
+            "confirmSubtitle": "Garder 1 fichier par groupe · Annuler dans les 10 s",
             "confirmDelete": "Supprimer {count} fichiers",
             "confirmDeleteOne": "Supprimer 1 fichier",
             "stagedToastOne": "1 fichier en double mis en attente de suppression",
@@ -4882,7 +4882,7 @@
                 "deleteFailed": "Le dossier n’a pas pu être supprimé. Il a peut-être changé sur le disque.",
                 "permanentBody": "Tout le contenu du disque dans ce dossier — y compris les fichiers non-modèles, les aperçus et les fichiers sidecar de métadonnées — est supprimé immédiatement, sans annulation.",
                 "permanentBodyRecipes": "Tout le contenu du disque dans ce dossier — y compris les autres fichiers et les ressources des Recipes — est supprimé immédiatement, sans annulation.",
-                "restorableBody": "Ce dossier est complètement vide. Vous pouvez le recréer depuis l’action Annuler de la notification dans les 20 secondes.",
+                "restorableBody": "Ce dossier est complètement vide. Vous pouvez le recréer depuis l’action Annuler de la notification dans les 10 secondes.",
                 "subtitleRestorable": "Dossier vide",
                 "excludedHint": "Modèles exclus masqués : {count}"
             }

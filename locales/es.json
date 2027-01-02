@@ -2179,10 +2179,10 @@
             "freesSpace": "Libera {size}",
             "title": "Eliminar modelo",
             "message": "¿Estás seguro de que quieres eliminar este modelo y todos los archivos asociados?",
-            "recoverableWarning": "El archivo se eliminará permanentemente después de 20 segundos a menos que deshaga la acción."
+            "recoverableWarning": "El archivo se eliminará permanentemente después de 10 segundos a menos que deshaga la acción."
         },
         "deleteRecipe": {
-            "recoverableWarning": "Esta acción se puede deshacer durante 20 segundos."
+            "recoverableWarning": "Esta acción se puede deshacer durante 10 segundos."
         },
         "excludeModel": {
             "title": "Excluir modelo",
@@ -4469,7 +4469,7 @@
                 "downloading": "Descargando...",
                 "exitSelection": "Salir de la selección",
                 "selectVersions": "Seleccionar versiones",
-                "deletedStagedAll": "Eliminado de la biblioteca — archivo del modelo y archivos sidecar listos para deshacer durante 20 s",
+                "deletedStagedAll": "Eliminado de la biblioteca — archivo del modelo y archivos sidecar listos para deshacer durante 10 s",
                 "ignoreUpdates": "Ignorar actualizaciones",
                 "selectedCount": "{count} seleccionadas",
                 "showAllVersions": "Mostrar todas las versiones"
@@ -4794,7 +4794,7 @@
             "markedSummary": "{count} marcados · {bytes}",
             "previewCleanup": "Revisar y eliminar ({count})",
             "confirmTitle": "Eliminar duplicados marcados",
-            "confirmSubtitle": "Conservar 1 archivo por grupo · Deshacer en 20 s",
+            "confirmSubtitle": "Conservar 1 archivo por grupo · Deshacer en 10 s",
             "confirmDelete": "Eliminar {count} archivos",
             "confirmDeleteOne": "Eliminar 1 archivo",
             "stagedToastOne": "1 archivo duplicado preparado para eliminar",
@@ -4882,7 +4882,7 @@
                 "deleteFailed": "No se pudo eliminar la carpeta. Puede haber cambiado en el disco.",
                 "permanentBody": "Todo lo que hay en el disco en esta carpeta —incluidos archivos que no son de modelo, vistas previas y archivos sidecar de metadatos— se elimina de inmediato y no se puede deshacer.",
                 "permanentBodyRecipes": "Todo lo que hay en el disco en esta carpeta —incluidos otros archivos y recursos de recetas— se elimina de inmediato y no se puede deshacer.",
-                "restorableBody": "Esta carpeta está completamente vacía. Puedes volver a crearla desde la acción «Deshacer» del aviso durante 20 s.",
+                "restorableBody": "Esta carpeta está completamente vacía. Puedes volver a crearla desde la acción «Deshacer» del aviso durante 10 s.",
                 "subtitleRestorable": "Carpeta vacía",
                 "excludedHint": "Modelos excluidos ocultos: {count}"
             }

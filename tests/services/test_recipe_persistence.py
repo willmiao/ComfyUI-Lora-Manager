@@ -168,6 +168,7 @@ async def test_delete_recipe_stages_json_and_image(tmp_path: Path) -> None:
     assert isinstance(result, PersistenceResult)
     batch_id = result.payload["batch_id"]
     assert batch_id is not None
+    assert 0 < result.payload["undo_expires_in_ms"] <= PENDING_DELETE_TTL_SECONDS * 1000
 
     # JSON + image exist in the global staging dir; originals removed.
     batch_dir = _staging_parent() / batch_id
@@ -246,6 +247,7 @@ async def test_bulk_delete_merges_into_single_batch(tmp_path: Path) -> None:
     batch_id = result.payload["batch_id"]
     assert batch_id is not None
     assert "batch_ids" not in result.payload
+    assert 0 < result.payload["undo_expires_in_ms"] <= PENDING_DELETE_TTL_SECONDS * 1000
     # Manifest-only merge: the winner batch dir plus the loser storage dir
     # (stamped merged_into) both remain.
     assert len(_batch_dirs()) == 2
@@ -326,6 +328,7 @@ async def test_bulk_delete_merge_failure_falls_back_to_batch_ids(
     batch_ids = result.payload["batch_ids"]
     assert "batch_id" not in result.payload
     assert len(batch_ids) == 2
+    assert 0 < result.payload["undo_expires_in_ms"] <= PENDING_DELETE_TTL_SECONDS * 1000
     assert len(_batch_dirs()) == 2, "both constituent batches stay intact"
 
     # Each constituent batch is complete and individually undoable.

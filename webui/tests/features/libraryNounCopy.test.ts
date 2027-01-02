@@ -130,13 +130,13 @@ describe('bulkDeleteConfirmCopy', () => {
     expect(bulkDeleteConfirmCopy('recipes', 'delete', 1)).toEqual({
       title: 'Delete recipe?',
       message: 'Are you sure you want to delete this recipe?',
-      warning: 'This action can be undone for 20 seconds.',
+      warning: 'This action can be undone for 10 seconds.',
       acceptLabel: 'Delete',
     })
     expect(bulkDeleteConfirmCopy('recipes', 'bulk-delete', 3)).toEqual({
       title: 'Delete 3 recipes?',
       message: 'Delete 3 recipes from your library? LoRA files are not affected.',
-      warning: 'This action can be undone for 20 seconds.',
+      warning: 'This action can be undone for 10 seconds.',
       acceptLabel: 'Delete 3 recipes',
     })
   })
@@ -160,13 +160,13 @@ describe('bulkDeleteConfirmCopy', () => {
     expect(bulkDeleteConfirmCopy('checkpoints', 'delete', 1)).toEqual({
       title: 'Delete checkpoint',
       message: 'Are you sure you want to delete this checkpoint and its associated files?',
-      warning: 'This will permanently delete the file after 20 seconds unless you undo.',
+      warning: 'This will permanently delete the file after 10 seconds unless you undo.',
       acceptLabel: 'Delete',
     })
     expect(bulkDeleteConfirmCopy('checkpoints', 'bulk-delete', 5)).toEqual({
       title: 'Delete 5 checkpoints',
       message: 'Delete 5 checkpoints from your library?',
-      warning: 'This will permanently delete the file after 20 seconds unless you undo.',
+      warning: 'This will permanently delete the file after 10 seconds unless you undo.',
       acceptLabel: 'Delete',
     })
     expect(bulkDeleteConfirmCopy('embeddings', 'delete', 1).title).toBe('Delete embedding')

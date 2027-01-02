@@ -2179,10 +2179,10 @@
       "freesSpace": "Frees {size}",
       "title": "Delete Model",
       "message": "Are you sure you want to delete this model and all associated files?",
-      "recoverableWarning": "This will permanently delete the file after 20 seconds unless you undo."
+      "recoverableWarning": "This will permanently delete the file after 10 seconds unless you undo."
     },
     "deleteRecipe": {
-      "recoverableWarning": "This action can be undone for 20 seconds."
+      "recoverableWarning": "This action can be undone for 10 seconds."
     },
     "excludeModel": {
       "title": "Exclude Model",
@@ -4469,7 +4469,7 @@
         "downloading": "Downloading…",
         "exitSelection": "Exit selection",
         "selectVersions": "Select versions",
-        "deletedStagedAll": "Removed from library — model file and sidecars staged for 20s undo",
+        "deletedStagedAll": "Removed from library — model file and sidecars staged for 10s undo",
         "ignoreUpdates": "Ignore updates",
         "selectedCount": "Selected {count}",
         "showAllVersions": "Show all versions"
@@ -4794,7 +4794,7 @@
       "markedSummary": "{count} marked · {bytes}",
       "previewCleanup": "Review & delete ({count})",
       "confirmTitle": "Delete marked duplicates",
-      "confirmSubtitle": "Keep 1 file per group · Undo within 20s",
+      "confirmSubtitle": "Keep 1 file per group · Undo within 10s",
       "confirmDelete": "Delete {count} files",
       "confirmDeleteOne": "Delete 1 file",
       "stagedToastOne": "1 duplicate file staged for deletion",
@@ -4882,7 +4882,7 @@
         "deleteFailed": "Folder could not be deleted. It may have changed on disk.",
         "permanentBody": "Everything on disk in this folder — including non-model files, previews and metadata sidecars — is deleted immediately with no Undo.",
         "permanentBodyRecipes": "Everything on disk in this folder, including other files and recipe assets, is deleted immediately with no Undo.",
-        "restorableBody": "This folder is completely empty. You can recreate it from the toast Undo action within 20 seconds.",
+        "restorableBody": "This folder is completely empty. You can recreate it from the toast Undo action within 10 seconds.",
         "subtitleRestorable": "Empty folder",
         "excludedHint": "Hidden excluded models: {count}"
       }
