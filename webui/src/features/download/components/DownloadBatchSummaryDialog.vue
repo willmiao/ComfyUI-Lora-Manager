@@ -18,7 +18,11 @@ const summary = computed(() => batchSummaryState.summary)
 const open = computed(() => batchSummaryState.open && Boolean(summary.value))
 
 const failedItems = computed(() =>
-  (summary.value?.results || []).filter((r) => !r.ok && !r.cancelled && !r.skipped),
+  (summary.value?.results || []).filter((r) => !r.ok && !r.cancelled && !r.skipped && !r.rateLimited),
+)
+
+const rateLimitedItems = computed(() =>
+  (summary.value?.results || []).filter((r) => Boolean(r.rateLimited)),
 )
 
 const cancelledItems = computed(() => {
@@ -27,7 +31,7 @@ const cancelledItems = computed(() => {
   return (s.results || []).filter((r) => r.cancelled && !r.skipped)
 })
 
-const listItems = computed(() => [...failedItems.value, ...cancelledItems.value])
+const listItems = computed(() => [...failedItems.value, ...rateLimitedItems.value, ...cancelledItems.value])
 
 const retryTargets = computed(() =>
   (summary.value?.results || []).filter((r) => ((!r.ok && !r.cancelled) || r.cancelled) && !r.skipped),
@@ -133,8 +137,12 @@ async function copyReport(): Promise<void> {
           v-for="r in listItems"
           :key="r.key + r.label"
           data-testid="dl-summary-item"
-          :data-status="r.cancelled ? 'cancelled' : r.skipped ? 'skipped' : r.ok ? 'completed' : 'error'"
-          :class="['rounded-lg border border-danger/25 bg-danger/10 p-2.5', r.cancelled ? 'opacity-70' : '']"
+          :data-status="r.rateLimited ? 'rate_limited' : r.cancelled ? 'cancelled' : r.skipped ? 'skipped' : r.ok ? 'completed' : 'error'"
+          :class="[
+            'rounded-lg border p-2.5',
+            r.cancelled || r.rateLimited ? 'border-line bg-surface' : 'border-danger/25 bg-danger/10',
+            r.cancelled ? 'opacity-70' : '',
+          ]"
         >
           <div data-testid="batch-summary-failure-row">
             <div class="flex flex-wrap items-center gap-2">
@@ -165,7 +173,7 @@ async function copyReport(): Promise<void> {
                 </a>
               </div>
             </div>
-            <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs text-danger">{{ r.error }}</p>
+            <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs" :class="r.rateLimited ? 'text-amber' : 'text-danger'">{{ r.error }}</p>
           </div>
         </li>
       </ul>

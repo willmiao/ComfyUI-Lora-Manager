@@ -3032,6 +3032,7 @@ class ModelCivitaiHandler:
                 model_type=model_type,
                 model_tags=response.get("tags") or [],
                 model_name=response.get("name") or "",
+                model_creator=response.get("creator"),
                 scanner=self._service.scanner,
                 internal_model_type=self._service.model_type,
                 find_model_file=self._find_model_file,

@@ -10,6 +10,8 @@ export interface BatchDownloadResultItem {
   earlyAccess?: boolean
   sourceUrl?: string
   skipped?: boolean
+  /** Set when automatic rate-limit cooldown retries were exhausted (amber, not a hard failure). */
+  rateLimited?: boolean
   /** Original job spec so Retry failed can re-run without wizard state. */
   retryJob: DownloadJobSpec
 }
@@ -29,6 +31,7 @@ export interface BatchDownloadSummary {
   failed: number
   cancelled: number
   skipped?: number
+  rateLimited?: number
   results: BatchDownloadResultItem[]
 }
 

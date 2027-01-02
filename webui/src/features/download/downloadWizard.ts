@@ -554,6 +554,8 @@ export interface DownloadDestinationChoice {
   useDefaultPath: boolean
   rootPath: string
   subfolder: string
+  /** Only lock model_root/use_save_dir_as_root when user explicitly chose a root dropdown value. */
+  lockDefaultRoot?: boolean
 }
 
 export function sanitizeRelativeSubfolder(value: string): string {
@@ -602,7 +604,7 @@ export function buildCivitaiDownloadBody(opts: {
   if (!opts.destination.useDefaultPath) {
     body.model_root = opts.destination.rootPath
     body.relative_path = sanitizeRelativeSubfolder(opts.destination.subfolder)
-  } else if (opts.destination.rootPath) {
+  } else if (opts.destination.lockDefaultRoot && opts.destination.rootPath) {
     body.model_root = opts.destination.rootPath
     // Keep the explicitly chosen root as base and resolve the default path template under it.
     body.use_save_dir_as_root = true

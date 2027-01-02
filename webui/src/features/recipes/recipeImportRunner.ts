@@ -242,7 +242,8 @@ export async function runRecipeImportBatch(
   const savedJobsLoras = jobs
     .filter((j) => results.some((r) => r.key === j.candidateKey && r.ok))
     .map((j) => ({ loras: j.downloadSelectedLoras, loraRoot: j.loraRoot, loraRelativePath: j.loraRelativePath }))
-  const loraJobs = !cancelRequested ? buildMissingLoraDownloadJobs(savedJobsLoras) : []
+  // Already-saved recipes still get their chosen missing LoRAs even if the remaining saves were cancelled.
+  const loraJobs = buildMissingLoraDownloadJobs(savedJobsLoras)
 
   const hasProblems = failed > 0 || cancelled > 0
   taskStore.patch(taskId, {

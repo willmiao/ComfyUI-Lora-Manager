@@ -245,7 +245,7 @@ describe('buildCivitaiDownloadBody — default path with explicit root', () => {
     const body = buildCivitaiDownloadBody({
       modelId: 42,
       modelVersionId: 99,
-      destination: { useDefaultPath: true, rootPath: '/custom/loras', subfolder: '' },
+      destination: { useDefaultPath: true, rootPath: '/custom/loras', subfolder: '', lockDefaultRoot: true },
       downloadId: 'dl-test-1',
     })
     expect(body.use_default_paths).toBe(true)

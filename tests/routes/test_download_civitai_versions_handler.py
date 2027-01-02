@@ -81,6 +81,7 @@ def harness(monkeypatch):
 
     response_payload = {
         "type": "Checkpoint",
+        "creator": {"username": "Lykon"},
         "name": "Test Model",
         "tags": ["anime"],
         "modelVersions": [
@@ -165,6 +166,9 @@ async def test_checkpoint_type_returns_checkpoints_library_without_page_restrict
     assert v1["localPath"] == "/models/ckpt/model.safetensors"
     assert v1["modelSizeKB"] == 2048
     assert v1["modelTags"] == ["anime"]
+    assert v1["model"]["name"] == "Test Model"
+    assert v1["model"]["tags"] == ["anime"]
+    assert v1["creator"]["username"] == "Lykon"
     assert v2["existsLocally"] is False
     harness.scanners["lora"].get_cached_data.assert_not_called()
     harness.history.get_downloaded_version_ids.assert_awaited_with("checkpoint", 4384)

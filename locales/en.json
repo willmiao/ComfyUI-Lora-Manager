@@ -4704,7 +4704,9 @@
       "openWizard": "Download models…",
       "batchAlreadyRunning": "A download batch is already running — retry once it finishes.",
       "batchStoppedSummary": "Download stopped: {succeeded} completed, {cancelled} cancelled",
-      "batchFinishedSkippedSummary": "Downloads finished: {succeeded} downloaded, {skipped} skipped"
+      "batchFinishedSkippedSummary": "Downloads finished: {succeeded} downloaded, {skipped} skipped",
+      "rateLimitRetryIn": "Rate limited — retrying in {seconds}s",
+      "earlyAccessRequired": "Early Access required: purchase or unlock on Civitai before downloading."
     },
     "excluded": {
       "restoreFailed": "Could not restore model",

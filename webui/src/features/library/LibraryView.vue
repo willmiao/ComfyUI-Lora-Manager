@@ -221,6 +221,7 @@ const storageKeys = pageStorageKeys(profile.pageType)
 const folderTreeKey = modelFolderTreeKey(apiPrefix)
 const rootLabel = rootLabelText(apiPrefix)
 const isRecipeLibrary = computed(() => apiPrefix === 'recipes')
+const supportsModelDownload = apiPrefix === 'loras' || apiPrefix === 'checkpoints' || apiPrefix === 'embeddings' || apiPrefix === 'other'
 const recipeActions = useRecipeActions()
 const storedRecipeLayout = readStorage('lm-recipes-layout')
 const userSetRecipeLayout = ref(false)
@@ -2068,6 +2069,7 @@ function openExampleSettingsPage(): void {
 }
 
 function openDownloadWizard(): void {
+  if (!supportsModelDownload) return
   downloadWizardState.openWithUrls('', filters.value.folder || '', undefined, apiPrefix)
 }
 
@@ -4211,6 +4213,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     event.preventDefault()
     refresh(false)
   } else if (key === 'd') {
+    if (!isRecipeLibrary.value && !supportsModelDownload) return
     event.preventDefault()
     if (isRecipeLibrary.value) importWizardState.openWithSource('')
     else openDownloadWizard()
@@ -4735,7 +4738,7 @@ function includeSubfoldersFromListView(): void {
               </button>
 
               <button
-                v-if="!isRecipeLibrary && !excludedMode && !duplicatesMode"
+                v-if="supportsModelDownload && !excludedMode && !duplicatesMode"
                 type="button"
                 class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-label font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
                 :title="`${t('loras.controls.download.title', {})} (D)`"

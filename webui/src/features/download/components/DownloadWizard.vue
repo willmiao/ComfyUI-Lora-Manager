@@ -105,6 +105,7 @@ const destination = reactive({ useDefaultPath: false, rootPath: '', subfolder: '
 const roots = ref<string[]>([])
 const rootTouched = ref(false)
 const routing = ref<DownloadRoutingDecision | null>(null)
+const itemRoutings = ref<Record<string, DownloadRoutingDecision>>({})
 const routingOverride = ref<boolean | null>(null)
 const otherSubType = ref<string | null>(null)
 const destinationLoading = ref(false)
@@ -336,7 +337,9 @@ function joinDir(rootDir: string, subDir: string): string {
 
 const cleanTargetPath = computed(() => {
   if (destination.useDefaultPath) {
-    const baseRoot = destination.rootPath || routing.value?.resolved_root || ''
+    const baseRoot = rootTouched.value
+      ? destination.rootPath
+      : (routing.value?.resolved_root || destination.rootPath || '')
     return joinDir(baseRoot, routing.value?.resolved_subfolder || '')
   }
   return joinDir(destination.rootPath, subfolderClean.value)
@@ -344,6 +347,22 @@ const cleanTargetPath = computed(() => {
 
 /** Directory-only preview (user-approved 2026-12-25): never append filename or extension. */
 const uniqueTargetDirs = computed<string[]>(() => {
+  if (destination.useDefaultPath) {
+    // Preview each active Civitai item's own rule/default root and template subfolder in auto mode.
+    const civitaiItems = activeSelectedItems.value.filter((it) => it.parsed.family === 'civitai')
+    if (civitaiItems.length) {
+      const dirs: string[] = []
+      civitaiItems.forEach((item, idx) => {
+        const r = itemRoutings.value[item.key] || (idx === 0 ? routing.value : null)
+        const baseRoot = rootTouched.value
+          ? destination.rootPath
+          : (r?.resolved_root || destination.rootPath || routing.value?.resolved_root || '')
+        const dir = joinDir(baseRoot, r?.resolved_subfolder || '').replace(/\/+$/, '')
+        if (dir && !dirs.includes(dir)) dirs.push(dir)
+      })
+      if (dirs.length) return dirs
+    }
+  }
   const dir = cleanTargetPath.value.replace(/\/+$/, '')
   return dir ? [dir] : []
 })
@@ -371,6 +390,7 @@ const destinationPathForBody = computed(() => ({
   useDefaultPath: destination.useDefaultPath,
   rootPath: destination.rootPath,
   subfolder: destination.subfolder,
+  lockDefaultRoot: rootTouched.value,
 }))
 
 const finalJobs = computed<DownloadJobSpec[]>(() =>
@@ -754,30 +774,37 @@ async function populateDestinationOptions(refreshTree = false): Promise<void> {
   destinationLoading.value = true
   const firstCivitai = activeSelectedItems.value.find((it) => it.parsed.family === 'civitai')
 
-  if (firstCivitai) {
-    const v = selectedVersionFor(firstCivitai)
-    const plannedIds = currentItemFileIds(firstCivitai).map(String)
-    const plannedTypes = v
-      ? filterWeightFiles(v).filter((f) => plannedIds.includes(String(f.id))).map((f) => f.type || 'Model')
-      : []
-    try {
-      const res = await fetchDownloadRouting({
+  const civitaiItems = activeSelectedItems.value.filter((it) => it.parsed.family === 'civitai')
+  if (civitaiItems.length && firstCivitai) {
+    const buildPayload = (item: ReviewItem) => {
+      const v = selectedVersionFor(item)
+      const plannedIds = currentItemFileIds(item).map(String)
+      const plannedTypes = v
+        ? filterWeightFiles(v).filter((f) => plannedIds.includes(String(f.id))).map((f) => f.type || 'Model')
+        : []
+      return {
         model_type: downloadWizardRoutingModelType(prefix),
         base_model: v?.baseModel || '',
         file_types: plannedTypes.length ? plannedTypes : (v ? filterWeightFiles(v).map((f) => f.type || 'Model') : ['Model']),
         tags: v && Array.isArray(v.modelTags) ? v.modelTags : [],
         selected_file_type: plannedTypes[0] || null,
         ...(v ? { version_info: v as unknown as Record<string, unknown> } : {}),
-      })
-      if (myEpoch !== destEpoch || !downloadWizardState.open) return
-      routing.value = res
-    } catch {
-      if (myEpoch !== destEpoch || !downloadWizardState.open) return
-      routing.value = null
+      }
     }
+    const results = await Promise.all(
+      civitaiItems.map((it) => fetchDownloadRouting(buildPayload(it)).catch(() => null)),
+    )
+    if (myEpoch !== destEpoch || !downloadWizardState.open) return
+    routing.value = results[0] || null
+    const map: Record<string, DownloadRoutingDecision> = {}
+    civitaiItems.forEach((it, idx) => {
+      if (results[idx]) map[it.key] = results[idx]!
+    })
+    itemRoutings.value = map
   } else {
     // Classic skips routing lookup when there is no Civitai version metadata (e.g. HF/ModelScope URLs).
     routing.value = null
+    itemRoutings.value = {}
   }
 
   otherSubType.value = prefix === 'other' ? (routing.value?.sub_type || null) : null
@@ -1013,6 +1040,7 @@ function resetWizard(): void {
   urlErrors.value = []
   reviewItems.value = []
   routing.value = null
+  itemRoutings.value = {}
   roots.value = []
   routingOverride.value = null
   otherSubType.value = null

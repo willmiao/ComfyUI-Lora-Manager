@@ -129,6 +129,7 @@ class DownloadRoutingHandler:
                 model_type=model_type,
                 model_tags=response.get("tags") or [],
                 model_name=response.get("name") or "",
+                model_creator=response.get("creator"),
                 scanner=scanner,
                 internal_model_type=scanner.model_type,
                 logger_override=logger,

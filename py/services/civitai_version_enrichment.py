@@ -223,6 +223,7 @@ async def enrich_versions_with_local_library_state(
     model_type: str,
     model_tags: List[Any],
     model_name: str,
+    model_creator: Any = None,
     scanner: Any,
     internal_model_type: str,
     find_model_file: Optional[Callable[..., Any]] = None,
@@ -257,6 +258,15 @@ async def enrich_versions_with_local_library_state(
         version["modelTags"] = model_tags
         version["modelName"] = model_name
         version["modelType"] = model_type
+        existing_model = version.get("model") if isinstance(version.get("model"), dict) else {}
+        version["model"] = {
+            **existing_model,
+            "name": model_name or existing_model.get("name", ""),
+            "type": model_type or existing_model.get("type", ""),
+            "tags": model_tags,
+        }
+        if model_creator and not version.get("creator"):
+            version["creator"] = model_creator
         version_id = None
         version_id_raw = version.get("id")
         if version_id_raw is not None:

@@ -4704,7 +4704,9 @@
             "openWizard": "모델 다운로드...",
             "batchAlreadyRunning": "다운로드 배치가 이미 실행 중입니다 — 완료된 후 다시 시도하세요.",
             "batchStoppedSummary": "다운로드 중지됨: {succeeded}개 완료, {cancelled}개 취소됨",
-            "batchFinishedSkippedSummary": "다운로드 완료: {succeeded}개 다운로드됨, {skipped}개 건너뜀"
+            "batchFinishedSkippedSummary": "다운로드 완료: {succeeded}개 다운로드됨, {skipped}개 건너뜀",
+            "rateLimitRetryIn": "[TODO: Translate] Rate limited — retrying in {seconds}s",
+            "earlyAccessRequired": "[TODO: Translate] Early Access required: purchase or unlock on Civitai before downloading."
         },
         "excluded": {
             "restoreFailed": "모델을 복원하지 못했습니다",

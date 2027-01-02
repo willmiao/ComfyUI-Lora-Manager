@@ -118,6 +118,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
 })
+function openLastBatchSummary(): void {
+  if (!batchSummaryState.summary) return
+  batchSummaryState.openSummary(batchSummaryState.summary)
+  emit('close')
+}
 function openWizardFromTaskCenter(): void {
   const prefix = typeof window !== 'undefined' ? profileForRoutePath(window.location.pathname)?.apiPrefix : ''
   downloadWizardState.openWithUrls('', '', undefined, prefix || 'loras')
@@ -355,6 +360,13 @@ function openWizardFromTaskCenter(): void {
         class="font-medium text-ink-soft transition-colors hover:text-ink disabled:opacity-50 disabled:hover:text-ink"
         @click="taskStore.clearCompleted()"
       >{{ t('webui.tasks.clearCompleted') }}</button>
+      <button
+        v-if="batchSummaryState.summary && !batchSummaryState.running"
+        type="button"
+        class="truncate text-ink-soft hover:text-accent hover:underline"
+        data-testid="task-center-open-batch-summary"
+        @click="openLastBatchSummary"
+      >{{ t('webui.download.summary.title', {}) }}</button>
       <button
         type="button"
         class="shrink-0 text-ink-soft hover:text-accent hover:underline"

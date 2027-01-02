@@ -4704,7 +4704,9 @@
             "openWizard": "Descargar modelos...",
             "batchAlreadyRunning": "Ya hay un lote de descargas en curso — vuelve a intentarlo cuando termine.",
             "batchStoppedSummary": "Descarga detenida: {succeeded} completadas, {cancelled} canceladas",
-            "batchFinishedSkippedSummary": "Descargas finalizadas: {succeeded} descargadas, {skipped} omitidas"
+            "batchFinishedSkippedSummary": "Descargas finalizadas: {succeeded} descargadas, {skipped} omitidas",
+            "rateLimitRetryIn": "[TODO: Translate] Rate limited — retrying in {seconds}s",
+            "earlyAccessRequired": "[TODO: Translate] Early Access required: purchase or unlock on Civitai before downloading."
         },
         "excluded": {
             "restoreFailed": "No se pudo restaurar el modelo",

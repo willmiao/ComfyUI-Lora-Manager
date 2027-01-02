@@ -4704,7 +4704,9 @@
             "openWizard": "モデルをダウンロード...",
             "batchAlreadyRunning": "ダウンロードバッチがすでに実行中です — 完了してから再試行してください。",
             "batchStoppedSummary": "ダウンロードを停止しました：{succeeded} 件完了、{cancelled} 件キャンセル",
-            "batchFinishedSkippedSummary": "ダウンロードが完了しました：{succeeded} 件ダウンロード、{skipped} 件スキップ"
+            "batchFinishedSkippedSummary": "ダウンロードが完了しました：{succeeded} 件ダウンロード、{skipped} 件スキップ",
+            "rateLimitRetryIn": "[TODO: Translate] Rate limited — retrying in {seconds}s",
+            "earlyAccessRequired": "[TODO: Translate] Early Access required: purchase or unlock on Civitai before downloading."
         },
         "excluded": {
             "restoreFailed": "モデルを復元できませんでした",

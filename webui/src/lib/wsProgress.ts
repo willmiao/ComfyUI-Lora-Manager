@@ -29,7 +29,7 @@ export interface ClassifiedProgress {
 
 export interface DownloadProgressInfo {
   progress: number | null
-  status: 'running' | 'paused' | 'completed' | 'error' | 'cancelled' | 'skipped'
+  status: 'running' | 'paused' | 'completed' | 'error' | 'cancelled' | 'skipped' | 'rate_limited'
   bytesLabel?: string
   detail?: string
 }
@@ -279,6 +279,8 @@ export function classifyDownloadProgress(msg: unknown): DownloadProgressInfo | n
     }
     case 'paused':
       return { status: 'paused', progress, ...(detail !== undefined ? { detail } : {}) }
+    case 'rate_limited':
+      return { status: 'rate_limited', progress, ...(detail !== undefined ? { detail } : {}) }
     case 'completed':
     case 'done':
     case 'finished':

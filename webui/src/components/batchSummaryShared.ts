@@ -1,9 +1,10 @@
 import { t } from '@/i18n'
 
-export function batchSummaryStatusLabel(item: { ok?: boolean; cancelled?: boolean; skipped?: boolean }): string {
+export function batchSummaryStatusLabel(item: { ok?: boolean; cancelled?: boolean; skipped?: boolean; rateLimited?: boolean }): string {
   if (item.skipped) return t('recipes.batchImport.skipped', {})
   if (item.cancelled) return t('webui.tasks.statusCancelled', {})
   if (item.ok) return t('webui.download.summary.statusDone', {})
+  if (item.rateLimited) return t('webui.tasks.rateLimited', {})
   return t('modals.downloadBatchSummary.statFailed', {})
 }
 

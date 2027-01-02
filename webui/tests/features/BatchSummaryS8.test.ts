@@ -102,23 +102,31 @@ describe('runBatchDownloadJobs S8 summary & toast rules', () => {
     expect(useToastStore().items.at(-1)).toMatchObject({ kind: 'info', message: 'Download stopped: 0 completed, 1 cancelled' })
   })
 
-  it('failed > 0 opens summary modal with warning including skipped/cancelled, and silent suppresses modal', async () => {
+  it('failed > 0 opens summary modal with NO duplicate warning toast; silent uses one localized warning toast', async () => {
+    useToastStore().clearAll()
     vi.mocked(startCivitaiDownload)
       .mockRejectedValueOnce(new Error('HTTP 500'))
       .mockResolvedValueOnce({ skipped: true } as never)
     await runBatchDownloadJobs([job('1'), job('2')])
     expect(batchSummaryState.open).toBe(true)
-    expect(useToastStore().items.at(-1)).toMatchObject({
-      kind: 'warning',
-      message: 'Download batch finished: 0 succeeded, 1 failed, 1 skipped',
-    })
+    expect(useToastStore().items).toEqual([])
 
     batchSummaryState.close()
     useToastStore().clearAll()
     vi.mocked(startCivitaiDownload).mockRejectedValueOnce(new Error('HTTP 502'))
     await runBatchDownloadJobs([job('3')], { silent: true })
     expect(batchSummaryState.open).toBe(false)
-    expect(useToastStore().items.at(-1)?.kind).toBe('error')
+    expect(useToastStore().items.at(-1)).toMatchObject({ kind: 'warning', message: 'Completed with errors' })
+  })
+
+  it('closes an open import summary before opening download summary (never stacks summaries)', async () => {
+    const { importSummaryState } = await import('@/features/recipes/recipeImportState')
+    importSummaryState.openSummary({ total: 1, succeeded: 0, failed: 1, skipped: 0, cancelled: 0, results: [] })
+    vi.mocked(startCivitaiDownload).mockRejectedValueOnce(new Error('HTTP 500'))
+    await runBatchDownloadJobs([job('1')])
+    expect(batchSummaryState.open).toBe(true)
+    expect(importSummaryState.open).toBe(false)
+    importSummaryState.close()
   })
 
   it('registers retry handlers on failed tasks; single-job retry success never opens summary modal', async () => {

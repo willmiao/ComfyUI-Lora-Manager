@@ -4704,7 +4704,9 @@
             "openWizard": "Скачать модели...",
             "batchAlreadyRunning": "Пакетная загрузка уже выполняется — повторите, когда она завершится.",
             "batchStoppedSummary": "Загрузка остановлена: завершено {succeeded}, отменено {cancelled}",
-            "batchFinishedSkippedSummary": "Загрузка завершена: скачано {succeeded}, пропущено {skipped}"
+            "batchFinishedSkippedSummary": "Загрузка завершена: скачано {succeeded}, пропущено {skipped}",
+            "rateLimitRetryIn": "[TODO: Translate] Rate limited — retrying in {seconds}s",
+            "earlyAccessRequired": "[TODO: Translate] Early Access required: purchase or unlock on Civitai before downloading."
         },
         "excluded": {
             "restoreFailed": "Не удалось восстановить модель",

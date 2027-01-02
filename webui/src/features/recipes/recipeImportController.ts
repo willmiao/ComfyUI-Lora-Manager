@@ -2,6 +2,7 @@ import { t } from '@/i18n'
 import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
+import { batchSummaryState } from '@/features/download/downloadUiState'
 import { saveRecipeFromImport } from './recipeApi'
 import { importSummaryState } from './recipeImportState'
 import { runRecipeImportBatch, type ImportTaskStoreLike } from './recipeImportRunner'
@@ -49,9 +50,19 @@ export async function runRecipeImportWithTasks(
     batchTaskId: taskId,
     saveRecipe: (params, signal) => saveRecipeFromImport(params, signal),
     runDownloadJobs: async (downloadJobs) => {
-      await runBatchDownloadJobs(downloadJobs)
+      // Refresh recipe cards as each missing LoRA lands and once more when the batch ends.
+      await runBatchDownloadJobs(downloadJobs, {
+        onItemSettled: (r) => {
+          if (r.ok) onSaved()
+        },
+      })
+      onSaved()
     },
-    onSummaryReady: (s) => importSummaryState.openSummary(s),
+    onSummaryReady: (s) => {
+      // Never stack two same-z BatchSummaryDialog modals on top of each other.
+      batchSummaryState.close()
+      importSummaryState.openSummary(s)
+    },
     onBatchSaved: onSaved,
     messages: {
       taskTitle: t('webui.recipes.importWizard.title', {}),

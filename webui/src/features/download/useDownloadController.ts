@@ -6,7 +6,8 @@ import { useToastStore } from '@/stores/toasts'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { defaultOpenDownloadProgress, runSequentialDownloadBatch } from './downloadRunner'
-import { batchSummaryState, downloadWizardState, type BatchDownloadSummary, type DownloadJobSpec } from './downloadUiState'
+import { batchSummaryState, type BatchDownloadSummary, type DownloadJobSpec } from './downloadUiState'
+import { importSummaryState } from '@/features/recipes/recipeImportState'
 
 type BatchJobStartInfo = { taskId: string; downloadId: string; job: DownloadJobSpec; index: number; total: number }
 
@@ -27,7 +28,7 @@ export async function runBatchDownloadJobs(
     return null
   }
 
-  downloadWizardState.open = false
+  // Only close a previously open download summary; never close an in-use DownloadWizard or other surface.
   batchSummaryState.open = false
   batchSummaryState.running = true
 
@@ -74,18 +75,30 @@ export async function runBatchDownloadJobs(
 
     batchSummaryState.completedTick++
     const skippedCount = summary.skipped || 0
-    if (summary.failed > 0) {
-      const msg = `Download batch finished: ${summary.succeeded} succeeded, ${summary.failed} failed${skippedCount ? `, ${skippedCount} skipped` : ''}${summary.cancelled ? `, ${summary.cancelled} cancelled` : ''}`
+    const rateLimitedCount = summary.rateLimited || 0
+    if (summary.failed > 0 || rateLimitedCount > 0) {
+      // Single notification per event (Iron Law 7): open summary modal OR toast, never both.
       if (opts?.silent) {
-        toast.error(msg)
+        toast.warning(t('modals.downloadBatchSummary.completedWithErrors', {}))
       } else {
+        importSummaryState.close()
         batchSummaryState.openSummary(summary)
-        toast.warning(msg)
       }
     } else {
       batchSummaryState.close()
       if (summary.cancelled > 0) {
-        toast.info(t('webui.download.batchStoppedSummary', { succeeded: summary.succeeded, cancelled: summary.cancelled }))
+        const unfinishedJobs = summary.results
+          .filter((r) => r.cancelled && !r.skipped)
+          .map((r) => r.retryJob)
+        toast.info(
+          t('webui.download.batchStoppedSummary', { succeeded: summary.succeeded, cancelled: summary.cancelled }),
+          unfinishedJobs.length
+            ? {
+                actionLabel: t('webui.download.summary.retryUnfinished', { count: unfinishedJobs.length }),
+                onAction: () => { void runBatchDownloadJobs(unfinishedJobs) },
+              }
+            : undefined,
+        )
       } else if (skippedCount > 0) {
         toast.info(t('webui.download.batchFinishedSkippedSummary', { succeeded: summary.succeeded, skipped: skippedCount }))
       } else {

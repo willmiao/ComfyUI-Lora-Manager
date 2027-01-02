@@ -4704,7 +4704,9 @@
             "openWizard": "下载模型...",
             "batchAlreadyRunning": "已有下载批次正在运行 —— 请等待其完成后重试。",
             "batchStoppedSummary": "下载已停止：已完成 {succeeded} 个，已取消 {cancelled} 个",
-            "batchFinishedSkippedSummary": "下载完成：已下载 {succeeded} 个，跳过 {skipped} 个"
+            "batchFinishedSkippedSummary": "下载完成：已下载 {succeeded} 个，跳过 {skipped} 个",
+            "rateLimitRetryIn": "[TODO: Translate] Rate limited — retrying in {seconds}s",
+            "earlyAccessRequired": "[TODO: Translate] Early Access required: purchase or unlock on Civitai before downloading."
         },
         "excluded": {
             "restoreFailed": "无法恢复模型",

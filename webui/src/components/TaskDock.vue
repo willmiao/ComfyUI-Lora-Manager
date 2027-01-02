@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 import { ChevronDown, ChevronUp, ListTodo, LoaderCircle, X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
+import { batchSummaryState } from '@/features/download/downloadUiState'
 import { t } from '@/i18n'
 
 const store = useTaskStore()
@@ -35,6 +36,7 @@ watch(
 )
 
 function isRetryDisabled(task: TaskEntry): boolean {
+  if (task.kind === 'download') return batchSummaryState.running
   return store.items.some(
     (item) => item.id !== task.id && item.kind === task.kind && (item.status === 'running' || item.status === 'paused'),
   )
@@ -150,7 +152,7 @@ function hasCounters(task: TaskEntry): boolean {
                   {{ task.status === 'paused' ? t('webui.tasks.resume', {}) : t('webui.tasks.pause', {}) }}
                 </button>
                 <button
-                  v-if="task.status === 'error' && store.hasRetryHandler(task.id)"
+                  v-if="(task.status === 'error' || task.status === 'cancelled' || task.status === 'rate_limited') && store.hasRetryHandler(task.id)"
                   type="button"
                   class="rounded-md border border-line px-1.5 py-0.5 lm-t-label font-medium text-accent transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
                   :disabled="isRetryDisabled(task)"
